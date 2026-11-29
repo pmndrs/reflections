@@ -345,6 +345,16 @@ export interface ScreenSpaceReflectionsSettings {
    */
   hitLobeFilterMixed?: number;
   /**
+   * W115 (T13, D5820): `hitLobeFilterMixed` reads last frame's hit source reprojected through
+   * `inputs.motion` (each of its 3x3 samples at that sample's previous position), so in motion it
+   * follows the geometry instead of trailing it by a frame. Where the history is invalid (off
+   * screen last frame; with an `rg32float` hit source whose g is the camera distance, as the traced
+   * pass's `sourceHistory`: a distance off by more than 10 %, a disocclusion) it reads last frame's
+   * value at the same pixel, as before. At rest the same as false. Default true; no effect without
+   * `inputs.motion` or while `hitLobeFilterMixed` is 1.
+   */
+  hitLobeFilterMixedReproject?: boolean;
+  /**
    * Re-shade occlusion without a BVH (W52, D3642): 'screen' = a re-shaded hit's lobe marches 8
    * depth-buffer samples along R from the hit (out to 0.3 x its camera distance); blocked, its
    * specular goes dark as a blocked traced lobe (D3513: x smoothstep(0.3, 1, roughness)). A rim's
@@ -541,8 +551,9 @@ export interface ScreenSpaceReflectionsInputs {
   /**
    * Last frame's per-pixel hit source (W52, D3641): RT_SOURCE codes in r (0 = the screen-space
    * result, 1 traced hit, 2 traced miss, 3 capped, 4 traced hit shaded from the screen), render
-   * size, any float format; e.g. the traced pass's `source` before this frame's dispatch clears it.
-   * Read with the option `hitSource` for `settings.hitLobeFilterMixed`.
+   * size, any float format; e.g. the traced pass's `source` before this frame's dispatch clears it,
+   * or its `sourceHistory` (rg32float, g = camera distance, W115: lets the reprojection detect
+   * disocclusions). Read with the option `hitSource` for `settings.hitLobeFilterMixed`.
    */
   hitSource?: GPUTexture;
   camera: ScreenSpaceCamera;
@@ -660,6 +671,16 @@ export function screenSpaceInputsFromFrame(
     camera: frame.camera,
     ...extra,
   };
+}
+
+/**
+ * W115 (T13, D5820): Params word 159. Bit 0: reproject the hit source through `motion` (the setting, default on;
+ * needs the texture and motion, and the lobe filter where hits mix below 1); bit 1: the hit source's g holds the
+ * camera distance (rg32float, the traced pass's `sourceHistory`), so a disocclusion falls back.
+ */
+function hitSourceReprojectFlags(s: ScreenSpaceReflectionsSettings, hitSource: GPUTexture | undefined, motion: GPUTexture | undefined): number {
+  if (!hitSource || !motion || (s.hitLobeFilterMixed ?? 1) >= 1 || s.hitLobeFilterMixedReproject === false) return 0;
+  return 1 | (hitSource.format === 'rg32float' ? 2 : 0);
 }
 
 const C = 0x4; // GPUShaderStage.COMPUTE (a literal, so importing core never touches WebGPU globals)
@@ -1001,6 +1022,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     f[148] = split.sample;
     f[149] = split.filter;
     u[158] = Math.min(8, Math.max(1, Math.round(s.maxCandidates ?? 1))); // W80 (D5180)
+    // W115 (T13, D5820): bit 0 reproject the hit source through motion, bit 1 its g is the camera distance
+    u[159] = hitSourceReprojectFlags(s, useHitSource ? inputs.hitSource : undefined, inputs.motion);
     device.queue.writeBuffer(params, 0, data);
   }
 
@@ -1065,7 +1088,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
         { binding: 10, resource: confidence.createView() },
         ...(useMissList ? [{ binding: 11, resource: { buffer: missList! } }, { binding: 12, resource: { buffer: missCounter! } }] : []),
         { binding: 13, resource: (useHistory ? inputs.history! : dummyHistory).createView() },
-        { binding: 14, resource: (useHistory ? inputs.motion! : dummyHistory).createView() },
+        // motion: hitColor 'history', and (W115) the hit source's reprojection
+        { binding: 14, resource: (useHistory ? inputs.motion! : (useHitSource && hitSourceReprojectFlags(settings, inputs.hitSource, inputs.motion) ? inputs.motion! : dummyHistory)).createView() },
         { binding: 15, resource: (inputs.albedo ?? dummyMaterial).createView() },
         { binding: 16, resource: (inputs.metalness?.texture ?? dummyMaterial).createView() },
         { binding: 17, resource: (inputs.clearcoat ?? dummyMaterial).createView() },

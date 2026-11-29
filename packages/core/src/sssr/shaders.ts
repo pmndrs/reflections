@@ -128,7 +128,7 @@ struct Params {
   missFillCapacity: u32,          // 156: fill entries at most (they follow the miss list's missListCapacity entries)
   _pad157: f32,                   // 157: was W75's minRoughnessAlpha (X5 step 2's full-res mirror path; removed by W76, D5084)
   maxCandidates: u32,             // 158 (W80, D5180): hits tried per ray (1 = FFX)
-  _pad159: u32,
+  hitSourceReproject: u32,        // 159 (W115, D5820): bit 0 reproject the hit source through motion, bit 1 its g = camera distance
 };
 @group(0) @binding(0) var<uniform> P: Params;
 `;
@@ -635,12 +635,31 @@ ${SCREEN_VISIBILITY_WGSL}
 // or 4) among 3x3 samples 5 px apart around the reflecting pixel (11x11 px, about the FFX
 // denoiser's reach), hitLobeFilter is scaled by hitLobeFilterMixed. (A share-weighted scale over a
 // 7x7 footprint left the skirt lip at 73 vs 63 for this, PT 48: the denoiser reaches further.)
-fn lobeFilterMixScale(c: vec2u) -> f32 {
+${hitSource ? `// W115 (T13, D5820): each sample reads last frame's code where its surface was last frame (motion);
+// off screen then, or (g = camera distance) a distance more than 10 % off (a disocclusion), the
+// same pixel's as before. At rest (motion 0) the same pixel.
+fn hitSourceCode(p: vec2i) -> u32 {
+  if ((P.hitSourceReproject & 1u) != 0u) {
+    let z = loadDepth(p, 0);
+    let prev = (vec2f(p) + 0.5) * P.inverseRenderSize - textureLoad(t_motion, p, 0).xy * P.motionVectorScale;
+    if (!isBackground(z) && all(prev >= vec2f(0.0)) && all(prev < vec2f(1.0))) {
+      let h = textureLoad(t_hit_source, vec2i(prev * vec2f(textureDimensions(t_hit_source))), 0);
+      var valid = true;
+      if ((P.hitSourceReproject & 2u) != 0u) {
+        let d = length(screenSpaceToWorldSpace(vec3f((vec2f(p) + 0.5) * P.inverseRenderSize, z)) - P.invView[3].xyz);
+        valid = abs(h.y - d) <= 0.1 * d;
+      }
+      if (valid) { return u32(h.x + 0.5); }
+    }
+  }
+  return u32(textureLoad(t_hit_source, p, 0).x + 0.5);
+}
+` : ''}fn lobeFilterMixScale(c: vec2u) -> f32 {
 ${hitSource ? `  if (P.hasHitSource == 0u || P.hitLobeFilterMixed >= 1.0) { return 1.0; }
   for (var j = -1; j <= 1; j++) {
     for (var i = -1; i <= 1; i++) {
       let p = clamp(vec2i(c) + vec2i(i, j) * 5, vec2i(0), vec2i(P.renderSize) - 1);
-      let code = u32(textureLoad(t_hit_source, p, 0).x + 0.5);
+      let code = hitSourceCode(p);
       if (code == 1u || code == 4u) { return P.hitLobeFilterMixed; } // traced hit, on-screen traced hit
     }
   }

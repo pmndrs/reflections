@@ -1879,6 +1879,90 @@ async function haloOptionChecks(pages) {
 }
 
 /**
+ * `--only lobe-mix-motion` (W115, T13, D5820): `hitLobeFilterMixed` reads last frame's hit source; in motion that is
+ * one frame late unless it is reprojected (`hitLobeFilterMixedReproject`). RT on, denoiser and AA off, a fixed frame
+ * index, so the only temporal input left is the hit source. Per scene (LAG_SCENES: `ssr:<scene>` on examples/ssr,
+ * `bench:<scene>@<pose>` on the bench's ours-rt) and orbit speed (LAG_DEGS, deg per frame): metrics.motionLag (each
+ * moving frame against the same pose rendered again) with the option off (the floor: nothing temporal left), on with
+ * last frame's source as is, and on reprojected. Checks: no GPU errors; at rest reprojected = as is to the pixel;
+ * in motion the reprojected lag is below the as-is lag where the as-is lag is above the floor. Output:
+ * $OUT/lobe-mix-motion.json; LAG_SHOTS=1 also saves each scene's rest frame (option off) as lobe-mix-rest-<scene>.png.
+ */
+const LAG_REST = `async (keep) => {
+  const p = window.__p;
+  const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+  const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+  await p.step(3);
+  const u = await p.shot();
+  const B = await px(u);
+  if (keep) { window.__lagRef = B; return { url: u }; }
+  const A = window.__lagRef;
+  let diff = 0, max = 0;
+  for (let k = 0; k < A.length; k += 4) { const d = Math.max(Math.abs(A[k] - B[k]), Math.abs(A[k + 1] - B[k + 1]), Math.abs(A[k + 2] - B[k + 2])); if (d > 0) diff++; if (d > max) max = d; }
+  return { diff, max, px: A.length / 4 };
+}`;
+async function lobeMixMotionChecks(pages) {
+  const scenes = (process.env.LAG_SCENES ?? 'ssr:contact,ssr:offscreen,bench:carConcept@w50').split(',');
+  const degs = (process.env.LAG_DEGS ?? '0.5,2').split(',').map(Number);
+  const frames = Number(process.env.LAG_FRAMES ?? 16);
+  const configs = [['off', 1, true], ['as is', 0, false], ['reprojected', 0, true]];
+  const out = { date: new Date().toISOString(), frames, results: [] };
+  const file = path.join(OUT, 'lobe-mix-motion.json');
+  fs.mkdirSync(OUT, { recursive: true });
+  const errors = [];
+  for (const spec of scenes) {
+    const [kind, rest] = spec.split(':');
+    const [scene, pose = 'hero'] = rest.split('@');
+    const before = results.logs.length;
+    const ssr = kind === 'ssr';
+    const url = ssr ? `http://127.0.0.1:${PORT}/ssr/?manual&rt=1&denoise=0&aa=off&scene=${scene}`
+      : `http://127.0.0.1:${PORT}/showcase/bench.html?manual&scene=${scene}&pose=${pose}&left=ours-rt&right=ours-rt&denoise=0&aa=off&s.frameIndex=7`;
+    const p = await openPage(url);
+    pages.push(p);
+    try {
+      if (!ssr && !(await p.T('window.__p.entries()')).includes(scene)) { console.log(`  (${scene}: not available, skipped)`); continue; }
+      const set = (mixed, reproject) => (ssr
+        ? p.T(`(window.__p.stop(), window.__p.setSettings({ frameIndex: 7, hitLobeFilterMixed: ${mixed}, hitLobeFilterMixedReproject: ${reproject} }))`)
+        : p.T(`(async () => { const P = window.__p; P.setSetting('s.hitLobeFilterMixed', ${mixed === 1 ? 'null' : mixed}); P.setSetting('s.hitLobeFilterMixedReproject', ${reproject ? 'null' : 'false'}); await P.settled?.(); })()`));
+      const lag = (deg) => p.T(ssr ? `window.__p.metrics.motionLag({ deg: ${deg}, frames: ${frames} })` : `window.__p.metrics.motionLag({ method: 'ours-rt', deg: ${deg}, frames: ${frames} })`);
+      const row = { scene: spec, lag: {} };
+      for (const [label, mixed, reproject] of configs) {
+        await set(mixed, reproject);
+        for (const deg of degs) {
+          const r = await lag(deg);
+          const R = r.regions.reflection ?? r.regions.whole;
+          (row.lag[label] ??= {})[deg] = { mean: R.mean, pctOver: R.pctOver, px: R.px };
+        }
+      }
+      if (ssr) {
+        await set(1, true);
+        const ref = await p.T(`(${LAG_REST})(true)`);
+        if (process.env.LAG_SHOTS) savePng(`lobe-mix-rest-${scene}.png`, ref.url);
+        await set(0, false);
+        await p.T(`(${LAG_REST})(true)`);
+        await set(0, true);
+        row.rest = await p.T(`(${LAG_REST})(false)`);
+      }
+      errors.push(...(await p.T(ssr ? 'window.__p.gpuErrors' : 'window.__p.gpuErrors()')), ...results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
+      out.results.push(row);
+      fs.writeFileSync(file, JSON.stringify(out, null, 1));
+      for (const deg of degs) console.log(`  ${spec} ${deg} deg/frame: reflection |moving - caught up| ${configs.map(([l]) => `${l} ${row.lag[l][deg].mean.toFixed(4)} (${row.lag[l][deg].pctOver.toFixed(3)} % > 2)`).join(', ')}`);
+      if (row.rest) console.log(`  ${spec} at rest, reprojected vs as is: ${row.rest.diff} px differ (max ${row.rest.max})`);
+    } finally {
+      p.close(); const k = pages.indexOf(p); if (k >= 0) pages.splice(k, 1);
+    }
+  }
+  check('lobe-mix-motion: every scene ran, no GPU errors', out.results.length > 0 && errors.length === 0, `${file}${errors.length ? '; ' + errors[0] : ''}`);
+  const rest = out.results.filter((r) => r.rest);
+  check('lobe-mix-motion: at rest the reprojected hit source = last frame\'s as is (0 px differ)', rest.length > 0 && rest.every((r) => r.rest.diff === 0),
+    rest.map((r) => `${r.scene} ${r.rest.diff} px`).join(', '));
+  const cmp = out.results.flatMap((r) => degs.map((d) => ({ s: `${r.scene}@${d}`, off: r.lag.off[d].mean, as: r.lag['as is'][d].mean, re: r.lag.reprojected[d].mean })));
+  const lagging = cmp.filter((c) => c.as > c.off + 0.002);
+  check('lobe-mix-motion: reprojecting the hit source lowers the motion lag wherever there is one (|moving - caught up|, reflection)', lagging.length > 0 && lagging.every((c) => c.re < c.as),
+    cmp.map((c) => `${c.s}: off ${c.off.toFixed(4)} as is ${c.as.toFixed(4)} reprojected ${c.re.toFixed(4)}`).join('; '));
+}
+
+/**
  * W107 (T14, D5700): lobe occlusion at traced hits (`hitLobeOcclusionRays`) runs and only darkens: the offscreen
  * scene (its wall is reflected through traced off-screen hits), RT on, denoiser and AA off, a fixed frame index.
  * 4 rays against 0: darker only; back to 0 rays: the frame it started from, to the pixel. HALO_FRAME's comparison
@@ -4228,6 +4312,7 @@ async function main() {
     }
     if (runs('ssr-rt')) { await ssrRtChecks(pages); await lobeOcclusionChecks(pages); } // W107 (T14, D5700)
     if (only === 'halo-options') await haloOptionChecks(pages); // W52 (D3640-D3642)
+    if (only === 'lobe-mix-motion') await lobeMixMotionChecks(pages); // W115 (T13, D5820)
     if (only === 'ssr-exp-x1') await x1Checks(pages); // W71 (X1, D5000-D5003): defaults identical on examples/ssr
     if (only === 'ssr-exp-grazing') await grazingSweep(pages); // W71 (X1 #3): grazing sweep vs the path tracer (minutes), JSON to out/w71-grazing.json
     if (only === 'hit-source') await hitSourceChecks(pages); // W53 (D3660-D3662)
