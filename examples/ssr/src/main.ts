@@ -51,7 +51,7 @@ import { HEAT_LEGEND, ProbeVolumesOverlay, gbufferWorldPosition, heatColor, prob
 import { SHOWCASE } from '../../showcase/src/scenes';
 import { SHOWCASE_TONE_MAPPING, applyShowcaseMaterials, showcaseHitMaterial } from '../../showcase/src/view';
 import { brdfFromQuery, createReflectionDenoiser, denoiserAvailable, denoiserSource, hitSourceDenoiserOptions, hitSourceFromQuery, syncDenoiserBrdf, type DenoiserBrdf } from '../../shared/denoiser';
-import { AA_MODES, DisplayAA, aaFromQuery, reflectionReactive, renderSize, type AAMode } from '../../shared/antialias';
+import { AA_MODES, DisplayAA, REFLECTION_MOTION_MODES, aaFromQuery, reflectionMotionFromQuery, reflectionReactive, renderSize, type AAMode, type ReflectionMotionOptions } from '../../shared/antialias';
 import { ScreenSpaceAO } from '../../shared/ao';
 import { canvasReader, createMetrics } from '../../shared/metrics/run';
 import { gbufferGlossyMask, hybridReaders } from '../../shared/metrics/three';
@@ -68,10 +68,15 @@ const manual = q.has('manual');
  * pixels); `?taa=0|1` = off / upscaler. `?upscale=quality|balanced|performance|ultra|<ratio>`: the
  * G-buffer and reflections run at the render size, the upscaler rebuilds the display size (`?w=&h=`).
  * `?reactive=<0..1>` scales the reactive mask (the reflection's share of the pixel in motion, D4202).
+ * `?reflMotion=off|velocity|reactive` (W131, T7, D6140): the upscaler gets the reflection's own motion (the virtual
+ * image at the hit distance) as motion vectors, or a reactive mask where it disagrees with the surface's
+ * (`?reflMotionK=` its scale, `?reflMotionRough=lo,hi` the roughness fade, `?reflMotionMiss=infinity` misses as a point at
+ * infinity); `?orbit=<deg per frame>` swings the camera (+-12 deg) to watch it in motion.
  */
 const aaQuery = aaFromQuery(q, manual ? 'off' : 'upscaler');
 const DW = Number(q.get('w') ?? 960), DH = Number(q.get('h') ?? 540);
 const reactiveScale = Number(q.get('reactive') ?? 0);
+let reflMotion: ReflectionMotionOptions = reflectionMotionFromQuery(q);
 /** Render (G-buffer, tracer, denoiser) size: the display size unless upscaling. */
 const { width: W, height: H } = renderSize(DW, DH, aaQuery.ratio);
 const useProbes = q.get('probes') !== '0';
@@ -148,6 +153,7 @@ function halfToFloat(h: number) {
 }
 const FORMATS: Record<string, { bytes: number; channels: number; read: (dv: DataView, o: number, c: number) => number }> = {
   rgba16float: { bytes: 8, channels: 4, read: (dv, o, c) => halfToFloat(dv.getUint16(o + c * 2, true)) },
+  rg16float: { bytes: 4, channels: 2, read: (dv, o, c) => halfToFloat(dv.getUint16(o + c * 2, true)) },
   rgba8unorm: { bytes: 4, channels: 4, read: (dv, o, c) => dv.getUint8(o + c) / 255 },
   r32float: { bytes: 4, channels: 1, read: (dv, o) => dv.getFloat32(o, true) },
   rgba32float: { bytes: 16, channels: 4, read: (dv, o, c) => dv.getFloat32(o + c * 4, true) },
@@ -465,6 +471,7 @@ async function main() {
     // reactive (D4202): the reflection's share of the final colour, where the pixel moves (a reflection
     // does not move with its surface, so the surface's motion reprojects it to the wrong place)
     aa.setReactive(reactiveScale > 0 ? reflectionReactive(hybrid.composite(), ssr.gbuffer.textures.motion!, reactiveScale) : null);
+    aa.setReflectionMotion(hybrid.composite(), reflMotion); // W131 (T7)
     historyMaterial.needsUpdate = true;
     pipeline.needsUpdate = true;
   }
@@ -698,9 +705,23 @@ async function main() {
 
   let looping = false;
   const timer = new THREE.Timer();
+  // W131: ?orbit=<deg per frame> swings the camera about the controls' target (+-12 deg, a pendulum) in the render loop,
+  // to watch reflections in motion (e.g. ?scene=mirrorWall&orbit=0.5&reflMotion=velocity against reflMotion=off)
+  const orbitDeg = Number(q.get('orbit') ?? 0);
+  let orbitAngle = 0, orbitDir = 1;
+  function orbitStep() {
+    if (!kit || !(orbitDeg > 0)) return;
+    const c = kit.camera, t = controls.target, step = orbitDir * orbitDeg;
+    if (Math.abs(orbitAngle + step) > 12) orbitDir = -orbitDir;
+    const a = (orbitDir * orbitDeg * Math.PI) / 180, ox = c.position.x - t.x, oz = c.position.z - t.z;
+    c.position.set(t.x + Math.cos(a) * ox + Math.sin(a) * oz, c.position.y, t.z - Math.sin(a) * ox + Math.cos(a) * oz);
+    orbitAngle += orbitDir * orbitDeg;
+    c.lookAt(t); c.updateMatrixWorld();
+  }
   function animate() {
     timer.update();
     if (kit?.update && !paused) { time += Math.min(timer.getDelta(), 0.1); kit.update(time); }
+    orbitStep();
     frame();
   }
   const startLoop = () => { looping = true; renderer.setAnimationLoop(animate); };
@@ -752,6 +773,12 @@ async function main() {
   const setAA = (m: AAMode) => { aa.mode = m; aaSel.value = m; refreshUI(); };
   aaSel.onchange = () => { setAA(aaSel.value as AAMode); if (!looping) frame(); };
   row(aa.ratio > 1 ? `Anti-aliasing (upscale x${aa.ratio})` : 'Anti-aliasing', aaSel);
+  // W131 (T7, D6140): what the upscaler is told about reflections in motion
+  const rmSel = document.createElement('select');
+  for (const [k, v] of Object.entries(REFLECTION_MOTION_MODES)) rmSel.append(new Option(v, k));
+  rmSel.value = reflMotion.mode;
+  rmSel.onchange = () => { reflMotion = { ...reflMotion, mode: rmSel.value as ReflectionMotionOptions['mode'] }; aa.setReflectionMotion(hybrid.composite(), reflMotion); aa.reset(); if (!looping) frame(); };
+  row('AA: reflection motion', rmSel);
   const depthBox = document.createElement('input'); depthBox.type = 'checkbox'; depthBox.checked = q.get('depthAware') !== '0';
   hybrid.depthAware.value = depthBox.checked ? 1 : 0;
   depthBox.onchange = () => { hybrid.depthAware.value = depthBox.checked ? 1 : 0; if (!looping) frame(); };
@@ -849,13 +876,64 @@ async function main() {
     ...hybridReaders(renderer, ssr, hybrid),
     setDenoise(on) { const was = hybrid.denoise; hybrid.denoise = on && !!denoiser; denoiseBox.checked = hybrid.denoise; return was; },
     jitterPhases: () => (aa.mode === 'upscaler' ? aa.upscaler.jitterPhaseCount : null),
-    describe: () => ({ page: 'ssr', scene: kit?.id, aa: aa.mode, ratio: aa.ratio, render: [W, H], display: [DW, DH], denoiser: hybrid.denoise ? denoiser?.name ?? null : null, rt: ssr.rayTracing, hit: hitMode,
+    describe: () => ({ page: 'ssr', scene: kit?.id, aa: aa.mode, reflMotion: aa.reflectionMotion, ratio: aa.ratio, render: [W, H], display: [DW, DH], denoiser: hybrid.denoise ? denoiser?.name ?? null : null, rt: ssr.rayTracing, hit: hitMode,
       // W76: the defaults the tracer resolved last frame (cone / compensation; 'relative' thickness with RT)
       effective: (({ hitColorFilter, mirrorBias, mirrorBiasCompensate, hitColorConeGrazing, thicknessDepthMode, thicknessDepthFactor }) => ({ hitColorFilter, mirrorBias, mirrorBiasCompensate, hitColorConeGrazing, thicknessDepthMode, thicknessDepthFactor }))(ssr.tracer?.outputs.settings ?? {}) }),
   });
   Object.assign(window, {
     __p: {
       metrics,
+      /** W131 (T7): the upscaler's reflection motion ('off' | 'velocity' | 'reactive', D6140); resets the AA history. */
+      setReflectionMotion(o: Partial<ReflectionMotionOptions>) { reflMotion = { ...reflMotion, ...o }; aa.setReflectionMotion(hybrid.composite(), reflMotion); aa.reset(); return reflMotion; },
+      /**
+       * W131: the reflection motion's projection, checked against the G-buffer (needs ?aa=upscaler). The camera steps by
+       * `move` (m, in x and y); with the surface point in place of the virtual one (`reflectionSurfaceOnly`) the velocity
+       * must equal the G-buffer's camera motion (NDC); then with the virtual point, how far the two differ. Max / mean px
+       * over geometry; the mode and the camera come back as they were.
+       */
+      async reflectionMotionCheck(move = 0.05) {
+        stopLoop();
+        const was = reflMotion, c = kit!.camera, p0 = c.position.clone();
+        const gpu = (t: THREE.Texture) => (renderer.backend as N).get(t).texture as GPUTexture;
+        const run = async (surfaceOnly: number) => {
+          aa.setReflectionMotion(hybrid.composite(), { ...reflMotion, mode: 'velocity' });
+          aa.reflectionSurfaceOnly.value = surfaceOnly;
+          c.position.copy(p0); c.lookAt(controls.target); c.updateMatrixWorld();
+          frame(); await idle();
+          c.position.x += move; c.position.y += move * 0.5; c.lookAt(controls.target); c.updateMatrixWorld();
+          frame(); await idle();
+          const t = ssr.gbuffer.gpuTextures();
+          const [vel, mot, depth] = await Promise.all([readTexture(device, gpu(aa.velocityTexture)), readTexture(device, t.motion!), readTexture(device, t.depth)]);
+          const inv = ssr.gbuffer.conventions.depthInverted;
+          let n = 0, sum = 0, max = 0, moving = 0;
+          for (let i = 0; i < W * H; i++) {
+            if (inv ? !(depth[i] > 0) : !(depth[i] < 1)) continue;
+            const dx = (vel[i * 2] - mot[i * 2] * 2) * W / 2, dy = (vel[i * 2 + 1] + mot[i * 2 + 1] * 2) * H / 2;
+            const e = Math.hypot(dx, dy);
+            n++; sum += e; if (e > max) max = e;
+            if (Math.hypot(mot[i * 2] * W, mot[i * 2 + 1] * H) > 0.5) moving++;
+          }
+          return { px: n, movingPx: moving, meanPx: n ? sum / n : 0, maxPx: max };
+        };
+        try {
+          return { surface: await run(1), reflection: await run(0) };
+        } finally {
+          aa.reflectionSurfaceOnly.value = 0;
+          c.position.copy(p0); c.lookAt(controls.target); c.updateMatrixWorld();
+          reflMotion = was; aa.setReflectionMotion(hybrid.composite(), reflMotion); aa.reset();
+        }
+      },
+      /** W131: GPU ms of the AA's motion inputs (velocity, reactive) in `mode` (mean of `n`; needs ?gpuTime). */
+      async reflectionMotionTime(mode: ReflectionMotionOptions['mode'], n = 50) {
+        stopLoop();
+        const was = reflMotion;
+        aa.setReflectionMotion(hybrid.composite(), { ...reflMotion, mode });
+        for (let i = 0; i < 4; i++) frame();
+        await idle();
+        const ms = await aa.timeMotionInputs(n);
+        reflMotion = was; aa.setReflectionMotion(hybrid.composite(), reflMotion); aa.reset();
+        return ms;
+      },
       THREE, renderer, ssr, controls, get kit() { return kit; }, gpuErrors, get variant() { return ssr.variant; },
       scenes: () => Object.keys(SCENES),
       /** Ids of the downloaded asset scenes `load()` takes (W49's material survey). */

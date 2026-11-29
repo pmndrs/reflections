@@ -22,7 +22,7 @@ import { DEFAULT_DENOISE_SIGNAL_SCALE, resolveScreenSpaceSettings } from '@pmndr
 import { FfxReflectionDenoiser } from 'denoiser/ffx';
 import { ScreenSpaceAO } from '../../../shared/ao';
 import { LINEAR_VIEWS, VIEW_IDS, buildDebugViews, type View } from '../debugViews';
-import { DisplayAA, aaFromQuery, reflectionReactive, renderSize, type AAMode } from '../../../shared/antialias';
+import { DisplayAA, aaFromQuery, reflectionMotionFromQuery, reflectionReactive, renderSize, type AAMode } from '../../../shared/antialias';
 import { brdfFromQuery, hitSourceDenoiserOptions, hitSourceFromQuery, syncDenoiserBrdf } from '../../../shared/denoiser';
 import { probeLayout, type ProbeLayoutName } from '../../../shared/probeLayouts';
 import { setSpecularAA, specAAFromQuery, specAAHitMaterial, specAAStrength } from '../specAA';
@@ -336,6 +336,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   };
   let reactiveScale = Number(params.get('reactive') ?? 0);
   const applyReactive = () => aa?.setReactive(reactiveScale > 0 ? reflectionReactive(h, ssr.gbuffer.textures.motion!, reactiveScale) : null);
+  // W131 (T7, D6140): `reflMotion` / `reflMotionK` (the bench's keys = the pages' ?reflMotion= / ?reflMotionK=)
+  const applyReflectionMotion = () => aa?.setReflectionMotion(h, reflectionMotionFromQuery(params));
   const makeAA = async () => {
     if (aa) return aa;
     const a = new DisplayAA(renderer, ssr.gbuffer as N, { mode: aaMode, ratio: aaQ.ratio, settings: upscalerSettings() as N, displayWidth: W, displayHeight: H, tone: toned, gpuTiming: false });
@@ -343,6 +345,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     aa = a;
     a.toneView = LINEAR_VIEWS.includes(currentView());
     applyReactive();
+    applyReflectionMotion();
     return a;
   };
   if (aaMode !== 'off' || aaQ.ratio > 1) await makeAA();
@@ -436,6 +439,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
       if (aa) aa.mode = aaMode; else if (aaMode !== 'off') void makeAA().then((a) => { a.mode = aaMode; });
     },
     reactive: (v) => { reactiveScale = Number(v ?? 0); applyReactive(); },
+    reflMotion: () => { applyReflectionMotion(); },
+    reflMotionK: () => { applyReflectionMotion(); },
     sharpness: (v) => { if (aa) aa.upscaler.settings.sharpness = v === null ? aaQ.settings.sharpness : Number(v); },
     accum: (v) => { if (aa) aa.upscaler.settings.maxAccumulation = v === null ? aaQ.settings.maxAccumulation : Number(v); },
     specAA: (v) => {
@@ -512,12 +517,12 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
       samplesPerQuad: ssr.settings.samplesPerQuad ?? 1, hitColor: hit, hitShading: ssr.settings.hitShading,
       hitShadeVisibility: ssr.traceSettings.hitShadeVisibility ?? 'offscreen', hitLobeFilterMixed: ssr.settings.hitLobeFilterMixed ?? 1, hitShadeOcclusion: ssr.settings.hitShadeOcclusion ?? 'off', denoiser: denoiser ? { ...denoiserOpts } : null,
       thickness: kit.thickness ?? 'default', rayTracing: ssr.rayTracing, provider: providerInfo, probes: probes.bakedProbes.length, probeLayout: layout?.name ?? null, carProbes: carVolumes.map((v) => v.name), atlases: probes.bakedResolutions, specAA, geometryRoughness: geoRough, specularAA,
-      aa: aa ? { mode: aa.mode, ratio: aa.ratio, renderSize: [RW, RH] } : 'off', bakeMs,
+      aa: aa ? { mode: aa.mode, ratio: aa.ratio, renderSize: [RW, RH], reflMotion: aa.reflectionMotion } : 'off', bakeMs,
       varianceGuidedTracing: 'off (the seam passes no variance back to the tracer)',
     }),
     set(key, value) {
       const f = live[key];
-      if (f) { setParam(key, value); f(value); if (!/^(aa|reactive|sharpness|accum|aa\..*|maskSpecAA)$/.test(key)) ssr.resetHistory(); return 'live'; }
+      if (f) { setParam(key, value); f(value); if (!/^(aa|reactive|reflMotion|reflMotionK|sharpness|accum|aa\..*|maskSpecAA)$/.test(key)) ssr.resetHistory(); return 'live'; }
       if (REBUILD.has(key)) { setParam(key, value); return 'rebuild'; }
       return 'ignored';
     },

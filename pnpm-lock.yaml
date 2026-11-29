@@ -33,8 +33,8 @@ importers:
         specifier: workspace:*
         version: link:packages/three
       '@pmndrs/upscaler':
-        specifier: 0.5.0
-        version: 0.5.0(three@0.187.0)
+        specifier: 0.6.0
+        version: 0.6.0(@babylonjs/core@9.35.0)(pixi.js@8.22.0)(three@0.187.0)
       '@react-three/fiber':
         specifier: 10.0.0-alpha.6
         version: 10.0.0-alpha.6(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -350,6 +350,14 @@ packages:
       three:
         optional: true
 
+  '@pmndrs/downsampler@0.1.1':
+    resolution: {integrity: sha512-WIeAeJn4CAfDpZaXo0yXyrrqF8tehcpnzVJUPX//S+V1r5+7FcqxZp+4PQsU3Rphoxg0/3z4x2aBY2T44us1sg==}
+    peerDependencies:
+      three: '>=0.170.0'
+    peerDependenciesMeta:
+      three:
+        optional: true
+
   '@pmndrs/pathtracer@0.1.0':
     resolution: {integrity: sha512-O+H03+cj+cmmzASnXcPtvJeA5RIGZR/cwqtXbI+Ga3EoBztkD2HWeG0WlqF1MkW2ppAH4GGOiJCEE3pPICIcvQ==}
 
@@ -367,10 +375,19 @@ packages:
       react-dom:
         optional: true
 
-  '@pmndrs/upscaler@0.5.0':
-    resolution: {integrity: sha512-bi3+OckPIpHYMGbvML5StLpZU7Eaqjhti4JEP/GIwonCvS35EsB+dKQhwgR18ymqP9lXTDf4md/P8RVtIuRJwg==}
+  '@pmndrs/upscaler@0.6.0':
+    resolution: {integrity: sha512-L8yyjU1vc3vB283OThPb1NO2DS4o1Ul7k7YcI6uPFtuPtXmlad/S+NUgUBFc3oRaAnIId0y9Go7BD/iz305H6g==}
     peerDependencies:
+      '@babylonjs/core': '>=9.31.0 <10'
+      pixi.js: '>=8.22.0 <9'
       three: '>=0.184.0'
+    peerDependenciesMeta:
+      '@babylonjs/core':
+        optional: true
+      pixi.js:
+        optional: true
+      three:
+        optional: true
 
   '@react-three/fiber@10.0.0-alpha.6':
     resolution: {integrity: sha512-27WRbBSSBPcAFNCWctZoWn+jWCtUqjnpoG0LBBkwZ6BrTIYSTunhFK5HedfvN3aNXJNFkkdp733d35eOVgpuOg==}
@@ -1152,6 +1169,10 @@ snapshots:
     optionalDependencies:
       three: 0.187.0
 
+  '@pmndrs/downsampler@0.1.1(three@0.187.0)':
+    optionalDependencies:
+      three: 0.187.0
+
   '@pmndrs/pathtracer@0.1.0(@babylonjs/core@9.35.0)(three@0.187.0)':
     dependencies:
       '@pmndrs/raytracer': 0.1.0(@babylonjs/core@9.35.0)(three@0.187.0)
@@ -1172,8 +1193,12 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@pmndrs/upscaler@0.5.0(three@0.187.0)':
+  '@pmndrs/upscaler@0.6.0(@babylonjs/core@9.35.0)(pixi.js@8.22.0)(three@0.187.0)':
     dependencies:
+      '@pmndrs/downsampler': 0.1.1(three@0.187.0)
+    optionalDependencies:
+      '@babylonjs/core': 9.35.0
+      pixi.js: 8.22.0
       three: 0.187.0
 
   '@react-three/fiber@10.0.0-alpha.6(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':

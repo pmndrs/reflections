@@ -7,6 +7,7 @@
 //   pnpm check -- --only scenes      # run one section (probes | bc6h | scenes | regressions | sssr-core | ssr | hybrid | ssr-rt | babylon | ssr-rt-builders (alias ssr-rt-bvh) | pixi3d | probe-core | probe-bench | ssr-bench | nrc | showcase | showcase-compare | quickstart | r3f | bench | probe-layouts)
 //   pnpm check -- --only catalog [--thumbs] [--pages a,b]   # W92: every page in examples/catalog.ts loads, renders, logs no error; --thumbs writes the card images
 //   pnpm check -- --only engines     # W96: engines/three, r3f, babylon and core side by side at the same views (ENGINE_VIEWS, ENGINE_PAGES, ENGINE_FRAMES)
+//   pnpm check -- --only reflection-motion       # W131 (T7): the upscaler's reflection motion, smear in an orbit per mode (RM_SCENES / RM_CONFIGS, scripts/reflection-motion.mjs)
 //   pnpm check -- --only flicker                 # W85 (T1): the X0 flicker metrics per scene x config (FLICKER_SCENES / FLICKER_CONFIGS / FLICKER_LABEL, scripts/flicker.mjs)
 //   pnpm check -- --only ssr-exp-metrics         # X0 (W70): the experiment metrics smoke (examples/shared/metrics); ssr-exp-baseline = the full baseline (scripts/ssr-exp.mjs)
 //   pnpm check -- --only halo-options            # W52: the halo options (visibility ray on screen, lobe filter where hits mix, re-shade occlusion)
@@ -44,6 +45,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ssrExpBaseline, ssrExpMetricsSmoke, ssrExpRun } from './ssr-exp.mjs'; // X0 (W70)
 import { flicker } from './flicker.mjs'; // W85 (T1): the flicker section
+import { reflectionMotion } from './reflection-motion.mjs'; // W131 (T7): reflection-aware motion for the upscaler
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -63,7 +65,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * hang is caught in the section it happens in, which the message names. The measurement modes keep
  * their hour. CHECK_SECTION_BUDGET_MS overrides every budget (to test the time-out path).
  */
-const LONG_RUN = probeBenchFull || ssrBenchFull || mirrorBiasFull || ['probe-layouts-measure', 'probe-bindings-measure', 'probe-lookup-cost', 'probe-lookup-ab', 'probe-lookup-parity', 'ssr-exp-baseline', 'ssr-exp-grazing', 'compare-readout'].includes(only);
+const LONG_RUN = probeBenchFull || ssrBenchFull || mirrorBiasFull || ['probe-layouts-measure', 'probe-bindings-measure', 'probe-lookup-cost', 'probe-lookup-ab', 'probe-lookup-parity', 'ssr-exp-baseline', 'ssr-exp-grazing', 'compare-readout', 'reflection-motion'].includes(only);
 const budgetFor = (section) => Number(process.env.CHECK_SECTION_BUDGET_MS) || (LONG_RUN ? 3_600_000 : section === 'catalog' ? 1_800_000 : 600_000);
 const runStart = Date.now();
 const sectionTimes = [];
@@ -2105,6 +2107,30 @@ async function hitRecursionChecks(pages) {
       on.inN > 1000 && on.inside > 0.02 && on.outside < 0.01,
       `${on.inN} mirror-in-mirror px, ${(on.inside * 100).toFixed(1)} % changed > 2/255 (SSR luma ${off.facing.meanLum.toFixed(3)} -> ${on.facing.meanLum.toFixed(3)}); other px ${(on.outside * 100).toFixed(3)} %`);
     pg.close();
+  }
+}
+
+/**
+ * W131 (T7, D6140): the upscaler's reflection motion (examples/ssr `?reflMotion=`). mirrorWall with the upscaler: the
+ * surface point through last frame's view-projection must reproduce the G-buffer's motion vectors (the projection is
+ * right), the virtual point must differ; then the page with `reflMotion=velocity` and `reactive` renders with no GPU error.
+ * The smear / flicker measurement is `--only reflection-motion` / `--only flicker`.
+ */
+async function reflectionMotionChecks(pages) {
+  const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&aa=upscaler&scene=mirrorWall`);
+  pages.push(pg);
+  const r = await pg.T('window.__p.reflectionMotionCheck()');
+  check('reflection motion (W131): the surface point through last frame\'s view-projection = the G-buffer\'s motion (< 0.05 px); the virtual image moves differently',
+    r.surface.movingPx > 1000 && r.surface.maxPx < 0.05 && r.reflection.meanPx > 0.5, `surface max ${r.surface.maxPx.toFixed(4)} px over ${r.surface.movingPx} moving px; virtual mean ${r.reflection.meanPx.toFixed(2)} px`);
+  pg.close();
+  for (const mode of ['velocity', 'reactive']) {
+    const before = results.logs.length;
+    const p2 = await openPage(`http://127.0.0.1:${PORT}/ssr/?scene=facingMirrors&reflMotion=${mode}`);
+    pages.push(p2);
+    const st = await p2.T(`(async () => { const P = window.__p; P.stop(); await P.step(30); return { errors: P.gpuErrors.length, mode: P.aa.reflectionMotion }; })()`);
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    check(`reflection motion (W131): ?reflMotion=${mode} renders with the upscaler, no GPU errors`, st.mode === mode && st.errors === 0 && errs.length === 0, JSON.stringify(st) + (errs[0] ? '; ' + errs[0] : ''));
+    p2.close();
   }
 }
 
@@ -4973,7 +4999,7 @@ async function main() {
     if (runs('regressions')) await regressionChecks(pages);
     if (runs('scenes')) pages.push(...(await checkScenes()));
     if (runs('sssr-core')) await sssrCoreChecks(pages);
-    if (runs('ssr')) { await ssrChecks(pages); await hitRecursionChecks(pages); } // W124 (T15, D6000)
+    if (runs('ssr')) { await ssrChecks(pages); await hitRecursionChecks(pages); await reflectionMotionChecks(pages); } // W124 (T15, D6000); W131 (T7, D6140)
     if (runs('hybrid')) await hybridChecks(pages);
     if (only === 'hit-color-filter') await hitColorFilterChecks(pages); // W72: hitColorFilter / mirrorBiasCompensate alone (also part of ssr)
     if (only === 'mirror-bias') await mirrorBiasChecks(pages); // W32: the mirrorBias check alone (also part of ssr)
@@ -5131,6 +5157,7 @@ async function main() {
     if (only === 'kit-pt') await kitPT(pages); // W127 (T54): the ssr kits on the bench vs the path tracer, per config (KIT_*), JSON to out/kit-pt-<label>.json
     if (only === 'pt-reference') await ptReferenceRun(pages); // W89: the PT reference per bench scene (PT_LABEL, PT_SPP, PT_SCENES)
     if (only === 'flicker') await flicker({ openPage, check, PORT, OUT, results, savePng }, pages); // W85 (T1): flicker metrics over scenes x configs (scripts/flicker.mjs)
+    if (only === 'reflection-motion') await reflectionMotion({ openPage, check, PORT, OUT, results, savePng }, pages); // W131 (T7): smear in motion per reflection-motion mode (scripts/reflection-motion.mjs)
     if (only === 'ssr-exp-run') await ssrExpRun({ openPage, check, PORT, OUT, results, savePng }, pages); // X0 (W70): one metric call on one page (SSR_EXP_URL, SSR_EXP_EVAL)
 
     if (only === 'nrc') {

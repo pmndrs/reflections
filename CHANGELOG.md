@@ -10,6 +10,14 @@
   tracer, but the coat then shimmers with the base layer's noise, so it stays off. The G-buffer's `clearcoat` target is
   now rgba16float (factor, roughness, the coat's normal) and `shadingRoughness` rg16float: 56 bytes per sample with
   every target (was 50; `reflectionsRequiredLimits` already asks for 64).
+- three: `Reflections`' `antialias: 'upscaler'` accepts `@pmndrs/upscaler` 0.6 (optional peer range `>=0.5.0 <0.7.0`,
+  was `^0.5.0`). 0.6 changed nothing the drop-in uses; the examples now run on 0.6.0.
+- Examples: the pages' upscaler can be told how reflections move (`?reflMotion=velocity` on examples/ssr and the
+  showcase, `reflMotion` on the bench; `?orbit=0.5` on examples/ssr swings the camera to watch it). 'velocity' moves a
+  mirror's reflection with its mirror image instead of with the floor, which takes the double image off reflected detail
+  in motion; 'reactive' makes the upscaler favour the current frame where the two motions disagree. Both are off by
+  default: with 'velocity' the reflection is as sharp in motion as the direct detail, and its frame-to-frame shimmer
+  rises with it (docs/research/w131).
 - Babylon: the denoiser. `new ScreenSpaceReflections({ engine, probes, denoiser })` takes any temporal denoiser shaped
   like the `denoiser` package's (e.g. `FfxReflectionDenoiser` from `denoiser/ffx`, made on `getDevice(engine)` with
   `roughnessThreshold: 0.447 ** 2`) and runs it on the traced signal, as the three.js and pixi adapters do.

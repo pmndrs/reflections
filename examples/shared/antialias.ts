@@ -2,7 +2,7 @@
 // path by default, at ratio 1 (`QualityMode.NativeAA`, temporal AA at display resolution), or at a
 // quality preset's ratio, in which case the G-buffer and the reflections run at the render size and the
 // upscaler rebuilds the display size. The hand-written resolve of W40 (./taa.ts, D3500) stays selectable.
-// The upscaler is an examples-only dev dependency (npm 0.5.0); library code never imports it.
+// The upscaler is an examples-only dev dependency (npm 0.6.0 since W131); library code never imports it.
 //
 //   const aa = new DisplayAA(renderer, ssr.gbuffer, { mode, ratio, displayWidth, displayHeight, tone });
 //   await aa.init();
@@ -27,8 +27,14 @@
 // Reactive mask (the upscaler favours the current frame there): `setReactive(node)` renders a page node
 // (red in [0, 1]) at the render size each frame; the pages mark the reflection's share of the final colour,
 // gated by the pixel's motion (D4202).
+//
+// Reflection motion (W131, T7, D6140): a reflection moves with its virtual image, the point at the hit distance
+// behind the surface along the view ray, not with the surface. `setReflectionMotion(c, o)` projects that point with
+// last frame's view-projection (FFX's hit reprojection, as the denoiser's reproject pass does) and hands it to the
+// upscaler: 'velocity' blends it into the motion vectors by the reflection's share of the pixel; 'reactive' marks
+// where the two motions disagree (instead of D4202's surface motion alone).
 import * as THREE from 'three/webgpu';
-import { texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { float, getViewPosition, max, mix, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { QualityMode, Upscaler, getQualityModeRatio, getRenderResolution } from '@pmndrs/upscaler';
 import { TemporalAA } from './taa';
 
@@ -86,6 +92,42 @@ export function reflectionReactive(c: { weight: N; specular: N; final: N; geomet
   return c.geometry.select(share.mul(px.clamp(0, 1)).mul(scale), 0);
 }
 
+/** W131 (T7): what the upscaler is told about reflections in motion. */
+export type ReflectionMotionMode = 'off' | 'velocity' | 'reactive';
+export const REFLECTION_MOTION_MODES: Record<ReflectionMotionMode, string> = {
+  off: 'Off (surface motion)', velocity: 'Motion vectors (virtual image)', reactive: 'Reactive (motions disagree)',
+};
+export interface ReflectionMotionOptions {
+  mode: ReflectionMotionMode;
+  /** 'reactive': the mask's scale (reactivity at a 1 px / frame disagreement on a pure reflection). Default 1. */
+  reactive?: number;
+  /** Perceptual roughness where the reflection's motion starts to fade (default 0.15) and where it is gone (0.4). */
+  roughness?: readonly [number, number];
+  /**
+   * Where no ray hit (the probe / environment term): 'surface' (default) keeps the surface's motion there (a probe's
+   * content is at the probe's proxy, not at a known distance); 'infinity' moves it as a point at infinity (right for a
+   * distant environment only).
+   */
+  misses?: 'surface' | 'infinity';
+}
+/** W131: the pages' default, measured in docs/research/w131 (see D6140). */
+export const DEFAULT_REFLECTION_MOTION: ReflectionMotionOptions = { mode: 'off', reactive: 1, roughness: [0.15, 0.4], misses: 'surface' };
+
+/** `?reflMotion=off|velocity|reactive`, `?reflMotionK=` (the reactive scale), `?reflMotionRough=lo,hi`. */
+export function reflectionMotionFromQuery(q: URLSearchParams): ReflectionMotionOptions {
+  const o: ReflectionMotionOptions = { ...DEFAULT_REFLECTION_MOTION };
+  const m = q.get('reflMotion');
+  if (m && m in REFLECTION_MOTION_MODES) o.mode = m as ReflectionMotionMode;
+  if (q.has('reflMotionK')) o.reactive = Number(q.get('reflMotionK'));
+  const r = q.get('reflMotionRough')?.split(',').map(Number);
+  if (r && r.length === 2 && r.every(Number.isFinite)) o.roughness = [r[0], r[1]];
+  if (q.get('reflMotionMiss') === 'infinity') o.misses = 'infinity';
+  return o;
+}
+
+/** The composite nodes the reflection motion reads (HybridReflections' `composite()`). */
+export interface ReflectionMotionComposite { weight: N; lit: N; denoised: N; confidence: N; geometry: N; hitDistance: N; roughness: N }
+
 export interface DisplayAAOptions {
   mode: AAMode;
   /** display / render per axis (1 = native). */
@@ -101,8 +143,14 @@ export interface DisplayAAOptions {
   tone: (c: N) => N;
 }
 
-/** The G-buffer pieces the upscaler reads: uv-space motion (current - previous, y down) and the depth texture. */
-interface GBufferLike { textures: { motion?: THREE.Texture; depth: THREE.DepthTexture } }
+/**
+ * The G-buffer pieces the upscaler reads: uv-space motion (current - previous, y down) and the depth texture; the
+ * last frame's contract camera (unjittered projection, view and last frame's) for the reflection motion (W131).
+ */
+interface GBufferLike {
+  textures: { motion?: THREE.Texture; depth: THREE.DepthTexture };
+  readonly frame?: { camera: { view: ArrayLike<number>; projection: ArrayLike<number>; prevView: ArrayLike<number>; prevProjection: ArrayLike<number> } } | null;
+}
 
 export class DisplayAA {
   readonly upscaler: Upscaler;
@@ -128,6 +176,17 @@ export class DisplayAA {
   private readonly reactiveMaterial = new THREE.NodeMaterial();
   private readonly reactiveQuad: THREE.QuadMesh;
   private hasReactive = false;
+  private pageReactive: N | null = null;
+  // W131 (T7): the reflection's motion (setReflectionMotion)
+  private readonly velocityMaterial = new THREE.NodeMaterial();
+  private readonly surfaceVelocity: N;
+  private reflection: { c: ReflectionMotionComposite; o: ReflectionMotionOptions } | null = null;
+  /** The contract's unjittered inverse projection and last frame's view-projection x this frame's inverse view. */
+  private readonly uInverseProjection = uniform(new THREE.Matrix4());
+  private readonly uPrevFromView = uniform(new THREE.Matrix4());
+  private readonly m4 = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
+  /** 1: reproject the surface point instead of the virtual one (a check: the velocity then equals the camera's motion vectors). */
+  readonly reflectionSurfaceOnly = uniform(0);
   /** Upscaler output -> canvas (tone-mapped when `linear`); and a plain stretch of a render-size image. */
   private readonly present: THREE.RenderPipeline;
   private readonly presentNode: N;
@@ -160,9 +219,9 @@ export class DisplayAA {
     this.taa = new TemporalAA(renderer, gbuffer.textures.motion!, rw, rh);
 
     // ndc = uv x (2, -2) (D401: the G-buffer's motion is uv-space, y down)
-    const vm = new THREE.NodeMaterial();
-    vm.fragmentNode = vec4((texture(gbuffer.textures.motion!) as N).xy.mul(vec2(2, -2)), 0, 1);
-    this.velocityQuad = new THREE.QuadMesh(vm);
+    this.surfaceVelocity = (texture(gbuffer.textures.motion!) as N).xy.mul(vec2(2, -2));
+    this.velocityMaterial.fragmentNode = vec4(this.surfaceVelocity, 0, 1);
+    this.velocityQuad = new THREE.QuadMesh(this.velocityMaterial);
     this.reactiveQuad = new THREE.QuadMesh(this.reactiveMaterial);
 
     this.upscaler = new Upscaler({ renderer, gpuTiming: o.gpuTiming ?? true });
@@ -204,8 +263,102 @@ export class DisplayAA {
 
   /** A node (red = reactivity in [0, 1]) rendered at the render size, or null for none. */
   setReactive(node: N | null) {
+    this.pageReactive = node;
+    this.buildReactive();
+  }
+
+  private buildReactive() {
+    const r = this.reflection?.o.mode === 'reactive' ? this.reflectionNodes(this.reflection.c, this.reflection.o).reactive : null;
+    const node: N = this.pageReactive && r ? max(this.pageReactive, r) : this.pageReactive ?? r;
     this.hasReactive = !!node;
     if (node) { this.reactiveMaterial.fragmentNode = vec4(node, 0, 0, 1); this.reactiveMaterial.needsUpdate = true; }
+  }
+
+  /**
+   * W131 (T7, D6140): tell the upscaler how reflections move. `c`: the page's composite (rebuilt composites call this
+   * again); null or mode 'off': the surface's motion vectors only (as before W131).
+   */
+  setReflectionMotion(c: ReflectionMotionComposite | null, o: ReflectionMotionOptions) {
+    const was = this.reflectionMotion;
+    this.reflection = c && o.mode !== 'off' ? { c, o } : null;
+    const v = this.reflection?.o.mode === 'velocity' ? this.reflectionNodes(c!, o).velocity : this.surfaceVelocity;
+    this.velocityMaterial.fragmentNode = vec4(v, 0, 1);
+    this.velocityMaterial.needsUpdate = true;
+    this.buildReactive();
+    if (this.reflectionMotion !== was) this.pendingReset = true;
+  }
+
+  get reflectionMotion(): ReflectionMotionMode { return this.reflection?.o.mode ?? 'off'; }
+
+  /**
+   * The virtual image's motion: the point at the hit distance behind the surface along the view ray (a miss: the
+   * direction, a point at infinity) through last frame's view-projection; NDC current - previous like the upscaler's
+   * velocity. Blended by the reflection's share of the pixel (from texture reads: weight x the denoised signal against
+   * three's lit image), the hit's confidence and a roughness fade (rough reflections are blurred and their hit distance
+   * is noise); misses keep the surface's motion unless `misses: 'infinity'`. Camera motion only: a moving reflector or
+   * reflected object is not followed (FFX's hit reprojection neither). Planar-mirror geometry: on curved reflectors the
+   * virtual image is not at the hit distance along the view ray.
+   */
+  private reflectionNodes(c: ReflectionMotionComposite, o: ReflectionMotionOptions) {
+    const at: N = uv();
+    const depth: N = (texture(this.gbuffer.textures.depth, at) as N).x;
+    const vp: N = (getViewPosition as N)(at, depth, this.uInverseProjection).toVar();
+    const d: N = vp.length().max(1e-6);
+    const dir: N = vp.div(d);
+    const t: N = float(c.hitDistance);
+    const surfaceOnly: N = (this.reflectionSurfaceOnly as N).equal(1);
+    const point: N = surfaceOnly.select(vec4(vp, 1), t.greaterThan(0).select(vec4(dir.mul(d.add(t)), 1), vec4(dir, 0)));
+    const clip: N = (this.uPrevFromView as N).mul(point).toVar();
+    const ndc: N = vec2(at.x.mul(2).sub(1), at.y.mul(-2).add(1));
+    const reflection: N = ndc.sub(clip.xy.div(clip.w.max(1e-6)));
+    const luma = (x: N) => x.dot(vec3(0.2126, 0.7152, 0.0722));
+    // the reflection's share of the pixel from texture reads only (the composite's own final / specular / SSR weight
+    // re-run its probe lookups: ~ the composite's cost again): the hit's specular (weight x the denoised signal) over
+    // itself plus three's lit image (its diffuse and its probe / environment specular, which the hit replaces)
+    const spec: N = luma(c.weight.mul(c.denoised));
+    const share: N = surfaceOnly.select(1, spec.div(spec.add(luma(c.lit)).max(1e-4)).mul(2).clamp(0, 1));
+    const [r0, r1] = o.roughness ?? DEFAULT_REFLECTION_MOTION.roughness!;
+    const fade: N = surfaceOnly.select(1, float(1).sub(smoothstep(r0, r1, float(c.roughness))));
+    // the hit's share of the reflection (the tracer's confidence); misses per `o.misses`
+    const hitShare: N = surfaceOnly.select(1, t.greaterThan(0).select(float(c.confidence).clamp(0, 1), o.misses === 'infinity' ? 1 : 0));
+    const w: N = c.geometry.and(clip.w.greaterThan(1e-6)).select(share.mul(fade).mul(hitShare), 0).toVar();
+    const velocity: N = mix(this.surfaceVelocity, reflection, w);
+    const m: N = texture(this.gbuffer.textures.motion!);
+    const px: N = reflection.sub(this.surfaceVelocity).mul(vec2(m.size()).mul(0.5)).length(); // NDC -> px
+    const reactive: N = w.mul(px.clamp(0, 1)).mul(o.reactive ?? 1);
+    return { velocity, reactive };
+  }
+
+  /**
+   * GPU ms of the upscaler's motion inputs: the velocity pass (the NDC conversion, plus the reflection motion when on)
+   * and the reactive pass when there is one, the mean of `n` renders (three's render timestamps; null without
+   * 'timestamp-query' / `trackTimestamp`).
+   */
+  async timeMotionInputs(n = 50): Promise<number | null> {
+    const r = this.renderer;
+    if (this.reflection) this.updateReflectionCamera();
+    await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
+    const prev = r.getRenderTarget();
+    for (let i = 0; i < n; i++) {
+      r.setRenderTarget(this.velocity); this.velocityQuad.render(r);
+      if (this.hasReactive) { r.setRenderTarget(this.reactiveRT); this.reactiveQuad.render(r); }
+    }
+    r.setRenderTarget(prev);
+    const ms = await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
+    return typeof ms === 'number' && ms > 0 ? ms / n : null;
+  }
+
+  /** The upscaler's motion input of the last frame (NDC, current - previous), for checks. */
+  get velocityTexture(): THREE.Texture { return this.velocity.texture; }
+
+  /** The contract camera of the frame the G-buffer rendered last -> the reflection motion's matrices. */
+  private updateReflectionCamera() {
+    const cam = this.gbuffer.frame?.camera;
+    if (!cam) return;
+    const [a, b, c] = this.m4;
+    this.uInverseProjection.value.fromArray(cam.projection as number[]).invert();
+    a.fromArray(cam.prevProjection as number[]); b.fromArray(cam.prevView as number[]); c.fromArray(cam.view as number[]).invert();
+    this.uPrevFromView.value.multiplyMatrices(a, b).multiply(c);
   }
 
   /** Display size changed: returns the new render size (the G-buffer's). */
@@ -252,6 +405,7 @@ export class DisplayAA {
       this.taa.resolve(this.ratio > 1 ? this.taaOut : null);
       if (this.ratio > 1) this.blit(this.taaOut.texture);
     } else if (this.modeValue === 'upscaler') {
+      if (this.reflection) this.updateReflectionCamera();
       r.setRenderTarget(this.velocity); this.velocityQuad.render(r);
       if (this.hasReactive) { r.setRenderTarget(this.reactiveRT); this.reactiveQuad.render(r); }
       r.setRenderTarget(prev);

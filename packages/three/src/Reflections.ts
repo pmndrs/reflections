@@ -91,7 +91,7 @@ export interface ReflectionsOptions {
    */
   specularAA?: SpecularAAMode | SpecularAAOptions;
   /**
-   * W123 (T72): temporal anti-aliasing after the composite, through `@pmndrs/upscaler` (optional peer, `^0.5.0`, loaded
+   * W123 (T72): temporal anti-aliasing after the composite, through `@pmndrs/upscaler` (optional peer, `>=0.5.0 <0.7.0`, loaded
    * on demand): the camera is jittered by a sub-pixel each frame (the G-buffer's motion and the tracer stay unjittered)
    * and the upscaler accumulates the frames, which also settles the reflections' last shimmer. `'upscaler'` warns once and
    * runs without it when the package is missing; `'auto'` is silent; `{ ratio: 1.5 }` also renders below the display

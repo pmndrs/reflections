@@ -116,6 +116,8 @@ export interface Metrics {
   stageRest(o?: StageRestOptions): Promise<StageRestResult>;
   /** W115 (T13): in an orbit, each moving frame against the same pose rendered again (history caught up). */
   motionLag(o?: MotionLagOptions): Promise<MotionLagResult>;
+  /** W131 (T7): the last frame of a continuous orbit against the same pose never moved (smear, ghosting). */
+  motionSmear(o?: MotionSmearOptions): Promise<MotionSmearResult>;
   /** Every metric above with its defaults (or the options per metric), one result object. */
   all(o?: AllOptions): Promise<Record<string, unknown>>;
 }
@@ -145,6 +147,9 @@ export interface StageRestResult { frames: number; stages: Record<string, PerReg
 export interface MotionLagOptions extends RegionOptions { warm?: number; deg?: number; frames?: number; repeats?: number; threshold?: number; heat?: boolean; gain?: number }
 /** `msd`: mean squared |mean A - mean B|; it adds (noise variance + lag^2), so lag^2 = msd at `deg` - msd at deg 0. */
 export interface MotionLagResult { deg: number; frames: number; repeats: number; threshold: number; regions: PerRegion<{ px: number; mean: number; msd: number; pctOver: number }>; heat?: string }
+export interface MotionSmearOptions extends RegionOptions { warm?: number; deg?: number; frames?: number; repeats?: number; threshold?: number; heat?: boolean; gain?: number }
+/** Per region: mean |mean A - mean B| (8-bit luma), its mean square, % px > `threshold`; `heat`: PNG of it x `gain`. */
+export interface MotionSmearResult { deg: number; frames: number; warm: number; repeats: number; threshold: number; regions: PerRegion<{ px: number; mean: number; msd: number; pctOver: number }>; heat?: string }
 export interface AllOptions { regions?: Record<string, Mask>; restDrift?: RestDriftOptions | false; orbitFlicker?: OrbitOptions | false; quadEnergy?: QuadOptions | false; edgePan?: EdgePanOptions | false; speckle?: SpeckleOptions | false; energy?: EnergyOptions | false }
 
 export function createMetrics(host: MetricsHost): Metrics {
@@ -436,5 +441,43 @@ export function createMetrics(host: MetricsHost): Metrics {
     });
   }
 
-  return { regions, restDrift, orbitFlicker, quadEnergy: quad, edgePan, speckle: speck, energy, stageRest, motionLag, all };
+  /**
+   * W131 (T7): smear and ghosting in continuous motion, with every temporal pass on (the AA's and the denoiser's
+   * reprojection are what it measures). Each repeat: a reset, `warm` frames at the view, then an orbit about its target
+   * at `deg` per frame for `frames` frames; the last moving frame (A) against the end pose rendered from a reset for the
+   * same number of frames without moving (B: same jitter phase, same history length). Per region: mean |mean A - mean
+   * B| over `repeats` (8-bit luma). With `deg: 0` A and B are both still: the floor (the frame index's noise).
+   */
+  async function motionSmear(o: MotionSmearOptions = {}): Promise<MotionSmearResult> {
+    const deg = o.deg ?? 0.5, frames = o.frames ?? 24, warm = o.warm ?? 32, t = o.threshold ?? 2, K = Math.max(1, o.repeats ?? 2);
+    return withView(async () => {
+      const R = await regions(o);
+      const v0 = host.getView();
+      const off0 = sub(v0.pos, v0.target);
+      const at = (a: number) => host.setView(add(v0.target, yaw(off0, a)), v0.target);
+      const sA = new Float64Array(N), sB = new Float64Array(N);
+      for (let k = 0; k < K; k++) {
+        at(0); host.reset(); await host.step(warm);
+        for (let f = 1; f < frames; f++) { at(f * deg); await host.step(1); }
+        at(frames * deg);
+        const A = await luma();
+        host.reset(); await host.step(warm + frames - 1);
+        const B = await luma();
+        for (let i = 0; i < N; i++) { sA[i] += A[i]; sB[i] += B[i]; }
+      }
+      const d = new Float64Array(N);
+      for (let i = 0; i < N; i++) d[i] = Math.abs(sA[i] - sB[i]) / K;
+      const out: MotionSmearResult['regions'] = {};
+      for (const [k, m] of Object.entries(R)) {
+        let px = 0, s = 0, s2 = 0, ov = 0;
+        for (let i = 0; i < N; i++) if (m[i]) { px++; s += d[i]; s2 += d[i] * d[i]; if (d[i] > t) ov++; }
+        out[k] = { px, mean: px ? s / px : 0, msd: px ? s2 / px : 0, pctOver: px ? (100 * ov) / px : 0 };
+      }
+      const res: MotionSmearResult = round({ deg, frames, warm, repeats: K, threshold: t, regions: out });
+      if (o.heat) { const g = o.gain ?? 16; res.heat = await toPng(W, H, (i) => d[i] * g); }
+      return res;
+    });
+  }
+
+  return { regions, restDrift, orbitFlicker, quadEnergy: quad, edgePan, speckle: speck, energy, stageRest, motionLag, motionSmear, all };
 }

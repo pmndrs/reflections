@@ -107,6 +107,14 @@ export const SETTINGS: Setting[] = [
     pageDefault: 0, appliesTo: OURS, api: 'examples reflectionReactive (D4202)',
     tradeoff: 'Upscaler favours the current frame where reflections move with the pixel: less reflection ghosting on moving surfaces, more of their noise. 0 = off.',
   }),
+  sel('reflMotion', 'aa', 'Reflection motion', [['off', 'Off (surface motion)'], ['velocity', 'Motion vectors (virtual image)'], ['reactive', 'Reactive where the motions disagree']], null, {
+    pageDefault: 'off', appliesTo: OURS, api: 'examples DisplayAA.setReflectionMotion (W131, T7, D6140)',
+    tradeoff: 'A reflection moves with its virtual image (the point at the hit distance behind the surface), not with the surface. velocity: the upscaler reprojects the reflection\'s share of each pixel with that image\'s motion (less smear, history kept); reactive: it favours the current frame where the two motions disagree (less smear, more of the reflection\'s noise). W131 at 0.5 deg/frame: velocity takes the double image off reflected detail on planar mirrors (mirrorWall smear 5.04 -> 4.72 / 255, ghost px -9 %, one-frame lag 0.195 -> 0.075) but raises orbit flicker std 26-37 % there (the sharper reflection shimmers with the jitter like direct detail); reactive raises d2 x2.5-4. Both off by default (docs/research/w131).',
+  }),
+  num('reflMotionK', 'aa', 'Reflection motion: reactive scale', 0, 1, 0.05, null, {
+    pageDefault: 1, appliesTo: OURS, api: 'examples ReflectionMotionOptions.reactive (W131)',
+    tradeoff: 'With reflection motion = reactive: the mask at a 1 px / frame disagreement on a pure reflection.',
+  }),
   num('sharpness', 'aa', 'RCAS sharpness', 0, 1, 0.05, 0.8, {
     pageDefault: 0, appliesTo: RASTER, api: '@pmndrs/upscaler settings.sharpness',
     tradeoff: 'RCAS after the upscale. The pages run 0 (D4201): 0.8 sharpened each jitter phase differently, mirror-edge flicker at rest 0.16% -> 4.2% of px.',
