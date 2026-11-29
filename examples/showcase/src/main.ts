@@ -31,7 +31,7 @@
 // Probes (W102): carConcept can add a probe in each wheel well at 64 px (T21, off by default for flicker, ./carProbes.ts; ?carProbes=off|wheels|cabin|both,
 // ?carProbeRes=<px>); Sponza bakes W62's oneSize128 layout (T22: floor slabs + an 8-cell grid, 11 volumes at 128 px;
 // ?probeLayout=shipped the seven hand-placed boxes, or any layout of ../../shared/probeLayouts.ts).
-// URL: ?scene=<id> ?pose=<name> ?rt=1 ?ssr=0 ?probes=0 ?specOcc=1 ?specAA=0|1|<k> ?specularAA=variance ?specularAAVariance=<sigma^2> (W105) ?probeRes=<px> ?bounces=<n> (probe bake passes, default 2) ?denoise=0 ?shadeVis=all ?lobeMix=<0..1> ?shadeOcc=screen ?lobeFilter=<k> (W52) ?lobeOcc=<rays> ?lobeOccLen=<k> (W107; default 2 rays since W117, 0 = off) ?hitSource=hits|all ?hitDistW=<k> (W53: the denoiser keeps hit sources apart / weights by hit distance) ?aa=upscaler|taa|off ?upscale=<preset> ?reactive=<0..1> ?off ?view=<view> ?w=&h= (fixed size) ?manual
+// URL: ?scene=<id> ?pose=<name> ?rt=1 ?ssr=0 ?probes=0 ?specOcc=1 ?specAA=0|1|<k> ?specularAA=variance ?specularAAVariance=<sigma^2> (W105) ?probeRes=<px> ?bounces=<n> (probe bake passes, default 2) ?denoise=0 ?shadeVis=all ?lobeMix=<0..1> ?shadeOcc=screen ?lobeFilter=<k> (W52) ?lobeOcc=<rays> ?lobeOccLen=<k> (W107; default 2 rays since W117, 0 = off) ?hitMat=<0..1> (W117: hits x material AO / env intensity) ?hitSource=hits|all ?hitDistW=<k> (W53: the denoiser keeps hit sources apart / weights by hit distance) ?aa=upscaler|taa|off ?upscale=<preset> ?reactive=<0..1> ?off ?view=<view> ?w=&h= (fixed size) ?manual
 // `window.__p` drives the page headlessly (scripts/run-headless.mjs, section `showcase`).
 import * as THREE from 'three/webgpu';
 import { mix, renderOutput, uniform, uv, vec3, vec4 } from 'three/tsl';
@@ -120,6 +120,9 @@ async function main() {
   const denoiser = denoiserAvailable ? createReflectionDenoiser(device, 0.447, timestampsOn, hitSourceDenoiserOptions(hs)) : null;
   const hybrid = new HybridReflections(ssr, { denoiser, denoiserHitSource: hs.hitSource });
   hybrid.denoise = q.get('denoise') !== '0' && !!denoiser;
+  // W117 (T17, D5860): ?hitMat=<0..1> scales SSR / traced hits by the material's specular occlusion (AO map) and env
+  // intensity, as three scales its environment term (HybridReflections.hitMaterialScale; default 0, off)
+  if (q.has('hitMat')) hybrid.hitMaterialScale.value = Number(q.get('hitMat'));
   // W78 (D5140): ?brdf=replace|combine, BRDF / pdf weights in FFX's prefilter; the example-only key
   // `ssr.settings.denoiserBrdf` overrides it per frame. ?keepSample=1 keeps the tracer's sample output on
   // whatever the mode (no tracer rebuild between modes, for A/B runs).

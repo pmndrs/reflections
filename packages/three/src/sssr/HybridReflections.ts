@@ -30,7 +30,7 @@ import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware'> {
+export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'hitMaterialScale'> {
   /**
    * A denoiser-core `TemporalDenoiser<SpecularInputs>` on the pass's device. Its roughness gate
    * should match the tracer's (FFX: `roughnessThreshold` in alpha, 0.447^2 for our default). Null:
@@ -94,6 +94,12 @@ export class HybridReflections {
    * composite: 1 (default) keeps the probe off hits it lies behind, 0 = FFX's confidence blend.
    */
   readonly depthAware = uniform(1);
+  /**
+   * W117 (T17, D2800, D5860; the composite's `hitMaterialScale`), shared by the signal pass and every composite:
+   * 1 scales screen-space and traced hits by the material's specular occlusion (AO map) and env intensity, as three
+   * scales its environment term (at most 1); 0 (default) keeps hits at the full Fresnel weight. Live.
+   */
+  readonly hitMaterialScale = uniform(0);
   /** The tracer's perceptual roughness threshold, for the source view. */
   readonly roughnessThreshold = uniform(0.447);
   /** Denoise when a denoiser is attached. Default true. */
@@ -338,7 +344,7 @@ export class HybridReflections {
     const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, ...rest } = this.options;
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
-      denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
+      denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware, hitMaterialScale: this.hitMaterialScale,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });
   }

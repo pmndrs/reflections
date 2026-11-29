@@ -22,6 +22,9 @@
 // with w = confidence (FFX), or, with the depth-aware blend (W22, D2400, default), w raised toward
 // the screen-edge fade alone where the probe's box-projected surface lies behind the hit.
 //
+// The hit itself is not scaled by `scale` (D2800: a hit is scene radiance, not the environment), unless
+// `hitMaterialScale` asks for it (W117, T17, D5860): ssrHit x min(1, scale / environmentIntensity).
+//
 // (`ssrRadiance` is already confidence x hit, see ScreenSpaceReflectionsPass.radiance). This only
 // needs `lit` and an estimate of what three added, not a specular-free re-render; with confidence
 // 0 the result is `lit` exactly. What it gets wrong is in docs/DIVERGES.md D603-D606: the
@@ -95,6 +98,16 @@ export interface ScreenSpaceCompositeOptions {
    */
   depthAware?: N;
   /**
+   * W117 (T17, D2800, D5860), a float node or uniform in [0, 1]: scale screen-space and traced hits by what three
+   * scales its own environment term by besides the Fresnel weight, the G-buffer's `specular.a` (Lagarde's specular
+   * occlusion from the material's AO map x aoMapIntensity, or `aoNode`, times the env intensity), divided by
+   * `environmentIntensity`, at most 1. So a dark-AO crease or a material whose own `envMap` has `envMapIntensity` 0
+   * dims its SSR / RT reflection as three dims its environment. 0 (default) = today's composite: hits at the full
+   * Fresnel weight (a hit is scene radiance, D2800). Needs the G-buffer's `specular` target and an environment
+   * (`probes` or `environment`); without either it does nothing. Returned as `hitMaterialScale`.
+   */
+  hitMaterialScale?: N;
+  /**
    * W75 (plan X5, D5080, D5081): composite a half-res reflection upsampled to this size instead of
    * the pass's own targets (`HybridReflections` passes it when `ssr.settings.reflectionResolution` is
    * 'half'). `residual` is the upsampled `specular - (1 - ssrWeight) x SO x probeSpecular` of the
@@ -157,6 +170,10 @@ export interface ScreenSpaceComposite {
   probeConsistency: N;
   /** 1 = depth-aware blend on (a uniform unless `options.depthAware` was given). */
   depthAware: N;
+  /** W117 (T17): 1 = hits scaled by the material's specular occlusion x env intensity (a uniform(0) unless `options.hitMaterialScale` was given). */
+  hitMaterialScale: N;
+  /** W117 (T17): what a hit is multiplied by: 1 with `hitMaterialScale` 0, else toward min(1, scale / environmentIntensity). */
+  hitScale: N;
   /** SSR radiance (confidence x hit). */
   ssr: N;
   hitDistance: N;
@@ -231,6 +248,18 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   }
   probeSpecular = probeSpecular.mul(scale).toVar();
 
+  // W117 (T17, D5860): the material's own scale for hits, as three's environment term has it: specular.a / the scene's
+  // env intensity (Lagarde's occlusion x envMapIntensity for a material's own envMap), at most 1 (it only dims). Only
+  // with the G-buffer's weights and an environment: without one, specular.a is 0 for every material (no env term).
+  const hitMaterialScale: N = options.hitMaterialScale ?? uniform(0);
+  let materialHitScale: N = float(1);
+  if (exact && (options.probes || options.environment)) {
+    const envI: N = typeof options.environmentIntensity === 'number' || options.environmentIntensity === undefined
+      ? float(options.environmentIntensity ?? 1) : float(options.environmentIntensity);
+    materialHitScale = envI.greaterThan(1e-6).select(scale.div(envI.max(1e-6)).clamp(0, 1), float(1));
+  }
+  const hitScale: N = mix(float(1), materialHitScale, float(hitMaterialScale).clamp(0, 1)).toVar();
+
   // W75 (X5): the half-res path's upsampled targets
   const up = options.upsampled ?? null;
   const own = { radiance: ssr.radiance, confidence: ssr.confidence, hitDistance: ssr.hitDistance, source: ssr.source };
@@ -285,7 +314,7 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const depthAwareWeight: N = hitFade.mul(hitThickness.oneMinus().mul(probeConsistency).oneMinus());
   const ssrWeight: N = valid.select(mix(confidence, depthAwareWeight.max(confidence), float(depthAware).clamp(0, 1)), confidence).toVar();
   // the tracer stores confidence x hit (black fallback): rescale to the new weight
-  const ssrTerm: N = valid.select(ssrRadiance.mul(ssrWeight.div(confidence.max(1e-3))), ssrRadiance);
+  const ssrTerm: N = valid.select(ssrRadiance.mul(ssrWeight.div(confidence.max(1e-3))), ssrRadiance).mul(hitScale);
   const signal: N = geometry.select(ssrTerm.add(ssrWeight.oneMinus().mul(specularOcclusion).mul(probeSpecular)), vec3(0)).toVar();
   const denoise: N = options.denoise ?? uniform(0);
   if (up) {
@@ -296,7 +325,7 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     const final: N = vec4(geometry.select(lit.add(weight.mul(upSpecular.sub(probeSpecular)).mul(amount)).max(0), lit), 1);
     return {
       final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, specular: upSpecular, signal: upSpecular, denoised: upSpecular, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
-      confidence, ssrWeight: upWeight, hitFade, probeConsistency, depthAware, ssr: ssrRadiance, geometry, amount,
+      confidence, ssrWeight: upWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,
       hitDistance,
       source: sourceAt(),
     };
@@ -307,7 +336,7 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const final: N = vec4(geometry.select(lit.add(delta).max(0), lit), 1);
   return {
     final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, specular, signal, denoised, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
-    confidence, ssrWeight, hitFade, probeConsistency, depthAware, ssr: ssrRadiance, geometry, amount,
+    confidence, ssrWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,
     hitDistance,
     source: texture(ssr.source, at).x,
   };
