@@ -56,7 +56,7 @@ import { SCREEN_VISIBILITY_WGSL } from '../trace/hitShading';
 import { PROBE_LOOKUP_ORIGIN_WGSL } from '../probes/lookupOrigin';
 
 /** Byte size of the uniform block (struct Params below): 160 words, 141-159 shared out by stream (W72: 145-149). */
-export const PARAMS_SIZE = 640;
+export const PARAMS_SIZE = 672;
 
 export const PARAMS_WGSL = /* wgsl */ `
 struct Params {
@@ -126,9 +126,14 @@ struct Params {
   tracedHalfRate: u32,            // 154 (W74, X4): glossy misses of every other quad go to the fill list
   tracedHalfRateMinAlpha: f32,    // 155: ... from this alpha up (mirrors and near-mirrors stay full rate)
   missFillCapacity: u32,          // 156: fill entries at most (they follow the miss list's missListCapacity entries)
-  backFace: u32,                  // 157 (W121, T11, D5940): 1 = the back-face depth layer (binding 23) is bound and used; was W75's minRoughnessAlpha (removed by W76, D5084)
+  backFace: u32,                  // 157 (W121, T11, D5940): 1 = the back-face depth layer (binding 24) is bound and used; was W75's minRoughnessAlpha (removed by W76, D5084)
   maxCandidates: u32,             // 158 (W80, D5180): hits tried per ray (1 = FFX)
   hitSourceReproject: u32,        // 159 (W115, D5820): bit 0 reproject the hit source through motion, bit 1 its g = camera distance
+  hitRecursion: f32,              // 160 (W124, T15, D6000): the weight of last frame's specular at re-shaded hits (0 = off)
+  hasHitRecursion: u32,           // 161: the history and the hit-distance history are bound
+  _pad162: u32,
+  _pad163: u32,
+  prevCameraPosition: vec4f,      // 164-167: last frame's camera position (world; the recursion's virtual points)
 };
 @group(0) @binding(0) var<uniform> P: Params;
 `;
@@ -510,6 +515,84 @@ fn passBehindDepth(m: ptr<function, March>, p: vec2i, front_z: f32, t_exit: f32)
 }
 
 // ---------------------------------------------------------------------------------------------
+// W124 (T15, D6000): mirror-in-mirror recursion at re-shaded hits. A re-shaded hit X (normal N, reached
+// along d) shades its specular from the probe / environment along R = reflect(d, N): a mirror seen in a
+// mirror shows the probe, not the other mirror's reflection (D3544). Last frame's final image holds what
+// the camera saw in that mirror. For a planar reflector the content along R from X, at distance t, is
+// the point Y = X + R t, and the camera sees it in the same mirror at the projection of its virtual
+// image Y' = X + d t (the ray continued through the mirror). So: project Y' through last frame's
+// view-projection, read last frame's reflection distance tq there, intersect last frame's camera ray
+// through that pixel with the hit's plane (distance s) and take t from the virtual point the pixel
+// shows, C + v (s + tq); 4 rounds (t = 0, a miss, is a point at infinity along d). Weighted by: the
+// angle between d and that shown point (parallax, wider with the lobe), the current projection of Y'
+// lying on the hit's plane with its normal and roughness (this frame's G-buffer), and the camera's DFG
+// there (>= 0.1, it is divided by). The radiance is last frame's specular there, (history - scene
+// colour) / the camera's DFG; hitRecursion x the weights blends it over the probe lookup in
+// hitShadeLobe. Each frame adds one bounce, weighed by the mirror's own reflectance (< 1) and the
+// weight, so the recursion converges and cannot run away.
+const HIT_RECURSION_WGSL = /* wgsl */ `
+fn recursionUv(m: mat4x4f, Y: vec4f) -> vec2f {
+  let clip = m * Y;
+  if (clip.w <= 1e-6) { return vec2f(-1.0); }
+  return vec2f(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w);
+}
+fn recursionPoint(X: vec3f, d: vec3f, t: f32) -> vec4f { return select(vec4f(d, 0.0), vec4f(X + d * t, 1.0), t > 0.0); }
+fn recursionOnScreen(uv: vec2f) -> bool { return all(uv >= vec2f(0.0)) && all(uv < vec2f(1.0)); }
+fn hitRecursionSample(p: vec2i, X: vec3f, N: vec3f, d: vec3f, s: HitSpecular) -> vec4f {
+  if (P.hasHitRecursion == 0u || P.hitRecursion <= 0.0) { return vec4f(0.0); }
+  let size = vec2f(P.renderSize);
+  let C = P.prevCameraPosition.xyz;
+  var t = textureLoad(t_hit_distance_history, p, 0).x;
+  var t_used = t;
+  var uv = vec2f(-1.0);
+  var Zdir = d;
+  for (var k = 0u; k < 4u; k++) {
+    t_used = t;
+    uv = recursionUv(P.prevViewProjection, recursionPoint(X, d, t_used));
+    if (!recursionOnScreen(uv)) { return vec4f(0.0); }
+    let tq = textureLoad(t_hit_distance_history, vec2i(uv * size), 0).x;
+    // last frame's camera ray through uv meets the hit's plane at distance sp and its reflection's
+    // content lies tq further: the virtual point the pixel shows, Z' = C + v (sp + tq)
+    let v = select(d, normalize(X + d * t_used - C), t_used > 0.0);
+    let sp = dot(X - C, N) / min(dot(v, N), -1e-4);
+    if (sp <= 0.0) { return vec4f(0.0); }
+    if (tq > 0.0) {
+      let Zv = C + v * (sp + tq) - X;
+      Zdir = normalize(Zv);
+      t = max(dot(Zv, d), 1e-3);
+    } else {
+      Zdir = v;
+      t = 0.0;
+    }
+  }
+  let uc = recursionUv(P.projection * P.viewMatrix, recursionPoint(X, d, t_used));
+  if (!recursionOnScreen(uc)) { return vec4f(0.0); }
+  let q = vec2i(uc * size);
+  let zq = loadDepth(q, 0);
+  if (isBackground(zq)) { return vec4f(0.0); }
+  let cam = P.invView[3].xyz;
+  let Xq = screenSpaceToWorldSpace(vec3f((vec2f(q) + 0.5) * P.inverseRenderSize, zq));
+  let dq = max(length(Xq - cam), 1e-4);
+  let Nq = loadWorldSpaceNormal(q);
+  let sq = hitMaterialSpecular(q);
+  // what the pixel shows is off our virtual ray d by this angle (sine), seen from X; the lobe's width
+  // (alpha) widens the tolerance
+  let a = s.roughness * s.roughness;
+  let wc = 1.0 - smoothstep(0.01 + a, 0.04 + 2.0 * a, length(cross(d, Zdir)));
+  let wp = 1.0 - smoothstep(0.003, 0.012, abs(dot(Xq - X, N)) / dq);
+  let wn = smoothstep(0.97, 0.995, dot(Nq, N));
+  let wr = 1.0 - smoothstep(0.03, 0.1, abs(sq.roughness - s.roughness));
+  let e = hitLayered(sq, vec3f(0.0), vec3f(1.0), vec3f(1.0), clamp(dot(Nq, (cam - Xq) / dq), 1e-4, 1.0));
+  let we = smoothstep(0.05, 0.1, max(e.x, max(e.y, e.z)));
+  let w = min(P.hitRecursion, 1.0) * wc * wp * wn * wr * we;
+  if (w <= 0.0) { return vec4f(0.0); }
+  let hist = textureLoad(t_history, vec2i(uv * vec2f(textureDimensions(t_history))), 0).rgb;
+  let spec = max(hist - loadInputColor(q), vec3f(0.0));
+  return vec4f(min(spec / max(e, vec3f(1e-3)), vec3f(1e3)), w);
+}
+`;
+
+// ---------------------------------------------------------------------------------------------
 // Intersection (ffx_sssr_intersect.h + ffx_sssr_intersect_pass.hlsl).
 
 /**
@@ -517,9 +600,13 @@ fn passBehindDepth(m: ptr<function, March>, p: vec2i, front_z: f32, t_exit: f32)
  * re-shade (W44, D3540); see `screenSpaceHitShadingWgsl` in ./sssr.ts. `hitSource`: bind last
  * frame's per-pixel hit source at binding 18 (W52, D3641).
  */
-export function intersectWgsl(variant: Variant, inverted: boolean, fallbackWgsl: string, missList: boolean, hitShadingWgsl: string, hitSource = false, rayReuse = false, hitColorPyramid = false, sampleDirection = false, backFace = false): string {
+export function intersectWgsl(variant: Variant, inverted: boolean, fallbackWgsl: string, missList: boolean, hitShadingWgsl: string, hitSource = false, rayReuse = false, hitColorPyramid = false, sampleDirection = false, hitRecursion = false, backFace = false): string {
   const sg = variant === 'subgroups';
-  // W121 (T11, D5940): the variant that also reads the scene's back-face depth (binding 23). With backFace false
+  // W124 (T15, D6000): the variant that binds last frame's hit distance (binding 23) for the mirror-in-mirror
+  // recursion. With hitRecursion false the generated WGSL is today's, character for character.
+  const recursionDecl = hitRecursion ? `\n@group(0) @binding(23) var t_hit_distance_history: texture_2d<f32>;` : '';
+  const recursionSet = hitRecursion ? '\n  hitRadianceHistory = hitRecursionSample(p, world_hit, N, ray_direction, s);' : '';
+  // W121 (T11, D5940): the variant that also reads the scene's back-face depth (binding 24). With backFace false
   // the generated WGSL is today's, character for character; with it and P.backFace 0 the results are.
   const bf = backFace;
   // W78 (X3 phase B, D5140): the variant that also writes each pixel's sample direction and pdf for the
@@ -562,7 +649,7 @@ ${missList ? `@group(0) @binding(11) var<storage, read_write> missList: array<ve
 @group(0) @binding(15) var t_albedo: texture_2d<f32>;
 @group(0) @binding(16) var t_metalness: texture_2d<f32>;
 @group(0) @binding(17) var t_clearcoat: texture_2d<f32>;
-${hitSource ? '@group(0) @binding(18) var t_hit_source: texture_2d<f32>;' : ''}${reuseDecl}${sampleDecl}${bf ? `\n@group(0) @binding(23) var t_back_depth: texture_2d<f32>;\n${backFaceWgsl(inverted)}` : ''}
+${hitSource ? '@group(0) @binding(18) var t_hit_source: texture_2d<f32>;' : ''}${reuseDecl}${sampleDecl}${recursionDecl}${bf ? `\n@group(0) @binding(24) var t_back_depth: texture_2d<f32>;\n${backFaceWgsl(inverted)}` : ''}
 ${pyr ? '@group(0) @binding(20) var t_hit_color_pyramid: texture_2d<f32>;\n@group(0) @binding(21) var s_hit_color: sampler;' : ''}
 ${fallbackWgsl}
 ${hitShadingWgsl}
@@ -732,10 +819,12 @@ fn coneGrazingScale(n_dot_v: f32, alpha: f32) -> f32 {
 // W71 (X1 #2): bit 1 of x1Flags. (Bit 0 was X1 #4's historyEdgeConfidence, removed by W76: D5003.)
 const X1_THICKNESS_RELATIVE: u32 = 2u;
 
-fn reshadeHit(hit_uv: vec2f, world_hit: vec3f, ray_direction: vec3f, cone_mip: f32) -> vec3f {
+${hitRecursion ? HIT_RECURSION_WGSL : ''}fn reshadeHit(hit_uv: vec2f, world_hit: vec3f, ray_direction: vec3f, cone_mip: f32) -> vec3f {
   let p = clamp(vec2i(vec2f(P.renderSize) * hit_uv), vec2i(0), vec2i(P.renderSize) - 1);
-  let N = loadWorldSpaceNormal(p);
-  return hitShadeLobe(hitMaterialSpecular(p), world_hit, N, ray_direction, vec3f(0.0), hitScreenColor(p, hit_uv, cone_mip));
+  let N = loadWorldSpaceNormal(p);${hitRecursion ? `
+  let s = hitMaterialSpecular(p);${recursionSet}
+  return hitShadeLobe(s, world_hit, N, ray_direction, vec3f(0.0), hitScreenColor(p, hit_uv, cone_mip));` : `
+  return hitShadeLobe(hitMaterialSpecular(p), world_hit, N, ray_direction, vec3f(0.0), hitScreenColor(p, hit_uv, cone_mip));`}
 }
 fn sampleRandomVector2D(p: vec2u) -> vec2f { return textureLoad(t_blue_noise, vec2i(p % 128u), 0).xy; }
 

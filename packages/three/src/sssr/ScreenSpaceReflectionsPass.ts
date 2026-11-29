@@ -235,6 +235,8 @@ export class ScreenSpaceReflectionsPass {
   private sourceDirty = false;
   /** The core tracer binds last frame's hit source (W52, D3641): only while `settings.hitLobeFilterMixed` < 1 with `trace`. */
   private coreHitSource = false;
+  /** W124 (T15): the tracer binds last frame's hit distance for `settings.hitRecursion`. */
+  private coreRecursion = false;
   private coreSample = false;
   private coreBackFace = false;
   private traceOptions: ScreenSpaceTraceOptions | null;
@@ -380,7 +382,10 @@ export class ScreenSpaceReflectionsPass {
     // texture still holds it (its dispatch below clears it first); W115 (T13, D5820): its source history once it
     // has one (the code with each pixel's camera distance, for the reprojection's disocclusion test)
     const hitSource = this.coreHitSource && this.rt && this.rayTracing ? this.rt.sourceHistory ?? this.rt.source : undefined;
-    const inputs = screenSpaceInputsFromFrame(frame, core, { history: useHistory ? history : undefined, hitShadingBindGroup, hitSource, variance: this.variance ?? undefined });
+    // W124 (T15, D6000): the mirror-in-mirror recursion reads last frame's final image (the app's historySource;
+    // three's lit target has no reflections in it) and last frame's hit distance (this.hitDistance, copied below)
+    const hitDistanceHistory = this.coreRecursion && useHistory && this.historySource ? this.gpu(this.hitDistance) : undefined;
+    const inputs = screenSpaceInputsFromFrame(frame, core, { history: useHistory ? history : undefined, hitShadingBindGroup, hitSource, variance: this.variance ?? undefined, hitDistanceHistory });
     const hitShading = this.settings.hitShading ?? 'reshade';
     // W74 (X4, D5060): tracedMissRate 'half' needs the traced pass's fill this frame. traceSettings wins, then
     // settings (review fix 3: either place works); both passes get the same value.
@@ -562,6 +567,9 @@ export class ScreenSpaceReflectionsPass {
     // W78 (D5140): the sample-direction output is one more storage texture in intersect: rebuild on a flip
     const wantSample = !!this.settings.sampleDirection;
     if (this.core && wantSample !== this.coreSample) { this.rt?.destroy(); this.rt = null; this.core.destroy(); this.core = null; }
+    // W124 (T15, D6000): the mirror-in-mirror recursion binds one more texture in intersect: rebuild on a flip
+    const wantRecursion = (this.settings.hitRecursion ?? 0) > 0;
+    if (this.core && wantRecursion !== this.coreRecursion) { this.rt?.destroy(); this.rt = null; this.core.destroy(); this.core = null; }
     // W121 (D5940): the back-face layer is one more sampled texture in intersect: rebuild on a flip
     const wantBackFace = this.backFaceDepthActive();
     if (this.core && wantBackFace !== this.coreBackFace) { this.rt?.destroy(); this.rt = null; this.core.destroy(); this.core = null; }
@@ -579,8 +587,9 @@ export class ScreenSpaceReflectionsPass {
     this.core = createScreenSpaceReflections(device, {
       width: w, height: h, depthInverted: inverted, variant: sub ? 'subgroups' : 'workgroup',
       missList: (this.options.missList ?? false) || !!this.options.trace || !!trace, timestamps: this.options.timestamps ?? false,
-      hitSpecularShading: this.hitShading.shading, hitSource: wantHitSource, sampleDirection: wantSample, backFaceDepth: wantBackFace,
+      hitSpecularShading: this.hitShading.shading, hitSource: wantHitSource, sampleDirection: wantSample, hitRecursion: wantRecursion, backFaceDepth: wantBackFace,
     });
+    this.coreRecursion = wantRecursion;
     this.coreHitSource = wantHitSource;
     this.coreSample = wantSample;
     this.coreBackFace = wantBackFace;

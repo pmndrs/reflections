@@ -9,7 +9,7 @@ two of the seven flicker scenes. Bench `s.backFaceDepth=1`, ssr page `?backFace=
   `side: BackSide`, `colorWrite: false`, no blending, and a fragment more than 1e-6 in front of the G-buffer's depth is
   discarded. The target keeps the nearest back face at or behind the surface the camera sees. Without the discard a
   culled near wall (a single-sided wall facing away) would sit in front of everything and hide every slab.
-- Core (`backFaceDepth` option: binding 23 and the variant; setting: Params word 157). At the leaf mip, where the back
+- Core (`backFaceDepth` option: binding 24 (23 until W124 took it for `hitDistanceHistory`) and the variant; setting: Params word 157). At the leaf mip, where the back
   depth lies more than 0.1 % of the view distance behind the front, the pixel is a slab [front, back]:
   - a ray whose depth range over the cell stays behind the back passes: the march steps to the cell's exit at the same
     mip (one step of the budget);

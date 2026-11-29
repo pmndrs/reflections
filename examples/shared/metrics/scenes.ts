@@ -214,6 +214,53 @@ async function fenceFloor(aspect: number): Promise<ShowcaseScene> {
   return s;
 }
 
+/**
+ * W124 (T15, D6000): examples/ssr's facingMirrors on the bench, so the path tracer can say what a mirror seen in a
+ * mirror should show. Two metal mirrors (roughness 0, 7.5 x 2.4 m) face each other across a 3.6 m stage, a checker
+ * wall closes the far end, three objects (left out of the probe capture, as on examples/ssr) and a glow bar stand
+ * between them, a rough floor, one key light (the path tracer takes no hemisphere light). Pose `hero`: examples/ssr's
+ * 'left' (the left mirror, the right one in it, and the right one's reflection of the left in that); `corridor`: its
+ * default.
+ */
+async function facingMirrors(aspect: number): Promise<ShowcaseScene> {
+  const scene = new THREE.Scene();
+  scene.environmentIntensity = 1;
+  scene.backgroundIntensity = 0.35;
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x6b6660, roughness: 0.85 });
+  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.name = 'floor';
+  const floor: ShowcaseFloor = { kinds: null, roughness: 0.85, polishable: false, setRoughness(v) { floorMat.roughness = v; this.roughness = v; } };
+  const add = <T extends THREE.Object3D>(o: T, pos: Vec3, rotY = 0, name = '') => { o.position.set(...pos); o.rotation.y = rotY; o.name = name; scene.add(o); return o; };
+  scene.add(floorMesh);
+  const map = checkerTexture();
+  map.repeat.set(8, 4);
+  add(new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, map })), [0, 2, -4], 0, 'endWall');
+  for (const side of [-1, 1]) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.6, 7.7), new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.5 })), [side * 1.83, 1.45, -0.25], 0, side < 0 ? 'leftFrame' : 'rightFrame');
+    add(new THREE.Mesh(new THREE.PlaneGeometry(7.5, 2.4), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0, metalness: 1 })), [side * 1.79, 1.45, -0.25], -side * Math.PI / 2, side < 0 ? 'leftMirror' : 'rightMirror');
+  }
+  const noProbe = (o: THREE.Object3D) => { o.userData.reflectionProbeExclude = true; return o; };
+  noProbe(add(new THREE.Mesh(new THREE.SphereGeometry(0.4, 48, 24), new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.35 })), [-0.7, 0.4, -1.6], 0, 'sphere'));
+  noProbe(add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.6 })), [0.8, 0.35, -2.2], 0.4, 'box'));
+  noProbe(add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 40), new THREE.MeshStandardMaterial({ color: 0xf4a261, roughness: 0.4 })), [0.2, 0.6, -0.4], 0, 'cylinder'));
+  add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, emissive: 0x9fd8ff, emissiveIntensity: 5 })), [0, 2.9, -2.5], 0, 'glowBar');
+  const key = new THREE.DirectionalLight(0xfff2e0, 2.0);
+  key.position.set(1, 6, 5);
+  scene.add(key);
+  const views: Record<string, CameraView> = {
+    hero: { pos: [0.6, 1.5, 3.6], target: [-1.6, 1.2, -1.6], fov: 50 },
+    corridor: { pos: [0.3, 1.5, 6.5], target: [0, 1.3, -2], fov: 50 },
+  };
+  return {
+    id: 'facingMirrors', title: 'Two facing mirrors (W124)', credit: 'procedural (W124, examples/ssr facingMirrors); studio: Poly Haven (CC0)', scene, views, floor,
+    camera: cameraFor(views.hero, aspect), exposure: 1,
+    // examples/ssr's: influence 0.6 m past the mirrors and the ends, the floor below (floorProbe)
+    probes: [{ position: [0, 1.6, 0], influenceSize: [4.8, 3.8, 9.2] as Vec3, projectionSize: [3.6, 4, 8] as Vec3, originOffset: [0, -0.3, 0] as Vec3, blendDistance: 0.3 }],
+    bake: { near: 0.02, far: 100 },
+  };
+}
+
 /** The bench's procedural scenes (no asset download; they need the studio HDRI file only). */
 export const METRIC_SCENES: ShowcaseEntry[] = [
   { id: 'lineSpread', title: 'Line spread (X0)', asset: '', hdri: STUDIO_HDRI, build: (a) => lineSpread(a) },
@@ -223,4 +270,5 @@ export const METRIC_SCENES: ShowcaseEntry[] = [
   { id: 'edgesFloor', title: 'Sharp-edged panel above a glossy floor (T53)', asset: '', hdri: STUDIO_HDRI, build: edgesFloor },
   { id: 'plateFloor', title: 'Thin plate over a glossy floor (T53)', asset: '', hdri: STUDIO_HDRI, build: plateFloor },
   { id: 'fenceFloor', title: 'Alpha-tested slats above a glossy floor (W110)', asset: '', hdri: STUDIO_HDRI, build: fenceFloor },
+  { id: 'facingMirrors', title: 'Two facing mirrors (W124)', asset: '', hdri: STUDIO_HDRI, build: facingMirrors },
 ];

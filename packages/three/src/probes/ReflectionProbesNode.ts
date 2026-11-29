@@ -47,6 +47,7 @@ import {
 import { PROBE_LOOKUP_EXPERIMENT } from '@pmndrs/reflections-core/probes/lookup';
 import { probeOrigin, probeWorldOffset, probeWorldRotation, probeWorldScale, type ReflectionProbes } from './ReflectionProbes';
 import { watchTextureLimits } from './stageLimits';
+import { cubeArraySupported } from '../compat/cubeArray';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any; // TSL's node typings are too strict for hand-written shader maths
@@ -505,6 +506,11 @@ export class ReflectionProbesNode extends THREE.Node {
     const seam = this.seamOptions();
     this.table = tableFor(probes);
     this.updateBefore();
+    // W119 (T56): a cube-array bake on a renderer that no longer binds cube arrays (uninstallCubeArraySupport, then the
+    // re-bake its docs ask for) can't be sampled, and the re-bake's own captures compile this lookup before the bake
+    // ends: three without the shim declares the atlas as a 2D array against the cube lookup (invalid WGSL). Until the
+    // bake swaps the layout (which recompiles), the lookup adds nothing.
+    if (probes.bakedLayout === 'cube-array' && !cubeArraySupported(builder.renderer)) return this.coverage ? vec4(0, 0, 0, 0) : vec3(0, 0, 0);
     // the material's own maps + these atlases against the device's per-stage limits, once three has the bindings (T24, D5640)
     watchTextureLimits(builder, probes);
 

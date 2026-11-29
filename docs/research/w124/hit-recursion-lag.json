@@ -1,0 +1,146 @@
+[
+ {
+  "scene": "facingMirrors",
+  "rt": 0,
+  "w": 0,
+  "deg": 0.5,
+  "reflection": {
+   "px": 152252,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 0,
+  "w": 0,
+  "deg": 2,
+  "reflection": {
+   "px": 152252,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 0,
+  "w": 1,
+  "deg": 0.5,
+  "reflection": {
+   "px": 152252,
+   "mean": 0.1096,
+   "msd": 4.1971,
+   "pctOver": 0.5321
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0.0399,
+   "msd": 1.6137,
+   "pctOver": 0.1937
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 0,
+  "w": 1,
+  "deg": 2,
+  "reflection": {
+   "px": 152252,
+   "mean": 0.0342,
+   "msd": 1.1456,
+   "pctOver": 0.1769
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0.0128,
+   "msd": 0.5043,
+   "pctOver": 0.0694
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 1,
+  "w": 0,
+  "deg": 0.5,
+  "reflection": {
+   "px": 152252,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 1,
+  "w": 0,
+  "deg": 2,
+  "reflection": {
+   "px": 152252,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0,
+   "msd": 0,
+   "pctOver": 0
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 1,
+  "w": 1,
+  "deg": 0.5,
+  "reflection": {
+   "px": 152252,
+   "mean": 0.0526,
+   "msd": 2.4646,
+   "pctOver": 0.2203
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0.0197,
+   "msd": 0.9389,
+   "pctOver": 0.0831
+  }
+ },
+ {
+  "scene": "facingMirrors",
+  "rt": 1,
+  "w": 1,
+  "deg": 2,
+  "reflection": {
+   "px": 152252,
+   "mean": 0.0166,
+   "msd": 0.7278,
+   "pctOver": 0.0801
+  },
+  "whole": {
+   "px": 518400,
+   "mean": 0.0068,
+   "msd": 0.3099,
+   "pctOver": 0.0339
+  }
+ }
+]

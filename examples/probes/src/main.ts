@@ -252,9 +252,9 @@ async function main() {
   }
 
   let node: N = null;
-  function install() {
+  function install(rebake = true) {
     configure();
-    capture();
+    if (rebake) capture();
     node = params.lookup === 'hw' ? new HardwareCubeNode(probes, hwCubes.map((c) => c.texture))
       : params.lookup.startsWith('legacy') ? new LegacyProbesNode(probes)
         : reflectionProbes(probes, params.refit ? { frameIrradiance: frameIrradiance() } : {});
@@ -349,15 +349,90 @@ async function main() {
   }
   if (q.has('rotated')) { setRotation(Number(q.get('angle') ?? 0.5), q.get('rotated') !== 'aabb'); capture(); }
 
+  // T55: the parity checks compare what they test, not the full lit frame. A lookup check renders the probe term
+  // alone (the room lights at intensity 0 for the shot; the bake keeps them), so point-light highlights (D1's
+  // load-dependent flake on the instanced spheres) and shadow filtering stay out of it. A bake check compares
+  // the atlases' texels (every texture, layer and mip) read back byte for byte.
+  const atlasSnaps = new Map<string, { format: string; bytes: Uint8Array[]; texel: number }>();
+  const TEXEL_BYTES: Record<string, number> = { rgba16float: 8, rgba32float: 16, rg11b10ufloat: 4, rgb9e5ufloat: 4, rgba8unorm: 4 };
+  async function readAtlases() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const backend = renderer.backend as any;
+    const textures = probes.textures.length ? probes.textures : [probes.texture!];
+    const out: Uint8Array[] = [];
+    let format = '', texel = 0;
+    for (const t of textures) {
+      const g: GPUTexture = backend.get(t).texture;
+      format = g.format; texel = TEXEL_BYTES[g.format] ?? 0;
+      if (!texel) throw new Error(`atlas read-back: format ${g.format} not handled`);
+      for (let lod = 0; lod < g.mipLevelCount; lod++) {
+        const w = Math.max(1, g.width >> lod), h = Math.max(1, g.height >> lod), layers = g.depthOrArrayLayers;
+        const row = Math.ceil((w * texel) / 256) * 256;
+        const buf = device.createBuffer({ size: row * h * layers, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        const enc = device.createCommandEncoder();
+        enc.copyTextureToBuffer({ texture: g, mipLevel: lod }, { buffer: buf, bytesPerRow: row, rowsPerImage: h }, [w, h, layers]);
+        device.queue.submit([enc.finish()]);
+        await buf.mapAsync(GPUMapMode.READ);
+        const src = new Uint8Array(buf.getMappedRange()), dst = new Uint8Array(w * texel * h * layers);
+        for (let r = 0; r < h * layers; r++) dst.set(src.subarray(r * row, r * row + w * texel), r * w * texel);
+        buf.unmap(); buf.destroy();
+        out.push(dst);
+      }
+    }
+    return { format, bytes: out, texel };
+  }
+
   const page = {
       THREE, scene, camera, renderer, controls, probes, probesHelper, gridMaterial, dynamicMaterial, dynamicObject, grid, params, capture, setRotation,
+      /**
+       * T55: render the probe term alone (lights at intensity 0 for the shot; captures still see them). three
+       * refreshes a light's colour uniform once per node frame (AnalyticLightNode, FRAME update), and with the
+       * loop stopped the frame only moves when told: advance it on the way in and out, or the shot keeps
+       * whichever intensity the frame's first render saw.
+       */
+      async probeShot() {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const nextFrame = () => (renderer as any)._nodes.nodeFrame.update();
+        const was = roomLights.map((l) => l.intensity);
+        for (const l of roomLights) l.intensity = 0;
+        nextFrame();
+        try { return await this.shot(); } finally { roomLights.forEach((l, i) => { l.intensity = was[i]; }); nextFrame(); }
+      },
+      /** T55: keep the baked atlases' texels under `name` (read back from the GPU); returns their size. */
+      async snapAtlas(name: string) {
+        const s = await readAtlases();
+        atlasSnaps.set(name, s);
+        return { format: s.format, levels: s.bytes.length, bytes: s.bytes.reduce((n, b) => n + b.length, 0), layout: probes.bakedLayout };
+      },
+      /** T55: texels that differ (any byte; `rgb`: colour bytes only) between two kept atlas snapshots; -1 when their shapes differ. */
+      atlasDiff(a: string, b: string, rgb = false) {
+        const A = atlasSnaps.get(a), B = atlasSnaps.get(b);
+        if (!A || !B) throw new Error(`atlasDiff: no snapshot ${!A ? a : b}`);
+        if (A.format !== B.format || A.bytes.length !== B.bytes.length || A.bytes.some((x, i) => x.length !== B.bytes[i].length)) return { texels: -1, differ: -1 };
+        // rgb: the first three quarters of an rgba texel (the packed formats have no alpha to skip)
+        const n = rgb && A.format.startsWith('rgba') ? (A.texel * 3) / 4 : A.texel;
+        let texels = 0, differ = 0;
+        A.bytes.forEach((x, i) => {
+          const y = B.bytes[i];
+          for (let k = 0; k < x.length; k += A.texel) {
+            texels++;
+            for (let c = 0; c < n; c++) if (x[k + c] !== y[k + c]) { differ++; break; }
+          }
+        });
+        return { texels, differ };
+      },
       get node() { return node; },
       // setAnimationLoop(null) leaves three's internal rAF running, which keeps advancing the node
       // frame at times that depend on load; stop it too, so a stopped page only advances when told
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       stop() { renderer.setAnimationLoop(null); (renderer as any)._animation.stop(); params.animateScene = params.liveCapture = false; resetScene(); capture(); },
       start() { renderer.setAnimationLoop(animate); },
-      setLookup(v: Lookup) { params.lookup = v; install(); },
+      /** `rebake` false (T55): swap the lookup over the atlas already baked (same layout and seam fix only). */
+      setLookup(v: Lookup, rebake = true) {
+        const was = [probes.bakedLayout, probes.bakedSeamFix];
+        params.lookup = v; install(rebake);
+        if (!rebake) { configure(); if (probes.layout !== 'auto' && (probes.layout !== was[0] || probes.seamFix !== was[1])) throw new Error(`setLookup(${v}, false): needs a ${probes.layout} / ${probes.seamFix} bake, have ${was.join(' / ')}`); }
+      },
       /** The cube-array shim: install (resolves to its result) or uninstall; then re-installs the lookup. */
       async setShim(on: boolean) { const ok = on ? await installCubeArraySupport(renderer) : (uninstallCubeArraySupport(renderer), false); install(); return ok; },
       installShim: () => installCubeArraySupport(renderer),

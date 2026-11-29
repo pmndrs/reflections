@@ -672,10 +672,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     };
     const inputs: ScreenSpaceReflectionsInputs = screenSpaceInputsFromFrame(frame, { depthInverted: false });
     // occupancy 0: deterministic between tracer instances (the occupancy exit depends on atomic order)
-    // W82 (T71): hitColorFilter 'off' = the pre-W76 rays this check was calibrated on. W76's default cone filter compiles
-    // async and its variants are cached per device, so the fallback-only and the fallback + hit-shading passes (two
-    // WGSL variants) would otherwise run one cone and one 'off' frame and differ by the filter, not by the seam.
-    const settings = { fallbackColor: C, frameIndex: 3, minTraversalOccupancy: 0, hitColorFilter: 'off' as const };
+    // W119 (T56, D5301): the package default hit colour filter ('cone'). Its intersect variant compiles async (cached
+    // per device and WGSL), so each tracer is stepped until its cone frame runs (`outputs.hitColorFilterActive`)
+    // and that frame is read; W82 pinned 'off' instead, because one pass read a cone frame and the other an 'off' one.
+    const settings = { fallbackColor: C, frameIndex: 3, minTraversalOccupancy: 0 };
     // The trace seam (W8's pass) with an analytic provider: the back wall z = -6 (|x| < 4, 0 < y < 4),
     // no bindings, no materials (grey). Traced misses and hit shading both go through the fallback.
     const wall: TraceProvider = {
@@ -691,10 +691,21 @@ fn traceFirstHit(origin: vec3f, dir: vec3f, tMax: f32) -> Hit {
 }`,
     };
     let rtStats: TracedReflectionsStats | null = null;
+    const coneFrames: boolean[] = [];
     const radianceOf = async (fallback: Parameters<typeof createScreenSpaceReflections>[1]['radianceFallback'], group?: GPUBindGroup, traced = false,
       shading?: { hitShading: HitShading; group: GPUBindGroup }, ssrShading?: { hitShading: HitShading; group: GPUBindGroup }) => {
       const ssr = createScreenSpaceReflections(device, { width: W, height: H, radianceFallback: fallback, missList: traced, hitSpecularShading: ssrShading?.hitShading });
       const rt = traced ? createTracedReflections(device, { width: W, height: H, provider: wall, radianceFallback: fallback, hitShading: shading?.hitShading }) : null;
+      // until the cone variant is in (a first build on this device, or a cached one at once), frames run as 'off'
+      for (let i = 0; i < 200; i++) {
+        const warm = device.createCommandEncoder();
+        ssr.dispatch(warm, { ...inputs, fallbackBindGroup: group, hitShadingBindGroup: ssrShading?.group }, settings);
+        device.queue.submit([warm.finish()]);
+        if (ssr.outputs.hitColorFilterActive) break;
+        await device.queue.onSubmittedWorkDone();
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      coneFrames.push(!!ssr.outputs.hitColorFilterActive);
       const enc = device.createCommandEncoder();
       ssr.dispatch(enc, { ...inputs, fallbackBindGroup: group, hitShadingBindGroup: ssrShading?.group }, settings);
       rt?.dispatch(enc, { tracer: ssr, inputs, fallbackBindGroup: group, hitShadingBindGroup: shading?.group }, { fallbackColor: C });
@@ -810,7 +821,7 @@ fn traceFirstHit(origin: vec3f, dir: vec3f, tMax: f32) -> Hit {
     say(`sssr fallback + hit shading on one set (D4901): ${JSON.stringify(bothRes)}`);
     const res = {
       pixels: W * H, constantVsProbes: differing(constant, viaProbes), structuredVsConstant: differing(constant, structured),
-      rt: rtRes, hitSizes: hitSizesRes, both: bothRes,
+      rt: rtRes, hitSizes: hitSizesRes, both: bothRes, coneFrames: { cone: coneFrames.filter(Boolean).length, of: coneFrames.length },
     };
     say(`rt hit shading over slot sizes (D4702): ${JSON.stringify(hitSizesRes)}`);
     say(`sssr fallback: constant probes vs constant fallback ${res.constantVsProbes} px differ; structured probes change ${res.structuredVsConstant} of ${res.pixels} px`);

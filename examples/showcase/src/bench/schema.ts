@@ -100,8 +100,8 @@ export const SETTINGS: Setting[] = [
     cost: 'the upscaler\'s own passes show under GPU time (its timer); not in HANDOFF',
   }),
   sel('upscale', 'aa', 'Upscale', [['native', 'native (ratio 1)'], ['quality', 'quality (1.5x)'], ['balanced', 'balanced (1.7x)'], ['performance', 'performance (2x)'], ['ultra', 'ultra performance (3x)']], null, {
-    pageDefault: 'native', apply: 'rebuild', appliesTo: OURS, api: 'examples DisplayAA (ratio)',
-    tradeoff: 'G-buffer, reflections and the denoiser run at the render size and the upscaler rebuilds the display size: every reflection pass scales with the pixel count; softer at higher ratios. Ours only: three\'s SSR side keeps ratio 1 (D3620).',
+    pageDefault: 'native', apply: 'rebuild', appliesTo: [...OURS, 'three-raw', 'three-ffx'], api: 'examples DisplayAA (ratio)',
+    tradeoff: 'G-buffer, reflections and the denoiser run at the render size and the upscaler rebuilds the display size: every reflection pass scales with the pixel count; softer at higher ratios. three\'s SSR raw and + FFX scale too; three SSR + denoise keeps ratio 1 (its denoiser takes no scale, D3620).',
   }),
   num('reactive', 'aa', 'Reactive mask', 0, 1, 0.05, null, {
     pageDefault: 0, appliesTo: OURS, api: 'examples reflectionReactive (D4202)',
@@ -122,7 +122,7 @@ export const SETTINGS: Setting[] = [
   bool('aa.detectShadingChanges', 'aa', 'Detect shading changes', true, { appliesTo: RASTER, api: '@pmndrs/upscaler settings.detectShadingChanges', tradeoff: 'Ages the history where shading really changed (a light, a bake) so it re-converges instead of ghosting.' }),
 
   // ---- scene -----------------------------------------------------------------------------------------------
-  sel('scene', 'scene', 'Scene', [['carConcept', 'Car concept'], ['toyCar', 'Toy car'], ['chess', 'Chess set'], ['sponza', 'Sponza'], ['lineSpread', 'Line spread (X0: emissive strip over a glossy floor)'], ['lineSpreadThin', 'Line spread, thin strip (X0: SSR thickness case)'], ['grazing', 'Grazing sweep (X0: checker wall over a glossy floor)'], ['cubeFloor', 'Cube and slab on a glossy floor (T53)'], ['edgesFloor', 'Sharp-edged panel above a glossy floor (T53)'], ['plateFloor', 'Thin plate over a glossy floor (T53)'], ['fenceFloor', 'Alpha-tested slats above a glossy floor (W110)']], null, {
+  sel('scene', 'scene', 'Scene', [['carConcept', 'Car concept'], ['toyCar', 'Toy car'], ['chess', 'Chess set'], ['sponza', 'Sponza'], ['lineSpread', 'Line spread (X0: emissive strip over a glossy floor)'], ['lineSpreadThin', 'Line spread, thin strip (X0: SSR thickness case)'], ['grazing', 'Grazing sweep (X0: checker wall over a glossy floor)'], ['cubeFloor', 'Cube and slab on a glossy floor (T53)'], ['edgesFloor', 'Sharp-edged panel above a glossy floor (T53)'], ['plateFloor', 'Thin plate over a glossy floor (T53)'], ['fenceFloor', 'Alpha-tested slats above a glossy floor (W110)'], ['facingMirrors', 'Two facing mirrors (W124: mirror in mirror)']], null, {
     pageDefault: 'carConcept', apply: 'rebuild', appliesTo: 'page', tradeoff: 'Reloads every method on the new scene (downloaded assets; X0\'s lineSpread / grazing are procedural, W70).',
   }),
   sel('pose', 'scene', 'Camera', [['hero', 'hero'], ['low', 'low'], ['front', 'front'], ['close', 'close'], ['top', 'top'], ['w50', 'w50 (carConcept: W50\'s view, the Measure regions)'], ['e5', 'e5 (X0 scenes: 5 deg elevation)'], ['e15', 'e15 (X0: 15 deg, the line-spread gate)'], ['e30', 'e30 (X0: 30 deg)'], ['e60', 'e60 (X0: 60 deg)']], null, {
@@ -244,6 +244,10 @@ export const SETTINGS: Setting[] = [
     appliesTo: OURS_SSR, api: 'settings.hitShading',
     tradeoff: 'W44 (D3540): a hit keeps its screen diffuse and evaluates its specular along the ray. Fixes carConcept\'s reflected door (48 -> 100 vs PT 118, W50); with the lobe filter and the denoiser it is the halo under the door / skirt (lip 37 -> 80 vs PT 48, D3610).',
     cost: 'intersect +0.003..0.017 ms at 1280x720 (D3540)',
+  }),
+  num('s.hitRecursion', 'sssr', 'Mirror-in-mirror recursion', 0, 1, 0.05, 0, {
+    appliesTo: OURS_SSR, api: 'settings.hitRecursion (+ historySource: last frame\'s final image)',
+    tradeoff: 'W124 (T15, D6000): a re-shaded hit on a mirror seen in a mirror takes what the camera saw in that mirror last frame (the reflection\'s virtual image reprojected, its reflection distance from last frame), blended over the probe with this weight; one bounce deeper per frame. Needs Hit colour `final`. Above 0 the tracer is rebuilt once (one more sampled texture).',
   }),
   num('lobeFilter', 'sssr', 'Hit lobe filter', 0, 2, 0.05, 1, {
     appliesTo: OURS_SSR, api: 'settings.hitLobeFilter (DEFAULT_HIT_LOBE_FILTER)',
@@ -528,8 +532,8 @@ export const SETTINGS: Setting[] = [
     ['strength', 0.725, 0, 1], ['adapt', 0.5, 0, 1], ['flickerSuppression', 1, 0, 2], ['adaptiveTrust', 1, 0, 2]] as const).map(([k, d, lo, hi]) =>
     num(`th.dn.${k}`, 'three', `Denoise ${k}`, lo, hi, hi > 20 ? 1 : 0.05, d, { defaultNote: 'the example\'s', appliesTo: ['three-denoise'], api: `RecurrentDenoiseNode.${k}`, tradeoff: 'three\'s recurrent denoiser weight (edge-stopping phi / filter radius / blend).' })),
   bool('th.dn.smoothDisocclusions', 'three', 'Denoise smooth disocclusions', true, { defaultNote: 'the example\'s', appliesTo: ['three-denoise'], api: 'RecurrentDenoiseNode.smoothDisocclusions', tradeoff: 'Blurs freshly disoccluded px harder.' }),
-  num('th.ffx.tsf', 'three', 'FFX temporal stability (three side)', 0, 1, 0.01, 0.7, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { temporalStabilityFactor } })', tradeoff: 'As ours\', on three\'s SSR + FFX.' }),
-  num('th.ffx.roughnessThreshold', 'three', 'FFX roughness gate (three side)', 0, 1, 0.01, 1, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { roughnessThreshold } })', tradeoff: 'As ours\' (alpha); ffxReflections denoises every px by default.' }),
+  num('th.ffx.tsf', 'three', 'Denoiser temporal stability (three side)', 0, 1, 0.01, 0.7, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { temporalStabilityFactor } })', tradeoff: 'As ours\', on three\'s SSR + FFX.' }),
+  num('th.ffx.roughnessThreshold', 'three', 'Denoiser roughness gate (three side)', 0, 1, 0.01, 1, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { roughnessThreshold } })', tradeoff: 'As ours\' (alpha); ffxReflections denoises every px by default.' }),
 
   // ---- path tracer ---------------------------------------------------------------------------------------------
   num('ptMax', 'pathtracer', 'Max samples', 1, 512, 1, 8, { appliesTo: ['pathtraced'], api: 'WebGPUPathTracer.maxSamples', tradeoff: 'Traces to this many spp, then denoises once with OIDN and idles. Measure sets its own (Reference samples). OIDN biases sub-8-bit differences: raise it or show raw for those (D2305).' }),

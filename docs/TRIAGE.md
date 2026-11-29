@@ -56,8 +56,8 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **med** |  | T6, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -79,7 +79,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
 
 ### Probes
 
@@ -128,12 +127,9 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
 | T54 | Path-traced ground truth for the ssr kits (moving, mirrors), then retune the hybrid thresholds against it | med | M | ready | HANDOFF tracked fixes (Q2), D52, D4301, D4402, D4802, D4701, D3513, D901, W37, W38 | Reuse the compare page's WebGPU tracer (W21 / W23) on the ssr kits; then sweep D52's cut-offs. |
-| T55 | Check runner: probe parity compares full lit images (W104 did the time limit and the Chrome teardown) | low | S | ready | W47, W48, W49, W63, W38, W7, F3, W104 | Compare atlas texels for probe parity. |
-| T56 | Tooling odds: the cone filter's async compile (first frames run 'off', then pop to 'cone', D5301), grey out #29 controls, cube2d compile error, probe weight export, bench three-side upscale | low | S | ready | D3590, W48, W53, W35, D4801, D4803, D3620, D3621, D1502, W51 | One small tooling worktree; each item is under an hour. Also the shared Sponza view and the dts heap. |
-| T57 | Re-run the W21 compare readouts against the current PT reference (@pmndrs/pathtracer 0.1.0, D5453; clear coat in) | low | S | ready | W23, W21, D2305, D2303, D5453 | Re-run docs/research/showcase-compare.md when its numbers next matter; raise samples for sub-8-bit calls. |
+| T56 | Tooling odds left after W119: the shared Sponza view for examples/ssr and the showcase (D4803), the dts build's ~10 GB heap (split per engine) | low | S | ready | D4803, W119 | W119 did the cone wait (D5301), the cube2d compile error, the three-side upscale (D3620); dropped the #29 grey-out (merged, npm) and the weight export (D4801: the blend view needs every weight; guarded). |
 | T72 | Drop-in follow-ups (W84): an `antialias: 'upscaler'` option on `Reflections` (optional peer, dynamic import; cuts the remaining shimmer), a `/react` entry for `useReflections` once R3F v10 leaves alpha, auto / time-sliced re-bake, moving-mesh refit wiring, `hitColor: 'final'` | med | M | ready | W84 | The upscaler AA option first (flicker); the `/react` entry waits on R3F v10 stable and the maintainer's call. |
 | T74 | NRC hit shading (W86): opt-in once pmndrs/pathtracer publishes its hash cache + strict-indirect transport as a package and a `HitShading` injection exists; historyFrames >= 128 and a freeze option for the flicker rule; measure drift at training stride 8-64 first | med | L | waiting | W86, docs/research/w86 | Waiting on pathtracer packaging; probes stay the default. |
-| T75 | Site + CI follow-ups (W83): ~~custom domain or a tested BASE_PATH=/reflections build~~ done 2026-11-27 (served at pmndrs.github.io/reflections like the siblings; pages.yml reads the base path from the Pages settings); scrub FFX marks from the generated settings reference?; showcase panel links to compare / bench in the source html (the pinned denoiser clone is gone since W89: `denoiser` comes from npm); GitHub Actions don't start until the org's billing is fixed or the repo is public | low | S | decide | W83 | Maintainer: domain and publishing call. |
 
 ### Platform / waiting
 
@@ -159,6 +155,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 Findings and calls a new worker might otherwise redo. Each has a pointer.
 
+- **Site + CI (was T75) are done.** CI and the Pages deploy run green on every push to main (checked 2026-11-29: runs 46265393157 / 46265393160); the base path, the FFX labels (W119) and the showcase's compare / bench links are done.
 - **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo); hits x material AO / env intensity off (was T17, W117: `h.hitMaterialScale`, showcase `?hitMat=1`, D5860).
 - **The skirt halo** comes from three things together: the quad copy across the silhouette, the re-shade x the lobe filter, and the denoiser spreading bright floor hits over dark traced ones. At 1080p it is mostly gone. W50, W52, W53, W58; D3610, D3643. What's left is T10 and T38.
 - **The chrome star** comes from three's geometry roughness plus the denoiser's spatial spread; the lobe filter adds to it only through the star's neighbours. Normals, probe resolution and the re-shade are not the cause, and the floor-under-car lead is ruled out for the star (0.1 % of its rays). W56; D3720, D3721.

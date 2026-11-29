@@ -10,6 +10,12 @@
   mirror, the hairy crescent where a sphere meets a mirror floor, and most misses behind thin posts, and brings a
   car's floor reflection closer to a path tracer. Off by default because it raises flicker while the camera moves
   on some scenes; costs one depth-only draw of the scene (about 0.4-0.8 ms at 1080p) plus 0.2-0.4 ms of march.
+- `hitRecursion` (core `ScreenSpaceReflectionsSettings`, three `ssr.settings.hitRecursion`, 0..1, default 0): a
+  mirror seen in a mirror can show the other mirror's reflection instead of the probe. A re-shaded screen-space hit
+  looks up what the camera saw in the same mirror last frame (through the reflection's virtual image and last frame's
+  hit distance) and blends it over the probe lookup; one bounce deeper per frame. Needs `historySource` (last frame's
+  final image) with `hitColor: 'history'`; core needs the new option `hitRecursion` and input `hitDistanceHistory`.
+  Off by default: it raises flicker where it acts (the fed-back history carries last frame's noise).
 - three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
   option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual
   roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor
@@ -28,6 +34,10 @@
   `TRACE_SHADOW_CASTER_MASK`; providers may define `traceAnyShadow`, capability `anyHitShadow`). Off by default because it
   changes the traced lighting a little on some scenes (floors that don't cast); costs up to ~0.01 ms at 1080p. Core's
   `rayMasks` now defaults to on only when an instance doesn't cast.
+- three: re-baking a probe set after `uninstallCubeArraySupport(renderer)` (which its docs ask for) no longer logs
+  invalid-WGSL pipeline errors. The re-bake's captures compiled the probe lookup for the old cube-array bake while
+  three, without the shim, declared the atlas as a 2D array; until the bake swaps the layout the lookup now adds
+  nothing, then recompiles for the 2D array as before.
 - Core denoise seam and three: `signalScale` (core `createReflectionDenoiseSeam` option and property,
   `DEFAULT_DENOISE_SIGNAL_SCALE` = 1) and `HybridReflections.denoiserSignalScale` (and the `denoiserSignalScale` option).
   The FFX reflection denoiser weighs samples by absolute radiance, so a sharp reflection of a bright emitter (a neon

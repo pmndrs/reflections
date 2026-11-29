@@ -55,6 +55,10 @@ export const NAMED_REGIONS: Record<string, Region[]> = {
     { name: 'plateRefl', rect: px(340, 372, 650, 425), pose: 'hero', builtin: true, note: 'the plate\'s reflected underside and edge' },
     { name: 'underPlate', rect: px(340, 296, 650, 370), pose: 'hero', builtin: true, note: 'floor under the plate: thickness leaks (rays behind the thin plate)' },
   ],
+  // W124 (T15): the left mirror's reflection of the right one (and of the left one in that), pose `corridor`
+  facingMirrors: [
+    { name: 'mirrorInMirror', rect: px(105, 130, 190, 345), pose: 'corridor', builtin: true, note: 'the left mirror showing the right mirror (mirror in mirror, W124)' },
+  ],
 };
 
 const luma = (d: Uint8ClampedArray, o: number) => 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2];

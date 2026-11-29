@@ -100,10 +100,15 @@ fn hitShadeLobe(s: HitSpecular, P: vec3f, N: vec3f, dir: vec3f, emissive: vec3f,
   var lobe = 1.0;
   if (hitLobeOcclusionRays > 0u && visR > 0.0 && s.roughness >= HIT_LOBE_OCCLUSION_MIN_ROUGHNESS) { lobe = hitLobeVisibility(P, N, dir, s.roughness); }
   let vis = min(visR, lobe);
-  let envBase = hitSpecularRadiance(P, R, hitLookupRoughness(s.roughness)) * vis;
+  var envBase = hitSpecularRadiance(P, R, hitLookupRoughness(s.roughness)) * vis;
   var envCoat = envBase;
   // the clear coat takes the base lobe's share only when it is itself wide enough (else the ray along R)
   if (s.clearcoat > 0.0 && abs(s.clearcoatRoughness - s.roughness) > 0.02) { envCoat = hitSpecularRadiance(P, R, hitLookupRoughness(s.clearcoatRoughness)) * min(select(smoothstep(0.3, 1.0, s.clearcoatRoughness), 1.0, visR >= 1.0), select(1.0, lobe, s.clearcoatRoughness >= HIT_LOBE_OCCLUSION_MIN_ROUGHNESS)); }
+  // W124 (T15, D6000): what the hit showed the camera along (about) R last frame, where the pass found it
+  if (hitRadianceHistory.w > 0.0) {
+    envBase = mix(envBase, hitRadianceHistory.rgb, hitRadianceHistory.w);
+    envCoat = mix(envCoat, hitRadianceHistory.rgb, hitRadianceHistory.w);
+  }
   return emissive + hitLayered(s, diffuse, envBase, envCoat, NdotV);
 }
 // W107 (T14, D5700): the share of a hit's specular lobe that leaves the hit unblocked within

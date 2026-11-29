@@ -1,0 +1,314 @@
+{
+ "spp": 256,
+ "warmup": 48,
+ "frames": 32,
+ "extra": "&floorRoughness=0.25",
+ "date": "2026-11-29T12:51:43.766Z",
+ "scenes": {
+  "carConcept": {
+   "scene": "carConcept",
+   "pose": "hero",
+   "size": [
+    960,
+    540
+   ],
+   "referenceSamples": 256,
+   "glossyPixels": 367551,
+   "units": "8-bit display (sRGB after AgX), 0-255",
+   "orbitDegPerFrame": 0.05,
+   "rows": [
+    {
+     "method": "probes",
+     "mad": 26.41234912523563,
+     "psnr": 15.088020334184009,
+     "bias": 26.4123491252497,
+     "stdMean": 0.0000025054888407590764,
+     "stdP99": 0.000010092740291841853,
+     "orbit": 0.24018619060952046,
+     "frames": 32,
+     "warmup": 48,
+     "info": {
+      "samplesPerQuad": 1,
+      "hitColor": "final",
+      "hitShading": "reshade",
+      "hitShadeVisibility": "offscreen",
+      "hitLobeFilterMixed": 1,
+      "hitShadeOcclusion": "off",
+      "denoiser": null,
+      "thickness": {
+       "depthBufferThickness": 0.046,
+       "thicknessRoughnessFactor": 2.3
+      },
+      "rayTracing": false,
+      "provider": null,
+      "probes": 1,
+      "probeLayout": null,
+      "carProbes": [],
+      "atlases": [
+       256
+      ],
+      "specAA": {
+       "strength": 1,
+       "materials": 11
+      },
+      "geometryRoughness": {
+       "mode": "three",
+       "materials": 0
+      },
+      "specularAA": {
+       "mode": "off",
+       "materials": 0
+      },
+      "aa": "off",
+      "bakeMs": 210.29999995231628,
+      "varianceGuidedTracing": "off (the seam passes no variance back to the tracer)"
+     }
+    },
+    {
+     "method": "ours-raw",
+     "mad": 22.780816556715433,
+     "psnr": 16.605932828430724,
+     "bias": 19.65722135045963,
+     "stdMean": 8.054077520545613,
+     "stdP99": 65.68116709689761,
+     "orbit": 8.678982529465621,
+     "frames": 32,
+     "warmup": 48,
+     "info": {
+      "samplesPerQuad": 1,
+      "hitColor": "final",
+      "hitShading": "reshade",
+      "hitShadeVisibility": "offscreen",
+      "hitLobeFilterMixed": 1,
+      "hitShadeOcclusion": "off",
+      "denoiser": null,
+      "thickness": {
+       "depthBufferThickness": 0.046,
+       "thicknessRoughnessFactor": 2.3
+      },
+      "rayTracing": false,
+      "provider": null,
+      "probes": 1,
+      "probeLayout": null,
+      "carProbes": [],
+      "atlases": [
+       256
+      ],
+      "specAA": {
+       "strength": 1,
+       "materials": 11
+      },
+      "geometryRoughness": {
+       "mode": "three",
+       "materials": 0
+      },
+      "specularAA": {
+       "mode": "off",
+       "materials": 0
+      },
+      "aa": "off",
+      "bakeMs": 285.39999997615814,
+      "varianceGuidedTracing": "off (the seam passes no variance back to the tracer)"
+     }
+    },
+    {
+     "method": "ours-denoised",
+     "mad": 19.535428218332324,
+     "psnr": 17.748406652496993,
+     "bias": 19.534184400032462,
+     "stdMean": 0.12844717768926792,
+     "stdP99": 1.454647024399089,
+     "orbit": 0.2662957936437856,
+     "frames": 32,
+     "warmup": 48,
+     "info": {
+      "samplesPerQuad": 1,
+      "hitColor": "final",
+      "hitShading": "reshade",
+      "hitShadeVisibility": "offscreen",
+      "hitLobeFilterMixed": 1,
+      "hitShadeOcclusion": "off",
+      "denoiser": {
+       "roughnessThreshold": 0.19980900000000001,
+       "timestamps": false,
+       "separateHitSources": false,
+       "missesMatchAnySource": false,
+       "hitDistanceWeight": 0
+      },
+      "thickness": {
+       "depthBufferThickness": 0.046,
+       "thicknessRoughnessFactor": 2.3
+      },
+      "rayTracing": false,
+      "provider": null,
+      "probes": 1,
+      "probeLayout": null,
+      "carProbes": [],
+      "atlases": [
+       256
+      ],
+      "specAA": {
+       "strength": 1,
+       "materials": 11
+      },
+      "geometryRoughness": {
+       "mode": "three",
+       "materials": 0
+      },
+      "specularAA": {
+       "mode": "off",
+       "materials": 0
+      },
+      "aa": "off",
+      "bakeMs": 422.8000000715256,
+      "varianceGuidedTracing": "off (the seam passes no variance back to the tracer)"
+     }
+    },
+    {
+     "method": "three-raw",
+     "mad": 35.39337383900947,
+     "psnr": 12.827092904619331,
+     "bias": 29.730576873458812,
+     "stdMean": 20.804564530537437,
+     "stdP99": 77.17717668946663,
+     "orbit": 18.007563733634054,
+     "frames": 32,
+     "warmup": 48,
+     "info": {
+      "ssr": {
+       "quality": 0.25,
+       "mirrorBias": 0.5,
+       "intensity": 1,
+       "maxLuminance": 35,
+       "stepExponent": 3,
+       "screenEdgeFade": 0.2,
+       "environmentIntensity": 1,
+       "maxDistance": 46,
+       "thickness": 0.138,
+       "resolutionScale": 1,
+       "envMisses": true
+      },
+      "envSpecularInLighting": "off (the example patch)",
+      "probes": "none",
+      "specAA": {
+       "strength": 1,
+       "materials": 11
+      },
+      "geometryRoughness": {
+       "mode": "three",
+       "materials": 0
+      },
+      "specularAA": {
+       "mode": "off",
+       "materials": 0
+      },
+      "aa": "off"
+     }
+    },
+    {
+     "method": "three-ffx",
+     "mad": 27.694121218312105,
+     "psnr": 14.828407546786039,
+     "bias": 27.689005431674136,
+     "stdMean": 0.6532825966019462,
+     "stdP99": 3.29524266907415,
+     "orbit": 0.35237829840193646,
+     "frames": 32,
+     "warmup": 48,
+     "info": {
+      "ssr": {
+       "quality": 0.25,
+       "mirrorBias": 0.5,
+       "intensity": 1,
+       "maxLuminance": 35,
+       "stepExponent": 3,
+       "screenEdgeFade": 0.2,
+       "environmentIntensity": 1,
+       "maxDistance": 46,
+       "thickness": 0.138,
+       "resolutionScale": 1,
+       "envMisses": true
+      },
+      "ffx": "ffxReflections defaults (roughnessThreshold 1, temporalStabilityFactor 0.7) unless th.ffx.*, SSR history = FFX output",
+      "envSpecularInLighting": "off (the example patch)",
+      "probes": "none",
+      "specAA": {
+       "strength": 1,
+       "materials": 11
+      },
+      "geometryRoughness": {
+       "mode": "three",
+       "materials": 0
+      },
+      "specularAA": {
+       "mode": "off",
+       "materials": 0
+      },
+      "aa": "off"
+     }
+    },
+    {
+     "method": "three-denoise",
+     "mad": 27.848238577769724,
+     "psnr": 14.757275369385672,
+     "bias": 27.845296412381373,
+     "stdMean": 0.48470976299032037,
+     "stdP99": 2.950956762475843,
+     "orbit": 0.3651759983904529,
+     "frames": 32,
+     "warmup": 48,
+     "info": {
+      "ssr": {
+       "quality": 0.25,
+       "mirrorBias": 0.5,
+       "intensity": 1,
+       "maxLuminance": 35,
+       "stepExponent": 3,
+       "screenEdgeFade": 0.2,
+       "environmentIntensity": 1,
+       "maxDistance": 46,
+       "thickness": 0.138,
+       "resolutionScale": 1,
+       "envMisses": true
+      },
+      "temporalReproject": {
+       "maxFrames": 16,
+       "clampIntensity": 0.25,
+       "flickerSuppression": 1,
+       "hitPointReprojection": true
+      },
+      "recurrentDenoise": {
+       "lumaPhi": 0.75,
+       "depthPhi": 20,
+       "normalPhi": 0.3,
+       "roughnessPhi": 100,
+       "radius": 1.5,
+       "alphaPhi": 5,
+       "strength": 0.725,
+       "adapt": 0.5,
+       "smoothDisocclusions": true,
+       "flickerSuppression": 1,
+       "adaptiveTrust": 1
+      },
+      "envSpecularInLighting": "off (the example patch)",
+      "probes": "none",
+      "specAA": {
+       "strength": 1,
+       "materials": 11
+      },
+      "geometryRoughness": {
+       "mode": "three",
+       "materials": 0
+      },
+      "specularAA": {
+       "mode": "off",
+       "materials": 0
+      },
+      "aa": "off"
+     }
+    }
+   ],
+   "seconds": 42.21239999997616
+  }
+ }
+}
