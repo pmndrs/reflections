@@ -1079,7 +1079,6 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     // W124 (T15, D6000): mirror-in-mirror recursion
     f[160] = Math.min(1, Math.max(0, s.hitRecursion ?? 0));
     u[161] = recursion ? 1 : 0;
-    u[162] = (s as { hitRecursionDebug?: number }).hitRecursionDebug ?? 0;
     const prevInvView = mat4Invert(cam.prevView ?? V);
     f[164] = prevInvView[12]; f[165] = prevInvView[13]; f[166] = prevInvView[14]; f[167] = 1;
     device.queue.writeBuffer(params, 0, data);

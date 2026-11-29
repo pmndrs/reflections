@@ -1647,7 +1647,9 @@ async function main() {
         behindPixels: behindPx, streakFraction: behindPx ? behindConfident / behindPx : NaN,
       } : null,
       objects,
-      facing,
+      facing: facing && { pixels: facing.pixels, confident: facing.confident, black: facing.black, meanLum: facing.meanLum },
+      /** W124: facingMirrors' mirror-in-mirror px (base64 bytes, W x H render px; null elsewhere). */
+      facingMask: facing ? facing.mask : null,
     };
   }
 
@@ -1666,6 +1668,7 @@ async function main() {
     ray.near = 1e-3;
     const P = new THREE.Vector3(), d = new THREE.Vector3();
     let px = 0, confident = 0, black = 0, lumSum = 0;
+    const mask = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (depth[i] >= 1 || depth[i] <= 0) continue;
@@ -1679,13 +1682,15 @@ async function main() {
       ray.set(P, d); ray.far = t - 1e-2;
       if (ray.intersectObjects(blockers, false).length) continue;
       px++;
+      mask[i] = 1;
       if (conf[i] < 0.5) continue;
       confident++;
       const l = (rad[i * 4] + rad[i * 4 + 1] + rad[i * 4 + 2]) / 3 / conf[i];
       lumSum += l;
       if (l < 0.02) black++;
     }
-    return { pixels: px, confident: px ? confident / px : NaN, black: confident ? black / confident : NaN, meanLum: confident ? lumSum / confident : NaN };
+    let b64 = ''; for (let i = 0; i < mask.length; i += 0x8000) b64 += String.fromCharCode(...mask.subarray(i, i + 0x8000));
+    return { pixels: px, confident: px ? confident / px : NaN, black: confident ? black / confident : NaN, meanLum: confident ? lumSum / confident : NaN, mask: btoa(b64) };
   }
 
   /**

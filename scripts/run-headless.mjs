@@ -2026,48 +2026,46 @@ async function haloOptionChecks(pages) {
 }
 
 /**
- * `--only hit-recursion` (W124, T15, D6000): `settings.hitRecursion` on facingMirrors (hit colour 'final'). Per RT
- * off / on: `n` frames at rest with the recursion at `w`, then the facing-mirror stat (the left mirror's px whose ray
- * reaches the right mirror: SSR radiance luma) and a shot; `HITREC_SHOTS=1` saves them.
+ * `--only hit-recursion` (W124, T15, D6000; also part of ssr): `settings.hitRecursion` on facingMirrors (hit colour
+ * 'final', denoiser and AA off, a fixed frame index), the corridor pose, RT off and on: 24 frames at rest with the
+ * recursion 0 (the tracer without the binding) and 1. It must change the mirror seen in a mirror (the left mirror's
+ * px whose ray reaches the right mirror: > 2/255 in luma on > 2 % of them) and stay local (< 1 % of the other px: the
+ * right mirror's strip, and glossy objects whose rays hit a mirror); `HITREC_SHOTS=1` saves the frames.
  */
-const HITREC_FRAME = `async (w, n, pose) => {
+const HITREC_FRAME = `async (w, keep) => {
   const p = window.__p;
+  const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+  const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
   p.stop();
-  if (pose) p.setPose(pose);
-  p.setSettings({ hitRecursion: w });
-  p.ssr.resetHistory(); p.hybrid.resetHistory(); p.aa?.reset?.();
-  await p.step(n);
-  const facing = (await p.stats()).facing;
-  return { facing, shot: await p.shot() };
+  p.setSettings({ frameIndex: 7, hitRecursion: w });
+  p.ssr.resetHistory(); p.hybrid.resetHistory();
+  await p.step(24);
+  const shot = await p.shot();
+  const B = await px(shot);
+  const st = await p.stats();
+  const mask = st.facingMask ? Uint8Array.from(atob(st.facingMask), (c) => c.charCodeAt(0)) : null;
+  if (keep) { window.__hitRecRef = B; return { shot, facing: st.facing }; }
+  const A = window.__hitRecRef, lum = (a, k) => 0.2126 * a[k] + 0.7152 * a[k + 1] + 0.0722 * a[k + 2];
+  let inN = 0, inC = 0, outN = 0, outC = 0;
+  for (let i = 0, k = 0; k < A.length; i++, k += 4) {
+    const changed = Math.abs(lum(B, k) - lum(A, k)) > 2;
+    if (mask && mask[i]) { inN++; if (changed) inC++; } else { outN++; if (changed) outC++; }
+  }
+  return { shot, facing: st.facing, inside: inN ? inC / inN : 0, outside: outN ? outC / outN : 0, inN };
 }`;
 async function hitRecursionChecks(pages) {
-  const rows = [];
-  if (process.env.HITREC_DEBUG) {
-    const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&scene=facingMirrors&hit=final&rt=0&denoise=0&aa=off`);
-    pages.push(pg);
-    for (const d of [4, 1, 2]) {
-      await pg.T(`window.__p.setSettings({ hitRecursionDebug: ${d} })`);
-      await pg.T("window.__p.setView('ssr')"); const r = await pg.T(`(${HITREC_FRAME})(1, 6, 'default')`);
-      savePng(`hitrec-debug-${d}.png`, r.shot);
-    }
-    pg.close();
-    return;
-  }
   for (const rt of [0, 1]) {
-    const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&scene=facingMirrors&hit=final&rt=${rt}`);
+    const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&scene=facingMirrors&hit=final&rt=${rt}&denoise=0&aa=off`);
     pages.push(pg);
-    for (const pose of ['default', 'left']) {
-      await pg.T(`(${HITREC_FRAME})(1, 4, '${pose}')`); // the tracer rebuilds with the hit-distance binding
-      const off = await pg.T(`(${HITREC_FRAME})(0, 40, '${pose}')`);
-      const on = await pg.T(`(${HITREC_FRAME})(1, 40, '${pose}')`);
-      if (process.env.HITREC_SHOTS) { savePng(`hitrec-${pose}-rt${rt}-off.png`, off.shot); savePng(`hitrec-${pose}-rt${rt}-on.png`, on.shot); }
-      const f = (r) => `lum ${r.facing.meanLum.toFixed(3)} black ${(r.facing.black * 100).toFixed(1)}% conf ${(r.facing.confident * 100).toFixed(0)}%`;
-      console.log(`  facingMirrors ${pose} rt ${rt}: ${off.facing.pixels} mirror-in-mirror px; off ${f(off)} -> on ${f(on)}`);
-      rows.push({ pose, rt, off: off.facing, on: on.facing });
-    }
+    const off = await pg.T(`(${HITREC_FRAME})(0, true)`);
+    await pg.T(`(${HITREC_FRAME})(1, false)`); // the tracer rebuilds with the hit-distance binding
+    const on = await pg.T(`(${HITREC_FRAME})(1, false)`);
+    if (process.env.HITREC_SHOTS) { savePng(`hitrec-rt${rt}-off.png`, off.shot); savePng(`hitrec-rt${rt}-on.png`, on.shot); }
+    check(`hit recursion: hitRecursion 1 changes the mirror seen in a mirror, locally (facingMirrors${rt ? ', RT' : ''}, W124, D6000)`,
+      on.inN > 1000 && on.inside > 0.02 && on.outside < 0.01,
+      `${on.inN} mirror-in-mirror px, ${(on.inside * 100).toFixed(1)} % changed > 2/255 (SSR luma ${off.facing.meanLum.toFixed(3)} -> ${on.facing.meanLum.toFixed(3)}); other px ${(on.outside * 100).toFixed(3)} %`);
     pg.close();
   }
-  check('hit recursion: facingMirrors mirror in mirror reads brighter with hitRecursion 1 (W124, D6000)', rows.every((r) => r.on.meanLum > r.off.meanLum), JSON.stringify(rows.map((r) => [r.pose, r.rt, r.off.meanLum.toFixed(3), r.on.meanLum.toFixed(3)])));
 }
 
 /**
@@ -4680,7 +4678,7 @@ async function main() {
     if (runs('regressions')) await regressionChecks(pages);
     if (runs('scenes')) pages.push(...(await checkScenes()));
     if (runs('sssr-core')) await sssrCoreChecks(pages);
-    if (runs('ssr')) await ssrChecks(pages);
+    if (runs('ssr')) { await ssrChecks(pages); await hitRecursionChecks(pages); } // W124 (T15, D6000)
     if (runs('hybrid')) await hybridChecks(pages);
     if (only === 'hit-color-filter') await hitColorFilterChecks(pages); // W72: hitColorFilter / mirrorBiasCompensate alone (also part of ssr)
     if (only === 'mirror-bias') await mirrorBiasChecks(pages); // W32: the mirrorBias check alone (also part of ssr)

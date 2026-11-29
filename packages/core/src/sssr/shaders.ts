@@ -482,14 +482,15 @@ fn main() {
 // the camera saw in that mirror. For a planar reflector the content along R from X, at distance t, is
 // the point Y = X + R t, and the camera sees it in the same mirror at the projection of its virtual
 // image Y' = X + d t (the ray continued through the mirror). So: project Y' through last frame's
-// view-projection, read last frame's reflection distance there (t), and repeat (3 rounds; t = 0, a
-// miss, is a point at infinity along d). Where the camera's pixel lies on the hit's plane with the
-// hit's normal and roughness (this frame's G-buffer at the current projection of Y'), the reflection
-// distances converged and the surface reflects enough to divide by (DFG >= 0.1), last frame's
-// specular there, (history - scene colour) / the camera's DFG, is the radiance along R. Its weight
-// (hitRecursion x those tests) blends it over the probe lookup in hitShadeLobe. Each frame adds one
-// bounce; each bounce is weighed by the mirror's own DFG (< 1), and by hitRecursion < 1 on top, so the
-// recursion converges and cannot run away.
+// view-projection, read last frame's reflection distance tq there, intersect last frame's camera ray
+// through that pixel with the hit's plane (distance s) and take t from the virtual point the pixel
+// shows, C + v (s + tq); 4 rounds (t = 0, a miss, is a point at infinity along d). Weighted by: the
+// angle between d and that shown point (parallax, wider with the lobe), the current projection of Y'
+// lying on the hit's plane with its normal and roughness (this frame's G-buffer), and the camera's DFG
+// there (>= 0.1, it is divided by). The radiance is last frame's specular there, (history - scene
+// colour) / the camera's DFG; hitRecursion x the weights blends it over the probe lookup in
+// hitShadeLobe. Each frame adds one bounce, weighed by the mirror's own reflectance (< 1) and the
+// weight, so the recursion converges and cannot run away.
 const HIT_RECURSION_WGSL = /* wgsl */ `
 fn recursionUv(m: mat4x4f, Y: vec4f) -> vec2f {
   let clip = m * Y;
@@ -500,7 +501,6 @@ fn recursionPoint(X: vec3f, d: vec3f, t: f32) -> vec4f { return select(vec4f(d, 
 fn recursionOnScreen(uv: vec2f) -> bool { return all(uv >= vec2f(0.0)) && all(uv < vec2f(1.0)); }
 fn hitRecursionSample(p: vec2i, X: vec3f, N: vec3f, d: vec3f, s: HitSpecular) -> vec4f {
   if (P.hasHitRecursion == 0u || P.hitRecursion <= 0.0) { return vec4f(0.0); }
-  if (P._pad162 == 3u) { return vec4f(0.0, 1e3, 0.0, 1.0); }
   let size = vec2f(P.renderSize);
   let C = P.prevCameraPosition.xyz;
   var t = textureLoad(t_hit_distance_history, p, 0).x;
@@ -546,9 +546,6 @@ fn hitRecursionSample(p: vec2i, X: vec3f, N: vec3f, d: vec3f, s: HitSpecular) ->
   let e = hitLayered(sq, vec3f(0.0), vec3f(1.0), vec3f(1.0), clamp(dot(Nq, (cam - Xq) / dq), 1e-4, 1.0));
   let we = smoothstep(0.05, 0.1, max(e.x, max(e.y, e.z)));
   let w = min(P.hitRecursion, 1.0) * wc * wp * wn * wr * we;
-  if (P._pad162 == 1u) { return vec4f(wc, wp, wn, 1.0); }
-  if (P._pad162 == 2u) { return vec4f(wr, we, t_used * 0.1, 1.0); }
-  if (P._pad162 == 4u) { return vec4f(w, 0.0, 1.0 - w, 1.0); }
   if (w <= 0.0) { return vec4f(0.0); }
   let hist = textureLoad(t_history, vec2i(uv * vec2f(textureDimensions(t_history))), 0).rgb;
   let spec = max(hist - loadInputColor(q), vec3f(0.0));

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `hitRecursion` (core `ScreenSpaceReflectionsSettings`, three `ssr.settings.hitRecursion`, 0..1, default 0): a
+  mirror seen in a mirror can show the other mirror's reflection instead of the probe. A re-shaded screen-space hit
+  looks up what the camera saw in the same mirror last frame (through the reflection's virtual image and last frame's
+  hit distance) and blends it over the probe lookup; one bounce deeper per frame. Needs `historySource` (last frame's
+  final image) with `hitColor: 'history'`; core needs the new option `hitRecursion` and input `hitDistanceHistory`.
+  Off by default: it raises flicker where it acts (the fed-back history carries last frame's noise).
 - three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
   option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual
   roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor
