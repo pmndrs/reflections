@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** | T14, T17 | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T19, T32, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **low** | T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -83,7 +83,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | T14 | Lobe occlusion for traced hits' specular: built by W107 as `traceSettings.hitLobeOcclusionRays` (off). 2 rays: floor under the car 22.3 -> 7.3 (PT 3.4), floorWheel 47.5 -> 42.1 (30.1), frame MAD 13.2 -> 12.5, +0.54 ms at 1080p; wheel orbit std +5 % (the darkening's contrast: `t.hitSpecular=0` raises it as much) | med | S | decide | D5700, D3681, decision 20, W107 | Lead / maintainer: accept the +5 % wheel flicker for PT-like darkening (2 rays at 0.3, examples or library default), or keep it an option. Left: the hub's screen-space half (no BVH; wheel probes cover it), shade the blocker (D3513). |
 | T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
 | T17 | Hit weight ignores AO and envMapIntensity: dark-AO or env-0 materials still show SSR / traced hits at full Fresnel | med | S | decide | D2800, D4511 | Put it on the Decisions page: one multiply behind a setting, default today's output. |
-| T19 | Traced hits read 1.10x on-screen brightness at 256 px probes; ssr-rt checks pin probeRes=128 | low | S | experiment | W31, HANDOFF quality experiments | Compare the hits' roughness-1 lookup at 128 vs 256 px on contact; unpin the checks once explained. |
 | T20 | RT scene coverage on @pmndrs/raytracer: skinned / morph meshes (`refit()` is top-level only, D5202), hit shadow casters ignore castShadow (`rayMasks` off by default) | low | M | ready | D5202, D5452, D2600, D3591, D2601 | Wire per-instance masks and a skinned-mesh rebuild path when a scene needs them. No kit scene does today. |
 
 ### Probes
@@ -99,7 +98,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
 | T31 | Clear coat: subtract the coat's IBL in the composite (grazing edge line), then SSR / RT for the coat layer | low | L | experiment | D3512, D3741, D3541, D603, W41, W44, W58, W11 | Start with the coat env term (F_Schlick(0.04) x DFG at the coat roughness, coat normal) on carConcept's skirt line. |
-| T32 | Specular occlusion darkens near-mirror misses beside lit objects with RT off | low | S | ready | D4513, D3551, W39, W45, decision 7 | Fade SO toward 1 below the tracer's threshold, or weight it by hit distance / confidence. |
 | T34 | Transparent objects in the G-buffer (glass is not split out of the pass) | low | L | experiment | D404, D3520, W42, W54 | No action: W54 found the glass reflection matches the PT (121.9 vs 121.7). Revisit on a scene where it doesn't. |
 
 ### Denoiser (other repo)
