@@ -56,6 +56,7 @@ const SSSR_FIELDS: Record<string, 'n' | 'b' | 's'> = {
   hitColorFilter: 's', hitColorConeScale: 'n', mirrorBiasCompensate: 'b', // W72 (D5020-D5022)
   hitColorPyramidOddSizes: 's', // W114 (D5801)
   maxCandidates: 'n', // W80 (D5180)
+  hitRecursion: 'n', // W124 (T15, D6000)
 };
 /** W76: the fields `resolveScreenSpaceSettings` fills (the bench shows their effective value). */
 const RESOLVED_KEYS = new Set(['hitColorFilter', 'mirrorBias', 'mirrorBiasCompensate', 'thicknessDepthMode', 'thicknessDepthFactor']);

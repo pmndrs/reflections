@@ -348,7 +348,9 @@ async function main() {
   const historyQuad = new THREE.QuadMesh(historyMaterial);
   const aa = new DisplayAA(renderer, ssr.gbuffer, { ...aaQuery, displayWidth: DW, displayHeight: DH, tone });
   await aa.init();
-  let hitMode: HitColorMode = (q.get('hit') as HitColorMode) ?? 'current';
+  // W124 (T15, D6000): ?recurse=<0..1> blends last frame's specular into re-shaded hits on mirrors seen in mirrors;
+  // it reads last frame's final image, so without an explicit ?hit= it turns hit colour 'final' on
+  let hitMode: HitColorMode = (q.get('hit') as HitColorMode) ?? (Number(q.get('recurse') ?? 0) > 0 ? 'final' : 'current');
   /** W39: Lagarde's specular occlusion from a screen-space AO (GTAO) on the composite's probe part (D66, D4510). */
   let specOcc = q.get('specOcc') === '1';
   let ssao: ScreenSpaceAO | null = null;
@@ -365,6 +367,7 @@ async function main() {
   setHitColor(hitMode);
   // W44 (D3540): ?reshade=reshade|off, how a screen-space hit accounts for the view direction (default the package's 'reshade')
   if (q.has('reshade')) ssr.settings.hitShading = q.get('reshade') as 'reshade' | 'off';
+  if (q.has('recurse')) ssr.settings.hitRecursion = Number(q.get('recurse'));
   // W117 (T14, D5700): ?lobeOcc=<rays> ?lobeOccLen=<x hit distance>, lobe occlusion at traced hits (the package default, 2 rays, without)
   if (q.has('lobeOcc')) ssr.traceSettings.hitLobeOcclusionRays = Number(q.get('lobeOcc'));
   if (q.has('lobeOccLen')) ssr.traceSettings.hitLobeOcclusionLength = Number(q.get('lobeOccLen'));
@@ -1644,7 +1647,9 @@ async function main() {
         behindPixels: behindPx, streakFraction: behindPx ? behindConfident / behindPx : NaN,
       } : null,
       objects,
-      facing,
+      facing: facing && { pixels: facing.pixels, confident: facing.confident, black: facing.black, meanLum: facing.meanLum },
+      /** W124: facingMirrors' mirror-in-mirror px (base64 bytes, W x H render px; null elsewhere). */
+      facingMask: facing ? facing.mask : null,
     };
   }
 
@@ -1663,6 +1668,7 @@ async function main() {
     ray.near = 1e-3;
     const P = new THREE.Vector3(), d = new THREE.Vector3();
     let px = 0, confident = 0, black = 0, lumSum = 0;
+    const mask = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (depth[i] >= 1 || depth[i] <= 0) continue;
@@ -1676,13 +1682,15 @@ async function main() {
       ray.set(P, d); ray.far = t - 1e-2;
       if (ray.intersectObjects(blockers, false).length) continue;
       px++;
+      mask[i] = 1;
       if (conf[i] < 0.5) continue;
       confident++;
       const l = (rad[i * 4] + rad[i * 4 + 1] + rad[i * 4 + 2]) / 3 / conf[i];
       lumSum += l;
       if (l < 0.02) black++;
     }
-    return { pixels: px, confident: px ? confident / px : NaN, black: confident ? black / confident : NaN, meanLum: confident ? lumSum / confident : NaN };
+    let b64 = ''; for (let i = 0; i < mask.length; i += 0x8000) b64 += String.fromCharCode(...mask.subarray(i, i + 0x8000));
+    return { pixels: px, confident: px ? confident / px : NaN, black: confident ? black / confident : NaN, meanLum: confident ? lumSum / confident : NaN, mask: btoa(b64) };
   }
 
   /**
