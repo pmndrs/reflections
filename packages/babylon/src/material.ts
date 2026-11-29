@@ -11,15 +11,22 @@
 // (`seo`, from the ambient texture), horizon occlusion (`eho`, with a bump map), bent-normal
 // occlusion, the clear coat's and sheen's attenuation of the base layer, and the multi-scatter
 // energy factor. The plugin hands the composite those per pixel in the G-buffer's linear velocity
-// target, whose z Babylon leaves at 0 (D1804):
+// target, whose z Babylon leaves at 0 (D1804), as two scalars and a flag (D3000, W125):
 //
-//   velocity.z = (1 - specularFactor) + 2 * (multi-scatter energy compensation on ? 1 : 0)
+//   specular factor  the product of every term above: what Babylon puts on its environment term,
+//                    so the composite puts it on the probe / environment part of the reflection
+//   hit factor       the coat's and sheen's attenuation of the base layer only (no seo / eho /
+//                    bent-normal occlusion): what a screen-space hit gets. Occlusion maps stand for
+//                    geometry the environment can't see; a hit already sees it (Lagarde 2014, D66)
+//   energy flag      multi-scatter energy compensation on (MS_BRDF_ENERGY_CONSERVATION); the
+//                    composite rebuilds the (colour) factor from F0 and its own BRDF lookup
 //
-// `specularFactor` is the product of the scalar terms above; the composite rebuilds the (colour)
-// energy factor from F0 and its own BRDF lookup. A material without the plugin writes 0: factor 1,
-// no energy compensation, i.e. the bare split-sum weight. Not carried: the clear coat's tint
-// absorption (colour) and its F0 remap, and the clear coat's and sheen's own environment lobes,
-// which stay in the lit colour as Babylon computed them.
+// packed into one half float (`packSpecularFactors`, below): the sign holds the flag, and the 15
+// bits of exponent and mantissa a 9-bit specular factor and a 60-level hit factor. A material
+// without the plugin writes 0: factors 1, no energy compensation, i.e. the bare split-sum weight.
+// Not carried: the clear coat's tint absorption (colour) and its F0 remap (by luminance only,
+// D3002), and the clear coat's and sheen's own environment lobes, which stay in the lit colour as
+// Babylon computed them.
 import type { Material } from '@babylonjs/core/Materials/material.js';
 import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines.js';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase.js';
@@ -30,56 +37,77 @@ const GLSL = 0;
 
 /**
  * The scalar factors Babylon applies to its base-layer specular IBL, under Babylon's own defines
- * (pbrBlockReflectance, pbrBlockFinalLitComponents), and the energy-compensation flag, packed for
- * velocity.z. `f32` / `float` and the zero vector differ per language.
+ * (pbrBlockReflectance, pbrBlockFinalLitComponents), split into occlusion (seo, eho, bent normal)
+ * and attenuation (coat, sheen), and the energy-compensation flag, packed for velocity.z (see the
+ * file header and SPECULAR_FACTOR_PACKING). `f32` / `float`, casts and the zero vector differ per
+ * language.
  */
 function specularFactorCode(wgsl: boolean) {
   const f = wgsl ? 'f32' : 'float';
   const v3 = wgsl ? 'vec3f' : 'vec3';
   const decl = (name: string, value: string, type = f) => (wgsl ? `var ${name}: ${type} = ${value};` : `${type} ${name} = ${value};`);
+  const lum = (v: string) => `dot(${v}, ${v3}(0.2126, 0.7152, 0.0722))`;
+  const { fallbackLevels: P, hitLevels: A } = SPECULAR_FACTOR_PACKING;
   return `
 ${decl('reflectionsSpecular', '0.0')}
 #if defined(REFLECTIONS_STRIP_SPECULAR_IBL) && defined(REFLECTION) && !defined(UNLIT)
 {
-${decl('reflectionsFactor', '1.0')}
+// occlusion: the environment only (D3000); attenuation: every reflection, hits included
+${decl('reflectionsOcclusion', '1.0')}
+${decl('reflectionsAttenuation', '1.0')}
+#if defined(ENVIRONMENTBRDF) && !defined(REFLECTIONMAP_SKYBOX)
+#if defined(RADIANCEOCCLUSION) && !defined(BENTNORMAL)
+reflectionsOcclusion *= seo;
+#endif
+#if defined(HORIZONOCCLUSION) && defined(BUMP) && defined(REFLECTIONMAP_3D)
+reflectionsOcclusion *= eho;
+#endif
+#endif
 #if defined(CLEARCOAT) && defined(ENVIRONMENTBRDF) && !defined(REFLECTIONMAP_SKYBOX)
 // Under a clear coat Babylon remaps the base F0 for the coat interface (clearcoatOut.specularEnvironmentR0,
-// not the F0 the G-buffer holds) and tints it: the ratio of Babylon's weight (with seo, eho, the
-// coat's conservation and tint) to the composite's, by luminance.
+// not the F0 the G-buffer holds) and tints it: the ratio of Babylon's weight (with the coat's
+// conservation and tint; seo and eho are in it, so they come back out) to the composite's, by luminance.
 ${decl('reflectionsBabylon', 'colorSpecularEnvironmentReflectance', v3)}
 ${decl('reflectionsOurs', `mix(${v3}(environmentBrdf.x), ${v3}(environmentBrdf.y), specularEnvironmentR0)`, v3)}
 #ifdef MS_BRDF_ENERGY_CONSERVATION
 reflectionsBabylon *= coloredEnergyConservationFactor;
 reflectionsOurs *= getEnergyConservationFactor(specularEnvironmentR0, environmentBrdf);
 #endif
-reflectionsFactor = dot(reflectionsBabylon, ${v3}(0.2126, 0.7152, 0.0722)) / max(dot(reflectionsOurs, ${v3}(0.2126, 0.7152, 0.0722)), 1e-6);
-#else
-#if defined(ENVIRONMENTBRDF) && !defined(REFLECTIONMAP_SKYBOX)
-#if defined(RADIANCEOCCLUSION) && !defined(BENTNORMAL)
-reflectionsFactor *= seo;
-#endif
-#if defined(HORIZONOCCLUSION) && defined(BUMP) && defined(REFLECTIONMAP_3D)
-reflectionsFactor *= eho;
-#endif
-#endif
-#ifdef CLEARCOAT
-reflectionsFactor *= clearcoatOut.conservationFactor;
-#endif
+if (reflectionsOcclusion > 1e-3) {
+  reflectionsAttenuation = ${lum('reflectionsBabylon')} / max(${lum('reflectionsOurs')} * reflectionsOcclusion, 1e-6);
+} else {
+  reflectionsAttenuation = ${f}(clearcoatOut.conservationFactor);
+}
+#elif defined(CLEARCOAT)
+reflectionsAttenuation *= clearcoatOut.conservationFactor;
 #endif
 #ifdef BENTNORMAL
-reflectionsFactor *= mix(1.0, environmentBentNormalOcclusion(bentNormalW, reflectedDirection, normalW, NdotVUnclamped, bentAO, alphaG), bentNormalStrength);
+reflectionsOcclusion *= mix(1.0, environmentBentNormalOcclusion(bentNormalW, reflectedDirection, normalW, NdotVUnclamped, bentAO, alphaG), bentNormalStrength);
 #endif
 #if defined(SHEEN) && defined(ENVIRONMENTBRDF) && defined(SHEEN_ALBEDOSCALING)
-reflectionsFactor *= sheenOut.sheenAlbedoScaling;
+reflectionsAttenuation *= sheenOut.sheenAlbedoScaling;
 #endif
-reflectionsSpecular = 1.0 - clamp(reflectionsFactor, ${f}(0.0), ${f}(1.0));
+// pack: code = hit level * ${P} + specular level (levels count down from 1), stored as the half float
+// whose 15 exponent + mantissa bits are code + 1024 (exponents 1 ... 30: normal halves, exact in f32)
+${decl('reflectionsHit', `clamp(reflectionsAttenuation, ${f}(0.0), ${f}(1.0))`)}
+${decl('reflectionsFallback', `clamp(reflectionsAttenuation * reflectionsOcclusion, ${f}(0.0), ${f}(1.0))`)}
+${decl('reflectionsCode', `round((1.0 - reflectionsHit) * ${(A - 1).toFixed(1)}) * ${P.toFixed(1)} + round((1.0 - reflectionsFallback) * ${(P - 1).toFixed(1)})`)}
+${decl('reflectionsExponent', 'floor(reflectionsCode / 1024.0)')}
+reflectionsSpecular = exp2(reflectionsExponent - 14.0) * (1.0 + (reflectionsCode - reflectionsExponent * 1024.0) / 1024.0);
 #if defined(ENVIRONMENTBRDF) && defined(MS_BRDF_ENERGY_CONSERVATION)
-reflectionsSpecular += 2.0;
+reflectionsSpecular = -reflectionsSpecular;
 #endif
 }
 #endif
 `;
 }
+
+/**
+ * How the plugin packs velocity.z (D1804, D3000): `fallbackLevels` steps for the specular factor
+ * (the environment's, 9 bits), `hitLevels` for the hit factor; `fallbackLevels x hitLevels` codes
+ * fit the 30 x 1024 normal half floats of one sign.
+ */
+export const SPECULAR_FACTOR_PACKING = Object.freeze({ fallbackLevels: 512, hitLevels: 60 });
 
 /** Removes PBR's specular IBL from the lit colour and writes its extra factors (see the file header). */
 export class StripSpecularIBLPlugin extends MaterialPluginBase {
@@ -134,13 +162,41 @@ export function stripSpecularIBL(material: Material): StripSpecularIBLPlugin {
 }
 
 /**
- * Decodes velocity.z as the plugin writes it (WGSL, for composites): x = Babylon's scalar specular
- * factor (specular AO, horizon / bent-normal occlusion, clear coat and sheen attenuation), y = 1 when
+ * Decodes velocity.z as the plugin writes it (WGSL, for composites).
+ * `decodeSpecularFactors`: x = Babylon's scalar specular factor (specular AO, horizon / bent-normal
+ * occlusion, clear coat and sheen attenuation: what Babylon puts on its environment term), y = 1 when
  * the material applies multi-scatter energy compensation, else 0.
+ * `decodeSpecularHitFactor`: the clear coat and sheen attenuation alone (no occlusion), for
+ * screen-space hits (D3000).
+ * 0 (a material without the plugin) decodes to factors 1, no compensation.
  */
 export const DECODE_SPECULAR_FACTORS_WGSL = /* wgsl */ `
+fn reflectionsSpecularCode(packed: f32) -> u32 {
+  let bits = bitcast<u32>(abs(packed));
+  // the half float's exponent (1 ... 30) and mantissa, from the f32 it was read as (exact)
+  let e = i32((bits >> 23u) & 0xffu) - 112;
+  return u32(max(e - 1, 0)) * 1024u + ((bits >> 13u) & 0x3ffu);
+}
 fn decodeSpecularFactors(packed: f32) -> vec2f {
-  let ms = select(0.0, 1.0, packed > 1.5);
-  return vec2f(clamp(1.0 - (packed - 2.0 * ms), 0.0, 1.0), ms);
+  if (packed == 0.0) { return vec2f(1.0, 0.0); }
+  let code = reflectionsSpecularCode(packed);
+  return vec2f(1.0 - f32(code % ${SPECULAR_FACTOR_PACKING.fallbackLevels}u) / ${(SPECULAR_FACTOR_PACKING.fallbackLevels - 1).toFixed(1)}, select(0.0, 1.0, packed < 0.0));
+}
+fn decodeSpecularHitFactor(packed: f32) -> f32 {
+  if (packed == 0.0) { return 1.0; }
+  return clamp(1.0 - f32(reflectionsSpecularCode(packed) / ${SPECULAR_FACTOR_PACKING.fallbackLevels}u) / ${(SPECULAR_FACTOR_PACKING.hitLevels - 1).toFixed(1)}, 0.0, 1.0);
 }
 `;
+
+/**
+ * velocity.z as the plugin writes it, decoded on the CPU (a readback of the velocity target, as a
+ * float): `factor` and `energy` as `decodeSpecularFactors`, `hitFactor` as `decodeSpecularHitFactor`.
+ */
+export function decodeSpecularFactors(packed: number): { factor: number; hitFactor: number; energy: boolean } {
+  if (packed === 0) return { factor: 1, hitFactor: 1, energy: false };
+  const a = Math.abs(packed);
+  const e = Math.floor(Math.log2(a)); // the half's unbiased exponent, -14 ... 15
+  const code = (e + 14) * 1024 + Math.round((a / 2 ** e - 1) * 1024);
+  const { fallbackLevels: P, hitLevels: A } = SPECULAR_FACTOR_PACKING;
+  return { factor: 1 - (code % P) / (P - 1), hitFactor: Math.min(1, Math.max(0, 1 - Math.floor(code / P) / (A - 1))), energy: packed < 0 };
+}

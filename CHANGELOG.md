@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- pixi: the `ReflectionsFilter` composite weights the reflection with pixi-3d's own roughness-aware Fresnel (its
+  iblBit's `k_S`, and its 0.045 roughness floor), so it adds back exactly the environment term
+  `REFLECTIONS_SCENE_COLOR_BIT` takes out. Before, glossy surfaces at grazing angles reflected darker than pixi-3d
+  lights them: with SSR and probes off, the arcade's floor was 6.1 / 255 darker on average than pixi-3d's own render;
+  now 0.03 (whole view 3.0 -> 0.06). `fresnel: 'split-sum'` (option and property) restores the old weight. The arcade
+  example has `__p.iblCompare()` for the comparison.
+- Babylon: specular occlusion (the ambient texture's `seo`, horizon and bent-normal occlusion) now dims only the
+  probe / environment part of the reflection, as Babylon applies it to its own environment term and as the three
+  composite does; screen-space hits take the clear coat's and sheen's attenuation alone. Mirror-like reflections over
+  an AO-mapped surface no longer show the AO map's grooves (the example's `?scene=ibl` spheres: 2306 hit pixels
+  brighter by 35 / 255 on average). `FrameGraphReflectionsCompositeTask.hitMaterialScale = 1` restores the old
+  weighting; new debug view `hitFactor`. The strip plugin packs both factors into velocity.z (new encoding; decode
+  with `DECODE_SPECULAR_FACTORS_WGSL`'s `decodeSpecularFactors` / `decodeSpecularHitFactor`, or `decodeSpecularFactors()`
+  on the CPU). Output without SSR hits on occluded pixels is unchanged up to 3 / 255 (the specular factor is now 9-bit).
 - `hitRecursion` (core `ScreenSpaceReflectionsSettings`, three `ssr.settings.hitRecursion`, 0..1, default 0): a
   mirror seen in a mirror can show the other mirror's reflection instead of the probe. A re-shaded screen-space hit
   looks up what the camera saw in the same mirror last frame (through the reflection's virtual image and last frame's

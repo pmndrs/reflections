@@ -4042,6 +4042,23 @@ async function babylonChecks(pages) {
       await shot('final');
       await p.T("window.__p.setView('specularFactor')");
       await shot('view-specularFactor');
+      // W125 (D3000): the factor's occlusion on the fallback only; screen-space hits on AO / horizon-occluded
+      // pixels get brighter, misses don't change (up to the tracer's run-to-run noise: p99 0)
+      const before2 = results.logs.length;
+      const h = await p.T('window.__p.hitOcclusion()');
+      const errs2 = results.logs.slice(before2).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+      console.log(`  babylon ibl hits on occluded pixels (SSR on, probes off), hitMaterialScale 1 -> 0: ${JSON.stringify(h)}`);
+      check('babylon: specular occlusion on the fallback only (D3000): occluded SSR hits brighten, occluded misses unchanged',
+        errs2.length === 0 && h.occludedHits.pixels > 200 && h.occludedHits.mean > 0.5 && h.occludedHits.signedLuma > 0 && h.occludedMisses.pixels > 1000 && h.occludedMisses.p99 === 0 && h.occludedMisses.mean < 0.5,
+        errs2.length ? errs2.slice(0, 2).join(' | ') : `hits ${h.occludedHits.pixels} px mean ${h.occludedHits.mean} p99 ${h.occludedHits.p99} (signed luma +${h.occludedHits.signedLuma}); misses ${h.occludedMisses.pixels} px mean ${h.occludedMisses.mean} p99 ${h.occludedMisses.p99} (/255; the tracer is not bit-deterministic run to run, W34)`);
+      await p.T('window.__p.setSSR(true)');
+      await p.T("window.__p.setView('final')");
+      await shot('ssr-final');
+      await p.T('window.__p.composite.hitMaterialScale = 1');
+      await shot('ssr-final-hitMaterialScale1'); // before W125: the occlusion on the hits too
+      await p.T('window.__p.composite.hitMaterialScale = 0');
+      await p.T("window.__p.setView('hitFactor')");
+      await shot('view-hitFactor');
     }
   }
 }
@@ -4107,6 +4124,17 @@ async function pixi3dChecks(pages) {
         const c = ps.composite[k], aa = ps.composite[`${k}AA`];
         console.log(`  pixi3d probe sky, composite ${label} (${c.glossyPx} glossy px, 0-255): black sky -> sky mean ${c.mean.toFixed(2)} / p99 ${c.p99} / max ${c.max}; ${c.changedPx} px change >= 2 (mean ${c.changedMean.toFixed(2)}, p99 ${c.changedP99}); A/A mean ${aa.mean.toFixed(3)} / p99 ${aa.p99} / max ${aa.max}`);
       }
+      // W125 (T51, D6020): env-only composite vs pixi-3d rendering its own environment specular (Babylon's iblCompare)
+      const ic = await p.T('window.__p.iblCompare()');
+      const fmtIbl = (g) => `${g.pixels} px: before mean ${g.before.mean} p99 ${g.before.p99} signed ${g.before.signed} -> after mean ${g.after.mean} p99 ${g.after.p99} signed ${g.after.signed}`;
+      const { sanity: icSane, ...icGroups } = ic;
+      console.log(`  pixi3d env-only composite vs pixi-3d's own environment specular (/255, fresnel 'split-sum' -> 'pixi3d'): ${Object.entries(icGroups).map(([k, g]) => `${k} ${fmtIbl(g)}`).join('; ')}; sanity ${JSON.stringify(icSane)}`);
+      // sanity (W125 review): each grab is the configuration it was set to: theirs carries pixi-3d's specular, the fresnel
+      // switch shows on the floor, repeats are identical, the sky passes through
+      const icOk = icSane.theirsVsOursLit > 0.5 && icSane.afterVsBeforeFloor > 0.5 && icSane.theirsRepeat === 0 && icSane.afterRepeat === 0 && icSane.skyAfterVsTheirs < 0.05;
+      check("pixi3d: env-only composite close to pixi-3d's own environment specular (iblCompare)",
+        icOk && ic.geometry.pixels > 10000 && ic.geometry.after.mean < ic.geometry.before.mean && ic.geometry.after.mean < 1,
+        `geometry mean ${ic.geometry.before.mean} -> ${ic.geometry.after.mean}, p99 ${ic.geometry.before.p99} -> ${ic.geometry.after.p99} (/255); sanity ${JSON.stringify(icSane)}`);
       const mc = await p.T('window.__p.motionCheck()');
       const err = Object.fromEntries(mc.rows.map((r) => [r.scale, r.meanError]));
       check('pixi3d: motion reprojects with motionVectorScale [1, 1]', mc.best === '1,1' && err['1,1'] < 0.5 * err['0,0'],

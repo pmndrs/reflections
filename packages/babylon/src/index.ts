@@ -9,7 +9,7 @@ export { asWebGPUEngine, getDevice, getGPUTexture, wrapGPUBuffer, wrapGPUTexture
 export { BabylonFrame, type BabylonFrameOptions, type BabylonGBuffer } from './frame';
 
 // Scene colour without specular IBL (sceneColorSpecular 'direct'), its extra factors in velocity.z.
-export { DECODE_SPECULAR_FACTORS_WGSL, StripSpecularIBLPlugin, stripSpecularIBL } from './material';
+export { DECODE_SPECULAR_FACTORS_WGSL, SPECULAR_FACTOR_PACKING, StripSpecularIBLPlugin, decodeSpecularFactors, stripSpecularIBL } from './material';
 
 // Probes: core ProbeSet, captured by Babylon cube renders.
 export { BabylonCubeCapture, BabylonProbeSet, type BabylonProbe, type BabylonProbeSetOptions } from './probes';

@@ -153,8 +153,11 @@ async function main() {
   sun.lookAt({ x: 0, y: 0, z: -2 });
   view3d.root.addChild(sun);
 
+  // every mesh with its options, for `iblCompare` (the same material without the scene-colour bit)
+  const meshes: { mesh: Mesh3D; options: Material3DOptions }[] = [];
   const mesh = (geometry: Geometry3D, material: Material3DOptions, position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]) => {
     const m = new Mesh3D({ geometry, material: reflectiveMaterial(material) });
+    meshes.push({ mesh: m, options: material });
     m.position.set(...position);
     m.rotation.set(...rotation);
     view3d.root.addChild(m);
@@ -683,6 +686,89 @@ async function main() {
     return { pixels: n, best: best.scale, rows };
   }
 
+  /**
+   * W125 (T51, D2004, D6020): the composite against pixi-3d's own environment specular (Babylon's
+   * `iblCompare` analogue). SSR and probes off, so core's radiance is the environment slot (the view's
+   * Hemisphere, `captureHemisphere`), and
+   *   ours    = lit (REFLECTIONS_SCENE_COLOR_BIT) + weight x radiance (view 'final'), with the filter's
+   *             `fresnel` 'pixi3d' (after) and 'split-sum' (before);
+   *   theirs  = pixi-3d's own render (every mesh on the same Material3D options without the bit, view 'lit').
+   * Per-pixel max-channel abs difference of the shown image (8-bit, the inset and HUD hidden), mean / p99
+   * and the signed luminance mean (ours - theirs), over the geometry and per material group.
+   */
+  async function iblCompare() {
+    stopLoop();
+    const saved = { ssr: view.ssrEnabled, probes: probes.enabled, view: view.debugView, fresnel: view.composite.fresnel };
+    const overlays = [inset, insetBorder, insetLabel, hud];
+    for (const o of overlays) o.visible = false;
+    view.ssrEnabled = false; probes.enabled = false;
+    // Deterministic grabs (W125 review): no canvas readback (a WebGPU canvas hands back whatever it last
+    // presented, or nothing): render the frame, then the stage (the composite filter) into an 8-bit
+    // RenderTexture of the canvas's size, and read that back once the queue is done.
+    const shotRT = RenderTexture.create({ width: W, height: H, resolution: 1, format: 'rgba8unorm', antialias: false, autoGenerateMipmaps: false });
+    const grab = async () => {
+      frame(); await idle();
+      renderer.render({ container: app.stage, target: shotRT, clearColor: [0, 0, 0, 1] });
+      await idle();
+      const f = (await readTexture(getGPUTexture(renderer, shotRT))).data;
+      const out = new Uint8ClampedArray(f.length);
+      for (let i = 0; i < f.length; i++) out[i] = Math.round(f[i] * 255);
+      return out;
+    };
+    view.debugView = 'final';
+    view.composite.fresnel = 'pixi3d';
+    const after = await grab();
+    const nr = await readTexture(view.targets.normal.gpu), mat = await readTexture(view.targets.material.gpu), mo = await readTexture(view.targets.motion.gpu);
+    view.composite.fresnel = 'split-sum';
+    const before = await grab();
+    view.debugView = 'lit';
+    const oursLit = await grab(); // the scene colour with the bit: what 'theirs' must differ from on geometry
+    const reflective = meshes.map(({ mesh: m }) => m.material);
+    for (const { mesh: m, options } of meshes) m.material = new Material3D(options);
+    const theirs = await grab();
+    const theirsAgain = await grab(); // must equal `theirs` (nothing left to settle)
+    meshes.forEach(({ mesh: m }, i) => { const plain = m.material; m.material = reflective[i]; plain.destroy(); });
+    view.debugView = 'final';
+    view.composite.fresnel = 'pixi3d';
+    const afterAgain = await grab(); // must equal `after` (the materials are back)
+    shotRT.destroy(true);
+    view.debugView = saved.view; view.composite.fresnel = saved.fresnel;
+    view.ssrEnabled = saved.ssr; probes.enabled = saved.probes;
+    for (const o of overlays) o.visible = true;
+    view.resetHistory();
+    frame(); await idle();
+    const w = view.pixelWidth, h = view.pixelHeight;
+    const groups = { geometry: [] as number[], glossyFloor: [] as number[], metal: [] as number[], dielectric: [] as number[] };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (mo.data[i * 4 + 3] < 0.5) continue;
+      const r = nr.data[i * 4 + 3], metal = mat.data[i * 4 + 3];
+      groups.geometry.push(i);
+      if (metal > 0.5) groups.metal.push(i); else if (r < 0.1) groups.glossyFloor.push(i); else groups.dielectric.push(i);
+    }
+    const stat = (img: Uint8ClampedArray, px: number[]) => {
+      if (!px.length) return { mean: NaN, p99: NaN, signed: NaN };
+      const d = px.map((i) => Math.max(Math.abs(img[i * 4] - theirs[i * 4]), Math.abs(img[i * 4 + 1] - theirs[i * 4 + 1]), Math.abs(img[i * 4 + 2] - theirs[i * 4 + 2])));
+      const sg = px.reduce((acc, i) => acc + 0.2126 * (img[i * 4] - theirs[i * 4]) + 0.7152 * (img[i * 4 + 1] - theirs[i * 4 + 1]) + 0.0722 * (img[i * 4 + 2] - theirs[i * 4 + 2]), 0);
+      const sorted = [...d].sort((a, b) => a - b);
+      return { mean: Number((d.reduce((a, b) => a + b, 0) / d.length).toFixed(3)), p99: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))], signed: Number((sg / px.length).toFixed(3)) };
+    };
+    const out: Record<string, unknown> = {};
+    for (const [k, px] of Object.entries(groups)) out[k] = { pixels: px.length, before: stat(before, px), after: stat(after, px) };
+    // sanity: each grab is the configuration it was set to
+    const sky: number[] = [];
+    for (let i = 0; i < w * h; i++) if (mo.data[i * 4 + 3] < 0.5) sky.push(i);
+    const meanDiff = (a: Uint8ClampedArray, b: Uint8ClampedArray, px: number[]) => Number((px.reduce((acc, i) => acc + Math.max(Math.abs(a[i * 4] - b[i * 4]), Math.abs(a[i * 4 + 1] - b[i * 4 + 1]), Math.abs(a[i * 4 + 2] - b[i * 4 + 2])), 0) / Math.max(px.length, 1)).toFixed(3));
+    out.sanity = {
+      theirsVsOursLit: meanDiff(theirs, oursLit, groups.geometry), // > 0: pixi-3d's own specular is in theirs, not in our lit
+      afterVsBeforeFloor: meanDiff(after, before, groups.glossyFloor), // > 0: the fresnel switch took effect
+      theirsRepeat: meanDiff(theirs, theirsAgain, groups.geometry), // 0
+      afterRepeat: meanDiff(after, afterAgain, groups.geometry), // 0
+      skyAfterVsTheirs: meanDiff(after, theirs, sky), // 0: the sky passes through both
+    };
+    return out;
+  }
+
   Object.assign(window, {
     __p: {
       app, renderer, view3d, view, probes, camera, orbit, gpuErrors, views: REFLECTION_VIEWS, depthPass, motionPass, gbufferPass,
@@ -707,7 +793,7 @@ async function main() {
         const med = (arr: number[]) => { const s = [...arr].sort((x, y) => x - y); return s[s.length >> 1]; };
         return Object.fromEntries(Object.entries(per).map(([key, v]) => [key, Number(med(v).toFixed(4))]));
       },
-      stats, orientation, motionCheck, cameraCheck, sceneColorCheck, probeSkyCheck,
+      stats, orientation, motionCheck, cameraCheck, sceneColorCheck, probeSkyCheck, iblCompare,
     },
   });
 }
