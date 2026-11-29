@@ -1,0 +1,15 @@
+{
+  "rounds": 2,
+  "job": "stages.js",
+  "prelude": "const N = 40, WARM = 30;",
+  "configs": [
+    { "name": "carConcept rt default", "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime&rt=1" },
+    { "name": "carConcept rt performance", "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime&rt=1&preset=performance" },
+    { "name": "sponza rt default", "url": "showcase/?scene=sponza&w=1920&h=1080&gpuTime&rt=1" },
+    { "name": "sponza rt performance", "url": "showcase/?scene=sponza&w=1920&h=1080&gpuTime&rt=1&preset=performance" },
+    { "name": "mirrorWall rt default", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&rt=1" },
+    { "name": "mirrorWall rt performance", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&rt=1&preset=performance" },
+    { "name": "contact rt default", "url": "ssr/?scene=contact&w=1920&h=1080&gpuTime&timing&rt=1" },
+    { "name": "contact rt performance", "url": "ssr/?scene=contact&w=1920&h=1080&gpuTime&timing&rt=1&preset=performance" }
+  ]
+}
