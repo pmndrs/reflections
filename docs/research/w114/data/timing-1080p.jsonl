@@ -1,0 +1,6 @@
+{"scene":"mirrorWall","size":[1920,1080],"out":{"exact":{"ms":{"depth downsample":0.1825,"classify":0.11,"blue noise":0.003,"indirect args":0.0024,"hit colour pyramid":0.183,"intersect":0.7651,"miss args":0.0026,"core total":1.3628,"rt begin":0.0028,"rt trace":0.113},"traced":68006,"misses":68006},"box":{"ms":{"depth downsample":0.1827,"classify":0.1102,"blue noise":0.003,"indirect args":0.0024,"hit colour pyramid":0.1914,"intersect":0.7657,"miss args":0.0025,"core total":1.3706,"rt begin":0.0028,"rt trace":0.113},"traced":67938,"misses":67938}}}
+page logs:
+THREE.WebGPURenderer: Timestamp tracking is disabled.
+{"scene":"showcase","size":[1920,1080],"out":{"exact":{"ms":{"depth downsample":0.2497,"classify":0.16,"blue noise":0.0295,"indirect args":0.0033,"hit colour pyramid":0.2517,"intersect":0.5908,"miss args":0.0034,"core total":4.4118,"rt begin":0.0041,"rt trace":3.006},"traced":256535,"misses":256535},"box":{"ms":{"depth downsample":0.25,"classify":0.1703,"blue noise":0.0351,"indirect args":0.0034,"hit colour pyramid":0.275,"intersect":0.6227,"miss args":0.0034,"core total":4.526,"rt begin":0.0042,"rt trace":3.1361},"traced":256522,"misses":256522}}}
+page logs:
+THREE.WebGPURenderer: Timestamp tracking is disabled.

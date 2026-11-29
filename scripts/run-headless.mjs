@@ -261,6 +261,13 @@ async function sssrCoreChecks(pages) {
     `max traced alpha ${st.maxTracedRoughness.toFixed(4)} < ${st.thresholdAlpha.toFixed(4)} <= min untraced ramp alpha ${st.minUntracedRampRoughness.toFixed(4)}`);
   check('sssr: roughness ramp partly traced', st.rampTracedFraction > 0.2 && st.rampTracedFraction < 0.9, `${(st.rampTracedFraction * 100).toFixed(1)}%`);
   savePng('sssr-core-grid.png', await s.T('window.__p.shot()'));
+  // W114 (T76, D5801): the cone's pyramid is area-weighted at odd sizes (960x540: 135 -> 67 at level 3), so it keeps the
+  // image's energy; 'exact' (the downsampler's default, one bilinear tap) skips rows there and is the fail-before
+  const hcBox = await s.T("window.__p.hitColorPyramid('box')"), hcExact = await s.T("window.__p.hitColorPyramid('exact')");
+  const hcWorst = (r) => r.rows ? Math.max(...r.rows.map((x) => x.relMaxDiff)) : Infinity, hcEnergy = (r) => r.rows ? Math.max(...r.rows.map((x) => Math.abs(x.energy - 1))) : Infinity;
+  check('sssr: hit-colour pyramid = CPU area-weighted reduction at every level, energy kept (box; exact as the fail-before)',
+    hcWorst(hcBox) < 2e-3 && hcEnergy(hcBox) < 1e-3 && hcWorst(hcExact) > 0.05,
+    `box: worst level |GPU - CPU| ${hcWorst(hcBox).toExponential(2)} of the level max, energy within ${hcEnergy(hcBox).toExponential(2)}; exact: ${hcWorst(hcExact).toFixed(3)}, ${hcEnergy(hcExact).toFixed(3)}${hcBox.error ? `; ${hcBox.error}` : ''}`);
   const hasSubgroups = await s.T('window.__p.hasSubgroups');
   if (!hasSubgroups) console.log('  device has no subgroups: parity skipped');
   else {

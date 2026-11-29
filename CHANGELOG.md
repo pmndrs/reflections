@@ -9,6 +9,12 @@
   and `'reflection'` adds a little orbit flicker on a car's paint, so it stays off; with it on, the traced pass keeps
   `sourceHistory` (code, camera and hit distance per pixel) and costs about 0.1-0.3 ms at 1080p. Core exports
   `HitSourceReprojection`, `DEFAULT_HIT_SOURCE_REPROJECTION`, `HIT_SOURCE_HISTORY_FORMAT`.
+- Core (every adapter): the screen-space tracer's cone hit colour (`hitColorFilter: 'cone'`, the default) no longer
+  loses thin bright lights. Its colour pyramid dropped whole rows at odd mip sizes (from mip 3 at 960x540, mip 4 at
+  1080p), so a neon strip or a lit edge reflected in a floor at roughness ~0.3 went nearly black; it now keeps 67 % of
+  the path tracer's peak raw (2 % before), and the denoised output shows it (lost before). New setting
+  `hitColorPyramidOddSizes: 'box' | 'exact'` (default `'box'`, area-weighted; `'exact'` is the previous pyramid).
+  About +0.01-0.02 ms at 1080p.
 - Ray tracing (core provider, three): traced hits now read more of their material per hit. Alpha-tested materials
   (three's `alphaTest`, with `map` alpha and `alphaMap`) let traced reflections and hit shadow rays through where three
   cuts them out, so leaves and cards no longer block like solid planes; roughness / metalness maps are read at the hit's

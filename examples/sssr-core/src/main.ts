@@ -330,6 +330,51 @@ async function main() {
     }
   }
 
+  /**
+   * W114 (T76, D5801): the hit-colour pyramid the cone reads, against a CPU area-weighted (box) reduction of
+   * each level below it (odd sizes: three taps weighted (n - x, n, x + 1) / (2n + 1) per axis). Per level:
+   * the max |GPU - CPU| over the level's max value, and the energy (sum x texel area) vs level 0's.
+   */
+  async function hitColorPyramid(oddSizes: 'box' | 'exact' = 'box') {
+    const s: ScreenSpaceReflectionsSettings = { ...settings, hitColorFilter: 'cone', hitColorPyramidOddSizes: oddSizes };
+    await warm(main, s);
+    const enc = device.createCommandEncoder();
+    main.dispatch(enc, inputs, s);
+    device.queue.submit([enc.finish()]);
+    const t = main.outputs.hitColorPyramid;
+    if (!t) return { error: 'no pyramid (cone not active)' };
+    const levels: Float32Array[] = [];
+    for (let m = 0; m < t.mipLevelCount; m++) {
+      const u = new Uint16Array((await readTexture(t, m)).buffer);
+      const f = new Float32Array(u.length);
+      for (let i = 0; i < u.length; i++) f[i] = f16(u[i]);
+      levels.push(f);
+    }
+    // one axis of the box rule: n -> o = floor(n / 2) taps and weights
+    const taps = (n: number, x: number): [number, number][] => {
+      const o = Math.max(1, n >> 1);
+      if (n === 1) return [[0, 1]];
+      if (n % 2 === 0) return [[2 * x, 0.5], [2 * x + 1, 0.5]];
+      return [[2 * x, (o - x) / n], [2 * x + 1, o / n], [2 * x + 2, (x + 1) / n]];
+    };
+    const rows = [];
+    let energy0 = 0;
+    for (let i = 0; i < levels[0].length; i += 4) energy0 += levels[0][i] + levels[0][i + 1] + levels[0][i + 2];
+    for (let m = 1; m < levels.length; m++) {
+      const pw = Math.max(1, t.width >> (m - 1)), ph = Math.max(1, t.height >> (m - 1)), w = Math.max(1, t.width >> m), h = Math.max(1, t.height >> m);
+      const below = levels[m - 1], at = levels[m];
+      let maxDiff = 0, maxValue = 0, energy = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+        let v = 0;
+        for (const [j, wy] of taps(ph, y)) for (const [i, wx] of taps(pw, x)) v += wy * wx * below[(Math.min(j, ph - 1) * pw + Math.min(i, pw - 1)) * 4 + c];
+        const g = at[(y * w + x) * 4 + c];
+        maxDiff = Math.max(maxDiff, Math.abs(g - v)); maxValue = Math.max(maxValue, Math.abs(v)); energy += g;
+      }
+      rows.push({ level: m, size: [w, h], oddBelow: [pw % 2 === 1 && pw > 1, ph % 2 === 1 && ph > 1], relMaxDiff: maxValue > 0 ? maxDiff / maxValue : 0, energy: energy * (t.width / w) * (t.height / h) / energy0 });
+    }
+    return { oddSizes, size: [t.width, t.height], levels: t.mipLevelCount, rows };
+  }
+
   /** Run both variants on the same frame and compare. */
   async function parity(extra: ScreenSpaceReflectionsSettings = {}) {
     if (!hasSubgroups) return { skipped: 'device has no subgroups feature' };
@@ -542,7 +587,7 @@ async function main() {
     `rays ${st.rays}, denoiser tiles ${st.tiles}, misses ${st.misses}; mirror-floor hit fraction ${(st.mirrorHitFraction * 100).toFixed(1)}%`);
 
   (window as unknown as { __p: unknown }).__p = {
-    device, main, hasSubgroups, parity, stats, time, fallbackRoughness, identity, quadCorners,
+    device, main, hasSubgroups, parity, stats, time, fallbackRoughness, identity, quadCorners, hitColorPyramid,
     render: (s: ScreenSpaceReflectionsSettings = {}) => { settings = { ...baseSettings, ...s }; frame(); return true; },
     setView: (name: string) => { viewIndex = Math.max(0, VIEWS.indexOf(name)); frame(); return true; },
     setMip: (m: number) => { pyramidMip = m; frame(); return true; },
