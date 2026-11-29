@@ -186,7 +186,7 @@ export const SETTINGS: Setting[] = [
     appliesTo: OURS_SSR, api: 'settings.backFaceDepth (three DEFAULT_BACK_FACE_DEPTH)',
     defaultNote: 'unset: DEFAULT_BACK_FACE_DEPTH (false) without RT, off with RT (W121)',
     tradeoff: 'W121 (T11, D5940): the G-buffer also renders the scene\'s back faces\' depth (one more depth-only draw) and the march uses it: a ray inside an object is a hit (also from behind, with the visible side\'s colour), a ray behind it marches on, where the thickness test guesses. RT off, 960x540, MAD vs PT raw: carConcept w50 frame 13.8 -> 13.5, car 32.0 -> 29.9, wheel 50.9 -> 48.8 (the white gap under the car stays: band 158.6 -> 153.4, PT 3.9); plateFloor underPlate 24.6 -> 15.3; facingMirrors \'left\' sphere fringe 102 -> 24 px; lowSphere\'s contact crescent gone; thinPost misses -47 %. Off by default: orbit flicker rises (plateFloor underPlate +93 %, carConcept w50 wheel +19 %, car +15 %). Taken at the tracer\'s creation: a flip rebuilds it.',
-    cost: '1080p, RT off: the back-face draw +0.41 (mirrorWall) / +0.67 (carConcept) / +0.80 ms (Sponza); intersect +0.18-0.36 ms (facingMirrors +1.06: rays behind objects walk leaf cells) (W121, loaded machine)',
+    cost: '1080p, RT off, W133 (quiet machine): the back-face draw +0.31 (mirrorWall) / +0.36 (facingMirrors) / +0.51 (carConcept) / +0.86 ms (Sponza); intersect +0.11-0.22 ms (facingMirrors +0.51: rays behind objects walk leaf cells). W121 read +0.41 / +0.67 / +0.80 and facingMirrors +1.06 on a loaded machine',
   }),
   sel('s.reflectionResolution', 'sssr', 'Reflection resolution', [['full', 'full'], ['half', 'half (trace + denoise at half res, joint bilateral upsample)']], 'full', {
     apply: 'rebuild', appliesTo: OURS_SSR, api: 'settings.reflectionResolution',
@@ -374,6 +374,7 @@ export const SETTINGS: Setting[] = [
   bool('s.traceBackgroundMisses', 'rt', 'Trace rays that marched into the sky', false, {
     appliesTo: RT, api: 'settings.traceBackgroundMisses',
     tradeoff: 'W130 (T82, D6120): FFX leaves a ray that reached the background on screen to the fallback (an escape). The march also reaches it behind geometry the screen does not hold; on, the ray tracer checks those rays: true escapes become traced misses, the rest traced hits.',
+    cost: 'rt trace +0.07 ms at 1080p on mirrorWall (66.7k -> 274.9k rays, W130), none on Sponza courtyard (W133, quiet machine)',
   }),
   num('s.missConfidenceThreshold', 'rt', 'Miss confidence', 0, 1, 0.01, 0.9, { appliesTo: RT, api: 'settings.missConfidenceThreshold', tradeoff: 'A ray goes to the miss list when its SSR confidence is below this: higher traces more edge-faded rays.' }),
   num('t.maxTracedRaysPerFrame', 'rt', 'Ray budget per frame', 0, 2000000, 1000, null, { defaultNote: 'unlimited', appliesTo: RT, api: 'traceSettings.maxTracedRaysPerFrame', tradeoff: 'Caps the traced rays (D9); entries past it keep the probe. A fair share per tile, rotating (D1100).' }),
@@ -429,7 +430,7 @@ export const SETTINGS: Setting[] = [
   num('h.missEnvRoughness', 'hybrid', 'Near-mirror misses: full environment', 0, 0.447, 0.01, 0, {
     apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentRoughness.value (composite missEnvironmentRoughness; set before building the composites)',
     tradeoff: 'W122 (T25, D5961), W130 (T82, D6120): below this perceptual roughness (fading from half of it) a traced miss (h.missEnvTraced) takes three\'s PMREM of scene.environment along the unprojected reflection instead of the probes (box-projected: the room painted onto the sky). With RT and s.traceBackgroundMisses, 0.447 vs the path tracer (13 sky-lit kit views): glossy MAD -5.0 (12 better, 0 worse; mirrorWall 21.0 -> 5.9, thinPost 11.7 -> 3.8); orbit std floors -13 to -40 %, mirrorWall -20 %, moving / thinPost -13 %, Sponza +0.2 %, but kit-offscreen +5.8 % (the reflected wall-top / sky edge, sharp and right where the probe smeared it). Off by the flicker rule; the maintainer\'s audit. 0 = off.',
-    cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0)',
+    cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0): at 0.447 with RT, signal + composite +0.035 ms (mirrorWall) / +0.07 ms (Sponza) at 1080p (W133, quiet machine)',
   }),
   sel('h.clearcoat', 'hybrid', 'Clear coat reflection', [['three', 'three (probes / env along the coat normal)'], ['delta', 'delta (+ the base layer\'s correction)'], ['base', 'base (the base layer\'s radiance)']], 'three', {
     appliesTo: OURS, api: 'hybrid.clearcoatReflection.value (composite clearcoatReflection: 0 three, 1 delta, 2 base)',
