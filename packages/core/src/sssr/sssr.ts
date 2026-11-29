@@ -679,7 +679,7 @@ export function screenSpaceInputsFromFrame(
 /** W115 (T13, D5820): how the lobe filter where hits mix reads last frame's hit source in motion. */
 export type HitSourceReprojection = 'off' | 'surface' | 'reflection';
 /** W115: `hitLobeFilterMixedReproject`'s default. */
-export const DEFAULT_HIT_SOURCE_REPROJECTION: HitSourceReprojection = 'reflection';
+export const DEFAULT_HIT_SOURCE_REPROJECTION: HitSourceReprojection = 'off';
 /** The traced pass's source history format (W115): r code, g camera distance, b hit distance. */
 export const HIT_SOURCE_HISTORY_FORMAT: GPUTextureFormat = 'rgba16float';
 /**

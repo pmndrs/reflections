@@ -1893,7 +1893,7 @@ const LAG_REST = `async (keep) => {
   const p = window.__p;
   const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
   const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
-  await p.step(3);
+  await p.step(12); // a flip of hitLobeFilterMixed rebuilds the tracer: let it settle
   const u = await p.shot();
   const B = await px(u);
   if (keep) { window.__lagRef = B; return { url: u }; }
@@ -1931,7 +1931,7 @@ async function lobeMixMotionChecks(pages) {
       const set = (mixed, mode, index = fixed ? 7 : 'random') => p.T(`(window.__p.stop(), ${fi(index)}, window.__p.setSettings({ hitLobeFilterMixed: ${mixed}, hitLobeFilterMixedReproject: '${mode}' }))`);
       const lag = (deg) => p.T(`window.__p.metrics.motionLag({ deg: ${deg}, frames: ${frames}, repeats: ${repeats} })`);
       const row = { scene: spec, lag: {} };
-      for (const [label, mixed, mode] of configs) {
+      for (const [label, mixed, mode] of process.env.LAG_REST_ONLY ? [] : configs) { // LAG_REST_ONLY=1: the rest frames only (with LAG_SHOTS, a before / after base)
         await set(mixed, mode);
         for (const deg of degs) {
           const r = await lag(deg);
@@ -1946,6 +1946,8 @@ async function lobeMixMotionChecks(pages) {
         const ref = await p.T(`(${LAG_REST})(true)`);
         if (process.env.LAG_SHOTS) savePng(`lobe-mix-rest-${scene}.png`, ref.url);
         await set(0, 'off', 7);
+        await p.T(`(${LAG_REST})(true)`); // the first frames after the flip still settle (the traced pass rebuilt)
+        row.restFloor = await p.T(`(${LAG_REST})(false)`); // as is against itself: 0 once settled
         await p.T(`(${LAG_REST})(true)`);
         row.rest = {};
         for (const mode of ['surface', 'reflection']) { await set(0, mode, 7); row.rest[mode] = await p.T(`(${LAG_REST})(false)`); }
@@ -1953,7 +1955,7 @@ async function lobeMixMotionChecks(pages) {
       errors.push(...(await p.T('window.__p.gpuErrors')), ...results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
       out.results.push(row);
       fs.writeFileSync(file, JSON.stringify(out, null, 1));
-      for (const deg of moving) console.log(`  ${spec} ${deg} deg/frame: reflection ${fixed ? 'mean |moving - caught up|' : 'RMS lag (msd moving / still)'}: ${configs.map(([l]) => { const x = row.lag[l][deg]; return `${l} ${x.lag.toFixed(4)}${fixed ? ` (${x.pctOver.toFixed(3)} % > 2)` : ` (${x.msd.toFixed(3)} / ${row.lag[l][0].msd.toFixed(3)})`}`; }).join(', ')}`);
+      if (!process.env.LAG_REST_ONLY) for (const deg of moving) console.log(`  ${spec} ${deg} deg/frame: reflection ${fixed ? 'mean |moving - caught up|' : 'RMS lag (msd moving / still)'}: ${configs.map(([l]) => { const x = row.lag[l][deg]; return `${l} ${x.lag.toFixed(4)}${fixed ? ` (${x.pctOver.toFixed(3)} % > 2)` : ` (${x.msd.toFixed(3)} / ${row.lag[l][0].msd.toFixed(3)})`}`; }).join(', ')}`);
       if (row.rest) console.log(`  ${spec} at rest vs as is: ${Object.entries(row.rest).map(([m, r]) => `${m} ${r.diff} px differ (max ${r.max})`).join(', ')}`);
     } finally {
       p.close(); const k = pages.indexOf(p); if (k >= 0) pages.splice(k, 1);
@@ -1963,6 +1965,7 @@ async function lobeMixMotionChecks(pages) {
   const rest = out.results.filter((r) => r.rest);
   check('lobe-mix-motion: at rest the reprojected hit source (surface, reflection) = last frame\'s as is (0 px differ)', rest.length > 0 && rest.every((r) => Object.values(r.rest).every((x) => x.diff === 0)),
     rest.map((r) => `${r.scene} ${Object.entries(r.rest).map(([m, x]) => `${m} ${x.diff} px`).join(' ')}`).join(', '));
+  if (process.env.LAG_REST_ONLY) return;
   const cmp = out.results.flatMap((r) => moving.map((d) => ({ s: `${r.scene}@${d}`, off: r.lag['option off'][d].lag, as: r.lag['as is'][d].lag, su: r.lag.surface[d].lag, re: r.lag.reflection[d].lag })));
   const lagging = cmp.filter((c) => c.as > c.off + 0.002);
   check('lobe-mix-motion: the default reprojection (reflection) lowers the motion lag wherever there is one (|moving - caught up|, reflection region)', lagging.length > 0 && lagging.every((c) => c.re < c.as),

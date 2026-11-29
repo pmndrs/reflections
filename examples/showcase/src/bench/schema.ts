@@ -248,7 +248,7 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'W52 (D3641): the lobe filter x this where traced and screen-space hits mix (last frame\'s source around the pixel). W50\'s halo: lip 80 -> 56 at 0, but the skirt 50 -> 23 (PT 35), and it overshoots at 1080p (D3643: the halo is mostly a 960x540 effect). Below 1 the tracer is rebuilt once (one more sampled texture).',
     cost: '+0.07 ms (W52)',
   }),
-  sel('s.hitLobeFilterMixedReproject', 'sssr', 'Lobe filter where hits mix: reprojection', [['reflection', 'reflection (virtual point)'], ['surface', 'surface (motion vectors)'], ['off', 'off (same pixel)']], 'reflection', {
+  sel('s.hitLobeFilterMixedReproject', 'sssr', 'Lobe filter where hits mix: reprojection', [['off', 'off (same pixel)'], ['reflection', 'reflection (virtual point)'], ['surface', 'surface (motion vectors)']], 'off', {
     appliesTo: OURS_SSR, api: 'settings.hitLobeFilterMixedReproject (+ traceSettings)',
     tradeoff: 'W115 (T13, D5820): with the lobe filter where hits mix below 1, last frame\'s hit source is read where each sample was last frame, so in motion the test is not a frame late. \'reflection\': where its reflection was (virtual point at the hit distance); \'surface\': where the floor was (motion vectors; the wrong motion for a reflection\'s property); \'off\': W52\'s same pixel. A disocclusion or off screen falls back to the same pixel. Same pixels at rest.',
     cost: 'TBD',
