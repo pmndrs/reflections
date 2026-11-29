@@ -36,6 +36,7 @@ import * as THREE from 'three/webgpu';
 import { renderOutput, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { PROBE_LOOKUP_EXPERIMENT } from '@pmndrs/reflections-core/probes/lookup';
 import { packReflectionProbesTable, probeTableStats } from '@pmndrs/reflections-three/probes/ReflectionProbesNode';
+import { hitTableStats } from '@pmndrs/reflections-three/trace/hitShading';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   HybridReflections, ReflectionProbe, applyReflectionsPreset, defaultHitMaterial, type DenoiserHitSourceMode, type ReflectionsPresetName, ReflectionProbes, type BakeOptions, ScreenSpaceReflectionsPass, getGPUTexture, installCubeArraySupport, reflectionProbes, reflectionsRequiredLimits,
@@ -914,6 +915,8 @@ async function main() {
       get probes() { return probes; },
       /** W109 (T43) bench: the probe nodes' table checks / packs / bytes uploaded (`always`: pack + upload on every check, as before T43). */
       tableStats: probeTableStats,
+      /** W113 (T79) bench: the RT hit shading's table binds, shared binds (the probe nodes' buffer), and its own copy's packs / bytes (`always`: own copy packed every bind, as before T79). */
+      hitTableStats,
       /** W109 (T43) bench: CPU ms per call, median of `rounds` x `n` calls: the version check vs a pack + 64 KB upload. */
       tableCost(n = 200, rounds = 9) {
         if (!probes) return null;

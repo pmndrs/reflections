@@ -25,6 +25,7 @@ import {
 } from '@pmndrs/reflections-core';
 import { FrameGBuffer, getDevice, getGPUTexture, type FrameGBufferOptions } from '../frame/FrameGBuffer';
 import type { ReflectionProbes } from '../probes/ReflectionProbes';
+import { reflectionProbesTableBuffer } from '../probes/ReflectionProbesNode';
 import { ThreeHitShading, sceneLightingProbes } from '../trace/hitShading';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -514,7 +515,8 @@ export class ScreenSpaceReflectionsPass {
     const trace = this.traceOptions;
     // the hit shading is compiled into the trace pipeline and the tracer's intersect (the re-shade,
     // W44): a new source (cube / equirect / probe layout or count) rebuilds both
-    this.hitShading ??= new ThreeHitShading(this.device, (t) => this.gpu(t));
+    // T79: traced hits read the probe nodes' table buffer (one pack + upload per change for both)
+    this.hitShading ??= new ThreeHitShading(this.device, (t) => this.gpu(t), (p) => reflectionProbesTableBuffer(p, this.renderer));
     const probes = trace?.probes !== undefined ? trace.probes : this.sceneProbes;
     if (this.hitShading.prepare(this.environmentTexture(), probes)) {
       this.rt?.destroy(); this.rt = null;
