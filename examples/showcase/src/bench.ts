@@ -682,6 +682,7 @@ async function main() {
       else if (s.id === 'h.depthAware') after.push(`hybrid.depthAware.value = ${v};`);
       else if (s.id === 'h.hitMaterialScale') after.push(`hybrid.hitMaterialScale.value = ${v};`);
       else if (s.id === 'h.amount') after.push(`composite.amount.value = ${v};`);
+      else if (s.id === 'h.missEnvRoughness') hybrid.push(`missEnvironmentRoughness: ${v}`); // W122 (T25)
       else if (s.id.startsWith('h.')) hybrid.push(`${field}: ${lit(v)}`);
       else if (s.id === 'denoise' && v === false) after.push('hybrid.denoise = false;');
       else if (s.id === 'probeRes') bake.push(`resolution: ${v}`);

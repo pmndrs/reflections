@@ -263,6 +263,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
 
   // display: the composite, tone-mapped (AgX + sRGB by default, ?tone=) as the showcase's 'final' view; 'probes' = SSR amount 0
   const ao = params.get('specOcc') === '1' ? new ScreenSpaceAO(ssr.gbuffer, camera) : null;
+  // W122 (T25, D5961): near-mirror misses from three's PMREM of the full environment below this roughness (compiled in when > 0)
+  if (params.has('h.missEnvRoughness')) hybrid.missEnvironmentRoughness.value = Number(params.get('h.missEnvRoughness'));
   Object.assign(hybrid.options, {
     probes: probesOn ? probes : null, environment: kit.scene.environment, environmentIntensity: kit.scene.environmentIntensity, ao: ao ? (u: N) => ao.sample(u) : null,
   });

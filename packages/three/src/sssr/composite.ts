@@ -45,7 +45,7 @@
 // screen-space value), so the same formula composes them: no RT-specific branch.
 import * as THREE from 'three/webgpu';
 import {
-  DFGLUT, float, getViewPosition, int, mix, normalize, pmremTexture, reflect, smoothstep, texture, textureSize, uniform, uv, vec2, vec3, vec4,
+  DFGLUT, float, getViewPosition, int, mix, normalize, pmremTexture, reflect, smoothstep, texture, textureSize, uniform, uv, vec2, vec3, vec4, wgslFn,
 } from 'three/tsl';
 import { sampleReflectionProbes, sampleReflectionProbesLocal, sampleReflectionProbesProxyShare } from '../probes/ReflectionProbesNode';
 import type { ReflectionProbes } from '../probes/ReflectionProbes';
@@ -116,6 +116,20 @@ export interface ScreenSpaceCompositeOptions {
    */
   hitMaterialScale?: N;
   /**
+   * W122 (T25, D5961), with `probes`: a perceptual roughness below which a miss's fallback (the part no
+   * screen-space or traced hit answered, `1 - ssrWeight`) is {@link missEnvironment} sampled along the
+   * reflection at the pixel's roughness (three's PMREM of it, `pmremTexture`, faces of `max(256, width / 4)` px
+   * for an equirect) instead of the probe set: full, fading to the probes from half this value up to it. The
+   * probes' environment slot and captures hold the environment at the set's resolution and box-projected, so a
+   * near-mirror floor shows the HDRI soft and shifted where the path tracer shows it sharp. What a probe holds
+   * besides the environment (the model, the room) is lost on those pixels: no ray saw it, so nothing here can
+   * tell the two apart. three's lit term (subtracted) stays the probes'. A float node or uniform; 0 (default) = off.
+   * Compiled in only when it is non-zero (a uniform: its value) when the composite is built: rebuild after turning it on.
+   */
+  missEnvironmentRoughness?: N;
+  /** W122 (T25): the environment {@link missEnvironmentRoughness} reads. Default `environment`. */
+  missEnvironment?: THREE.Texture | null;
+  /**
    * W75 (plan X5, D5080, D5081): composite a half-res reflection upsampled to this size instead of
    * the pass's own targets (`HybridReflections` passes it when `ssr.settings.reflectionResolution` is
    * 'half'). `residual` is the upsampled `specular - (1 - ssrWeight) x SO x probeSpecular` of the
@@ -145,6 +159,8 @@ export interface ScreenSpaceComposite {
   exact: N;
   /** Probe / environment radiance along the reflection (what three's term is assumed to be). */
   probeSpecular: N;
+  /** W122 (T25): what a miss takes: `probeSpecular`, or toward the full environment below `missEnvironmentRoughness`. */
+  missFallback: N;
   /** What is composited: the denoised signal where `denoise` is 1, else `signal`. */
   specular: N;
   /**
@@ -192,6 +208,29 @@ export interface ScreenSpaceComposite {
   /** What the ray-traced pass did per pixel (`ScreenSpaceReflectionsPass.source`, core RT_SOURCE codes); 0 without it. */
   source: N;
 }
+
+/** Last mip of three's PMREM of `env` (PMREMGenerator: faces of max(256, floorPowerOfTwo(width / 4)) for an equirect, the cube's own size for a cube, down to 8 px). */
+function pmremMaxLod(env: THREE.Texture): number {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const img: any = env.image;
+  const size = (env as THREE.CubeTexture).isCubeTexture === true || env.mapping === THREE.CubeReflectionMapping || env.mapping === THREE.CubeRefractionMapping
+    ? (img?.[0]?.width ?? img?.[0]?.image?.width ?? 256) : (img?.width ?? 1024) / 4;
+  return Math.log2(Math.max(256, THREE.MathUtils.floorPowerOfTwo(size))) - 3;
+}
+
+/**
+ * W122 (T25): the roughness to hand PMREMNode (which maps it with r187's `maxLod r (2 - r)`) so it samples the mip
+ * core's 'alpha' lod mapping picks for `r` (pr_lodAlpha, D101): linear in r^2 between the two sharp mips below r 0.3.
+ */
+const missEnvironmentLevel: N = wgslFn(`fn missEnvironmentLevel(r: f32, maxLod: f32) -> f32 {
+  let m = max(maxLod, 1.0);
+  let l = min(floor(m * r * (2.0 - r)), max(m - 1.0, 0.0));
+  let rl = 1.0 - sqrt(1.0 - l / m);
+  let rh = 1.0 - sqrt(max(1.0 - (l + 1.0) / m, 0.0));
+  var lod = m * r * (2.0 - r);
+  if (rh <= 0.3) { lod = l + clamp((r * r - rl * rl) / max(rh * rh - rl * rl, 1e-6), 0.0, 1.0); }
+  return 1.0 - sqrt(max(1.0 - lod / m, 0.0));
+}`);
 
 /**
  * Build the hybrid composite for `ssr`'s G-buffer. Use `final` as a RenderPipeline's output (then
@@ -255,6 +294,19 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     probeSpecular = options.environment ? (pmremTexture as N)(options.environment, R, roughness).rgb : vec3(0);
   }
   probeSpecular = probeSpecular.mul(scale).toVar();
+  // W122 (T25, D5961): near-mirror misses from three's PMREM of the full environment instead of the probes
+  let missFallback: N = probeSpecular;
+  const missEnv = options.missEnvironment !== undefined ? options.missEnvironment : options.environment ?? null;
+  // compiled in only when on at build time (a uniform at 0 adds no PMREM binding: Sponza's set is near the 16-texture limit, D4900)
+  const missOn = (x: N) => x !== undefined && x !== null && (typeof x === 'number' ? x > 0 : typeof x.value !== 'number' || x.value > 0);
+  if (options.probes && missEnv && missOn(options.missEnvironmentRoughness)) {
+    const t: N = float(options.missEnvironmentRoughness);
+    const share: N = t.greaterThan(0).select(float(1).sub(smoothstep(t.mul(0.5), t.max(1e-4), float(nr.w))), float(0));
+    // at the mip the probes' 'alpha' lod mapping (D101) picks for this roughness: PMREMNode maps roughness with r187's
+    // `maxLod r (2 - r)`, a quarter to a third of a mip blurrier below r 0.3 (three's shading roughness is >= 0.045)
+    const sharp: N = (pmremTexture as N)(missEnv, R, missEnvironmentLevel({ r: roughness, maxLod: float(pmremMaxLod(missEnv)) })).rgb.mul(scale);
+    missFallback = mix(probeSpecular, sharp, share).toVar();
+  }
 
   // W117 (T17, D5860): the material's own scale for hits, as three's environment term has it: specular.a / the scene's
   // env intensity (Lagarde's occlusion x envMapIntensity for a material's own envMap), at most 1 (it only dims). Only
@@ -330,16 +382,16 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const ssrWeight: N = valid.select(mix(confidence, depthAwareWeight.max(confidence), float(depthAware).clamp(0, 1)), confidence).toVar();
   // the tracer stores confidence x hit (black fallback): rescale to the new weight
   const ssrTerm: N = valid.select(ssrRadiance.mul(ssrWeight.div(confidence.max(1e-3))), ssrRadiance).mul(hitScale);
-  const signal: N = geometry.select(ssrTerm.add(ssrWeight.oneMinus().mul(specularOcclusion).mul(probeSpecular)), vec3(0)).toVar();
+  const signal: N = geometry.select(ssrTerm.add(ssrWeight.oneMinus().mul(specularOcclusion).mul(missFallback)), vec3(0)).toVar();
   const denoise: N = options.denoise ?? uniform(0);
   if (up) {
     // W75: the half-res hit part, upsampled, plus this pixel's own probe part (D5081)
     const residual: N = texture(up.residual, at).toVar();
     const upWeight: N = float(residual.a).clamp(0, 1).toVar();
-    const upSpecular: N = residual.rgb.add(upWeight.oneMinus().mul(specularOcclusion).mul(probeSpecular)).toVar();
+    const upSpecular: N = residual.rgb.add(upWeight.oneMinus().mul(specularOcclusion).mul(missFallback)).toVar();
     const final: N = vec4(geometry.select(lit.add(weight.mul(upSpecular.sub(probeSpecular)).mul(amount)).max(0), lit), 1);
     return {
-      final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, specular: upSpecular, signal: upSpecular, denoised: upSpecular, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
+      final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, missFallback, specular: upSpecular, signal: upSpecular, denoised: upSpecular, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
       confidence, ssrWeight: upWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,
       hitDistance,
       source: sourceAt(),
@@ -350,7 +402,7 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const delta: N = weight.mul(specular.sub(probeSpecular)).mul(amount);
   const final: N = vec4(geometry.select(lit.add(delta).max(0), lit), 1);
   return {
-    final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, specular, signal, denoised, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
+    final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, missFallback, specular, signal, denoised, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
     confidence, ssrWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,
     hitDistance,
     source: texture(ssr.source, at).x,

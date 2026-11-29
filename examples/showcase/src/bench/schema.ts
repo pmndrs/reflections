@@ -393,6 +393,11 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'Lagarde\'s specular occlusion from screen-space AO on the probe / environment part (D66, D4510). Darkens probe-filled creases; traced misses skip it (D3551); grainy without a blur (backlog).',
     cost: '960x540 2.1 -> 2.3 ms wall per frame (D4510; GTAO included)',
   }),
+  num('h.missEnvRoughness', 'hybrid', 'Near-mirror misses: full environment', 0, 0.447, 0.01, 0, {
+    apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentRoughness.value (composite missEnvironmentRoughness; set before building the composites)',
+    tradeoff: 'W122 (T25, D5961): below this perceptual roughness (fading from half of it) a miss takes three\'s PMREM of scene.environment (max(256, width / 4) px faces, the unprojected reflection) instead of the probes (the set\'s resolution, box-projected). Sharper HDRI in near-mirror floors; loses what the probe holds besides the environment (the model, a room) on those px. 0 = off.',
+    cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0)',
+  }),
   num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
     appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',
     tradeoff: 'W118 (T32, D5880), with specOcc only: below this perceptual roughness Lagarde\'s term fades toward 1 on pixels no ray answered (RT off, capped). Lifts the dark rims where a near-mirror floor meets a lit object (0.447, the tracer\'s threshold); also lifts the floor under a car, where dark was right. 0 = off.',

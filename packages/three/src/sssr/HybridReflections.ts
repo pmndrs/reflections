@@ -30,9 +30,11 @@ import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale'> {
+export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale' | 'missEnvironmentRoughness'> {
   /** W118 (T32, D5880): initial `HybridReflections.specularOcclusionFade.value`. Default 0 (off). */
   specularOcclusionFade?: number;
+  /** W122 (T25, D5961): initial `HybridReflections.missEnvironmentRoughness.value`. Default 0 (off). */
+  missEnvironmentRoughness?: number;
   /**
    * A denoiser-core `TemporalDenoiser<SpecularInputs>` on the pass's device. Its roughness gate
    * should match the tracer's (FFX: `roughnessThreshold` in alpha, 0.447^2 for our default). Null:
@@ -103,6 +105,13 @@ export class HybridReflections {
    * wrong beside a lit object). 0.447 (the tracer's threshold) lifts the dark rims.
    */
   readonly specularOcclusionFade = uniform(0);
+  /**
+   * W122 (T25, D5961): a perceptual roughness below which misses take three's PMREM of the full environment
+   * (`missEnvironment`, default `environment`) instead of the probes (the composite's `missEnvironmentRoughness`),
+   * shared by every composite. 0 (default) = off. Live between non-zero values; from 0, `rebuild()` and rebuild the composites
+   * (the PMREM lookup is compiled in only when on). Needs `probes` and an environment.
+   */
+  readonly missEnvironmentRoughness = uniform(0);
   /**
    * W117 (T17, D2800, D5860; the composite's `hitMaterialScale`), shared by the signal pass and every composite:
    * 1 scales screen-space and traced hits by the material's specular occlusion (AO map) and env intensity, as three
@@ -225,6 +234,7 @@ export class HybridReflections {
     } else if (options.preset && options.denoiserHitSource === undefined) this.presetMode = REFLECTION_PRESETS[options.preset].denoiser.hitSource;
     this.denoiserSampleDirection = options.denoiserSampleDirection ?? false;
     this.specularOcclusionFade.value = options.specularOcclusionFade ?? 0;
+    this.missEnvironmentRoughness.value = options.missEnvironmentRoughness ?? 0;
     this.keepBlack = options.denoiserKeepHistoryOnBlack ?? true;
     this.keepBlackExplicit = options.denoiserKeepHistoryOnBlack !== undefined;
     this.setDenoiser(options.denoiser ?? null);
@@ -351,11 +361,11 @@ export class HybridReflections {
   }
 
   private compositeAt(opts: { uv?: N; signalOnly?: boolean; upsampled?: ScreenSpaceCompositeOptions['upsampled'] }): ScreenSpaceComposite {
-    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, ...rest } = this.options;
+    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, missEnvironmentRoughness: _me, ...rest } = this.options;
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
-      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale,
+      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale, missEnvironmentRoughness: this.missEnvironmentRoughness,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });
   }
