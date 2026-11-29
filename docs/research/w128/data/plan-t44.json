@@ -1,0 +1,58 @@
+{
+ "rounds": 3,
+ "job": "stages.js",
+ "prelude": "const N = 40, WARM = 30;",
+ "scratch": "/private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/shots-tmp",
+ "configs": [
+  {
+   "name": "ssr mirrorWall A (T46)",
+   "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "ssr mirrorWall B (T44)",
+   "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "ssr rooms A (T46)",
+   "url": "ssr/?scene=rooms&w=1920&h=1080&gpuTime&timing",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "ssr rooms B (T44)",
+   "url": "ssr/?scene=rooms&w=1920&h=1080&gpuTime&timing",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "ssr moving rt A (T46)",
+   "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "ssr moving rt B (T44)",
+   "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "showcase carConcept A (T46)",
+   "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "showcase carConcept B (T44)",
+   "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "showcase sponza A (T46)",
+   "url": "showcase/?scene=sponza&w=1920&h=1080&gpuTime",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  },
+  {
+   "name": "showcase sponza B (T44)",
+   "url": "showcase/?scene=sponza&w=1920&h=1080&gpuTime",
+   "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+  }
+ ]
+}

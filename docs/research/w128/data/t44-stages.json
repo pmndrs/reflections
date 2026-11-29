@@ -1,0 +1,4778 @@
+{
+ "plan": {
+  "rounds": 3,
+  "job": "stages.js",
+  "prelude": "const N = 40, WARM = 30;",
+  "scratch": "/private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/shots-tmp",
+  "configs": [
+   {
+    "name": "ssr mirrorWall A (T46)",
+    "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "ssr mirrorWall B (T44)",
+    "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "ssr rooms A (T46)",
+    "url": "ssr/?scene=rooms&w=1920&h=1080&gpuTime&timing",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "ssr rooms B (T44)",
+    "url": "ssr/?scene=rooms&w=1920&h=1080&gpuTime&timing",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "ssr moving rt A (T46)",
+    "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "ssr moving rt B (T44)",
+    "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "showcase carConcept A (T46)",
+    "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "showcase carConcept B (T44)",
+    "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "showcase sponza A (T46)",
+    "url": "showcase/?scene=sponza&w=1920&h=1080&gpuTime",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44A/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   },
+   {
+    "name": "showcase sponza B (T44)",
+    "url": "showcase/?scene=sponza&w=1920&h=1080&gpuTime",
+    "before": "cp /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/composite.ts /private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/t44/HybridReflections.ts /Users/dex/Developer/reflections/.claude/worktrees/agent-aabaa40df7ba16633/packages/three/src/sssr/"
+   }
+  ]
+ },
+ "summary": {
+  "ssr mirrorWall A (T46)": {
+   "gbuffer": {
+    "med": 0.454,
+    "min": 0.435,
+    "max": 1.076,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.249,
+    "min": 0.247,
+    "max": 0.494,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.21,
+    "min": 0.148,
+    "max": 0.595,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.004,
+    "min": 0.003,
+    "max": 0.019,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.007,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.258,
+    "min": 0.256,
+    "max": 0.471,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 1.22,
+    "min": 1.026,
+    "max": 1.917,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.004,
+    "min": 0.003,
+    "max": 0.006,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.266,
+    "min": 0.213,
+    "max": 0.62,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.064,
+    "min": 0.05,
+    "max": 0.288,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.711,
+    "min": 0.565,
+    "max": 1.38,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.388,
+    "min": 0.335,
+    "max": 0.904,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.609,
+    "min": 0.505,
+    "max": 1.25,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.939,
+    "min": 1.446,
+    "max": 3.939,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.844,
+    "min": 0.763,
+    "max": 2.214,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.204,
+    "min": 0.151,
+    "max": 0.722,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.148,
+    "min": 0.127,
+    "max": 0.367,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.101,
+    "min": 0.096,
+    "max": 0.142,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.236,
+    "min": 0.214,
+    "max": 0.391,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.772,
+    "min": 0.628,
+    "max": 1.508,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.102,
+    "min": 0.07,
+    "max": 0.277,
+    "n": 3
+   }
+  },
+  "ssr mirrorWall B (T44)": {
+   "gbuffer": {
+    "med": 0.429,
+    "min": 0.422,
+    "max": 0.685,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.231,
+    "min": 0.23,
+    "max": 0.307,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.151,
+    "min": 0.148,
+    "max": 0.286,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.006,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.242,
+    "min": 0.24,
+    "max": 0.308,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 1.093,
+    "min": 1.02,
+    "max": 1.331,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.005,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.24,
+    "min": 0.239,
+    "max": 0.417,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.05,
+    "min": 0.05,
+    "max": 0.144,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.578,
+    "min": 0.54,
+    "max": 0.88,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.332,
+    "min": 0.33,
+    "max": 0.563,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.507,
+    "min": 0.497,
+    "max": 0.705,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.619,
+    "min": 1.494,
+    "max": 2.487,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.668,
+    "min": 0.659,
+    "max": 0.971,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.143,
+    "min": 0.142,
+    "max": 0.235,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.123,
+    "min": 0.12,
+    "max": 0.223,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.093,
+    "min": 0.092,
+    "max": 0.112,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.207,
+    "min": 0.203,
+    "max": 0.268,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.628,
+    "min": 0.604,
+    "max": 0.88,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.071,
+    "min": 0.07,
+    "max": 0.148,
+    "n": 3
+   }
+  },
+  "ssr rooms A (T46)": {
+   "gbuffer": {
+    "med": 0.719,
+    "min": 0.674,
+    "max": 0.874,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.214,
+    "min": 0.097,
+    "max": 0.216,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.204,
+    "min": 0.13,
+    "max": 0.235,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.005,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.223,
+    "min": 0.199,
+    "max": 0.224,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 0.307,
+    "min": 0.289,
+    "max": 0.334,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.285,
+    "min": 0.255,
+    "max": 0.342,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.071,
+    "min": 0.047,
+    "max": 0.093,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.416,
+    "min": 0.39,
+    "max": 0.626,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.403,
+    "min": 0.383,
+    "max": 0.533,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.43,
+    "min": 0.379,
+    "max": 0.532,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.341,
+    "min": 1.203,
+    "max": 1.998,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.914,
+    "min": 0.849,
+    "max": 0.997,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.158,
+    "min": 0.149,
+    "max": 0.162,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.135,
+    "min": 0.133,
+    "max": 0.141,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.087,
+    "min": 0.084,
+    "max": 0.091,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.216,
+    "min": 0.209,
+    "max": 0.221,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.614,
+    "min": 0.508,
+    "max": 0.648,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.072,
+    "min": 0.065,
+    "max": 0.079,
+    "n": 3
+   }
+  },
+  "ssr rooms B (T44)": {
+   "gbuffer": {
+    "med": 0.774,
+    "min": 0.703,
+    "max": 0.876,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.231,
+    "min": 0.189,
+    "max": 0.231,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.138,
+    "min": 0.138,
+    "max": 0.214,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.24,
+    "min": 0.193,
+    "max": 0.24,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 0.328,
+    "min": 0.301,
+    "max": 0.329,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.325,
+    "min": 0.295,
+    "max": 0.336,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.052,
+    "min": 0.049,
+    "max": 0.052,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.447,
+    "min": 0.391,
+    "max": 0.448,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.433,
+    "min": 0.384,
+    "max": 0.434,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.427,
+    "min": 0.376,
+    "max": 0.428,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.413,
+    "min": 1.204,
+    "max": 1.454,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.817,
+    "min": 0.725,
+    "max": 0.833,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.149,
+    "min": 0.147,
+    "max": 0.149,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.133,
+    "min": 0.133,
+    "max": 0.138,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.092,
+    "min": 0.084,
+    "max": 0.094,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.212,
+    "min": 0.208,
+    "max": 0.214,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.584,
+    "min": 0.508,
+    "max": 0.584,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.07,
+    "min": 0.066,
+    "max": 0.072,
+    "n": 3
+   }
+  },
+  "ssr moving rt A (T46)": {
+   "gbuffer": {
+    "med": 0.41,
+    "min": 0.392,
+    "max": 0.678,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.214,
+    "min": 0.204,
+    "max": 0.369,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.176,
+    "min": 0.128,
+    "max": 0.287,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.223,
+    "min": 0.214,
+    "max": 0.363,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 1.107,
+    "min": 0.961,
+    "max": 1.485,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.006,
+    "n": 3
+   },
+   "gbuffer: rt begin": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: rt trace": {
+    "med": 0.847,
+    "min": 0.837,
+    "max": 1.186,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.198,
+    "min": 0.191,
+    "max": 0.4,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.046,
+    "min": 0.046,
+    "max": 0.128,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.621,
+    "min": 0.532,
+    "max": 0.972,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.385,
+    "min": 0.325,
+    "max": 0.598,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.53,
+    "min": 0.48,
+    "max": 0.808,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.77,
+    "min": 1.383,
+    "max": 2.663,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.713,
+    "min": 0.676,
+    "max": 1.145,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.16,
+    "min": 0.145,
+    "max": 0.324,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.124,
+    "min": 0.119,
+    "max": 0.271,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.086,
+    "min": 0.086,
+    "max": 0.113,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.237,
+    "min": 0.203,
+    "max": 0.294,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.609,
+    "min": 0.543,
+    "max": 0.97,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.066,
+    "min": 0.064,
+    "max": 0.178,
+    "n": 3
+   }
+  },
+  "ssr moving rt B (T44)": {
+   "gbuffer": {
+    "med": 0.419,
+    "min": 0.349,
+    "max": 0.673,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.213,
+    "min": 0.18,
+    "max": 0.214,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.149,
+    "min": 0.146,
+    "max": 0.196,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.005,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.225,
+    "min": 0.19,
+    "max": 0.238,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 1.031,
+    "min": 0.875,
+    "max": 1.281,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: rt begin": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "gbuffer: rt trace": {
+    "med": 0.921,
+    "min": 0.773,
+    "max": 1.005,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.239,
+    "min": 0.205,
+    "max": 0.352,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.049,
+    "min": 0.045,
+    "max": 0.078,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.574,
+    "min": 0.487,
+    "max": 0.762,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.344,
+    "min": 0.29,
+    "max": 0.549,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.506,
+    "min": 0.425,
+    "max": 0.723,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.483,
+    "min": 1.29,
+    "max": 2.399,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.649,
+    "min": 0.568,
+    "max": 0.91,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.143,
+    "min": 0.136,
+    "max": 0.199,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.122,
+    "min": 0.118,
+    "max": 0.194,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.091,
+    "min": 0.079,
+    "max": 0.102,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.204,
+    "min": 0.188,
+    "max": 0.244,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.583,
+    "min": 0.474,
+    "max": 0.938,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.07,
+    "min": 0.064,
+    "max": 0.128,
+    "n": 3
+   }
+  },
+  "showcase carConcept A (T46)": {
+   "gbuffer": {
+    "med": 1.172,
+    "min": 1.038,
+    "max": 1.559,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.231,
+    "min": 0.191,
+    "max": 0.271,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.147,
+    "min": 0.127,
+    "max": 0.186,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.029,
+    "min": 0.007,
+    "max": 0.056,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.24,
+    "min": 0.208,
+    "max": 0.285,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 0.543,
+    "min": 0.465,
+    "max": 0.672,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.004,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.209,
+    "min": 0.175,
+    "max": 0.265,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.053,
+    "min": 0.046,
+    "max": 0.062,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.915,
+    "min": 0.743,
+    "max": 1.094,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.647,
+    "min": 0.536,
+    "max": 0.87,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.768,
+    "min": 0.632,
+    "max": 1.014,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 2.369,
+    "min": 2.014,
+    "max": 3.343,
+    "n": 3
+   },
+   "composite": {
+    "med": 1.074,
+    "min": 0.922,
+    "max": 1.363,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.154,
+    "min": 0.141,
+    "max": 0.184,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.135,
+    "min": 0.125,
+    "max": 0.155,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.093,
+    "min": 0.084,
+    "max": 0.11,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.221,
+    "min": 0.195,
+    "max": 0.246,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.604,
+    "min": 0.506,
+    "max": 0.751,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.074,
+    "min": 0.065,
+    "max": 0.086,
+    "n": 3
+   }
+  },
+  "showcase carConcept B (T44)": {
+   "gbuffer": {
+    "med": 1.288,
+    "min": 1.124,
+    "max": 1.405,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.216,
+    "min": 0.201,
+    "max": 0.271,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.226,
+    "min": 0.173,
+    "max": 0.235,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.015,
+    "min": 0.013,
+    "max": 0.036,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.224,
+    "min": 0.216,
+    "max": 0.279,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 0.575,
+    "min": 0.522,
+    "max": 0.672,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.004,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.25,
+    "min": 0.208,
+    "max": 0.295,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.058,
+    "min": 0.049,
+    "max": 0.059,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.89,
+    "min": 0.789,
+    "max": 0.999,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.704,
+    "min": 0.585,
+    "max": 0.757,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.848,
+    "min": 0.681,
+    "max": 0.851,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 2.772,
+    "min": 2.13,
+    "max": 3.086,
+    "n": 3
+   },
+   "composite": {
+    "med": 0.823,
+    "min": 0.74,
+    "max": 0.866,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.154,
+    "min": 0.149,
+    "max": 0.18,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.133,
+    "min": 0.131,
+    "max": 0.135,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.092,
+    "min": 0.089,
+    "max": 0.102,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.212,
+    "min": 0.212,
+    "max": 0.226,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.625,
+    "min": 0.543,
+    "max": 0.684,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.077,
+    "min": 0.07,
+    "max": 0.079,
+    "n": 3
+   }
+  },
+  "showcase sponza A (T46)": {
+   "gbuffer": {
+    "med": 2.164,
+    "min": 1.821,
+    "max": 5.441,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.256,
+    "min": 0.215,
+    "max": 0.458,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.215,
+    "min": 0.183,
+    "max": 0.517,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.004,
+    "min": 0.003,
+    "max": 0.01,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.006,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.285,
+    "min": 0.223,
+    "max": 0.477,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 0.414,
+    "min": 0.37,
+    "max": 0.69,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.008,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.533,
+    "min": 0.484,
+    "max": 1.339,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.166,
+    "min": 0.154,
+    "max": 0.346,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.534,
+    "min": 0.491,
+    "max": 1.035,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.514,
+    "min": 0.449,
+    "max": 1.2,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.49,
+    "min": 0.427,
+    "max": 1.254,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.772,
+    "min": 1.685,
+    "max": 4.233,
+    "n": 3
+   },
+   "composite": {
+    "med": 2.817,
+    "min": 2.581,
+    "max": 6.328,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.169,
+    "min": 0.161,
+    "max": 0.544,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.157,
+    "min": 0.14,
+    "max": 0.255,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.101,
+    "min": 0.091,
+    "max": 0.145,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.243,
+    "min": 0.238,
+    "max": 0.462,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.63,
+    "min": 0.589,
+    "max": 1.553,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.09,
+    "min": 0.09,
+    "max": 0.253,
+    "n": 3
+   }
+  },
+  "showcase sponza B (T44)": {
+   "gbuffer": {
+    "med": 2.015,
+    "min": 1.74,
+    "max": 2.728,
+    "n": 3
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.246,
+    "min": 0.189,
+    "max": 0.382,
+    "n": 3
+   },
+   "gbuffer: classify": {
+    "med": 0.223,
+    "min": 0.222,
+    "max": 0.288,
+    "n": 3
+   },
+   "gbuffer: blue noise": {
+    "med": 0.004,
+    "min": 0.003,
+    "max": 0.008,
+    "n": 3
+   },
+   "gbuffer: indirect args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.005,
+    "n": 3
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.26,
+    "min": 0.213,
+    "max": 0.371,
+    "n": 3
+   },
+   "gbuffer: intersect": {
+    "med": 0.391,
+    "min": 0.344,
+    "max": 0.501,
+    "n": 3
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.004,
+    "n": 3
+   },
+   "signal": {
+    "med": 0.521,
+    "min": 0.473,
+    "max": 0.867,
+    "n": 3
+   },
+   "signal: denoise prepare": {
+    "med": 0.141,
+    "min": 0.137,
+    "max": 0.339,
+    "n": 3
+   },
+   "signal: denoise reproject": {
+    "med": 0.518,
+    "min": 0.434,
+    "max": 0.865,
+    "n": 3
+   },
+   "signal: denoise prefilter": {
+    "med": 0.505,
+    "min": 0.428,
+    "max": 0.752,
+    "n": 3
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.481,
+    "min": 0.408,
+    "max": 0.74,
+    "n": 3
+   },
+   "signal: denoise total": {
+    "med": 1.696,
+    "min": 1.47,
+    "max": 2.691,
+    "n": 3
+   },
+   "composite": {
+    "med": 1.131,
+    "min": 1.043,
+    "max": 1.942,
+    "n": 3
+   },
+   "composite: aa reconstruct": {
+    "med": 0.16,
+    "min": 0.16,
+    "max": 0.341,
+    "n": 3
+   },
+   "composite: aa depthClip": {
+    "med": 0.14,
+    "min": 0.138,
+    "max": 0.222,
+    "n": 3
+   },
+   "composite: aa exposure": {
+    "med": 0.098,
+    "min": 0.086,
+    "max": 0.119,
+    "n": 3
+   },
+   "composite: aa shadingChange": {
+    "med": 0.238,
+    "min": 0.233,
+    "max": 0.365,
+    "n": 3
+   },
+   "composite: aa accumulate": {
+    "med": 0.63,
+    "min": 0.51,
+    "max": 0.925,
+    "n": 3
+   },
+   "composite: aa blit": {
+    "med": 0.088,
+    "min": 0.085,
+    "max": 0.195,
+    "n": 3
+   }
+  }
+ },
+ "raw": {
+  "ssr mirrorWall A (T46)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.4347,
+      "p10": 0.4104,
+      "p90": 0.4472
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2474,
+      "p10": 0.2223,
+      "p90": 0.2533
+     },
+     "gbuffer: classify": {
+      "med": 0.1478,
+      "p10": 0.1371,
+      "p90": 0.2187
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0034,
+      "p10": 0.0032,
+      "p90": 0.0036
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0028,
+      "p90": 0.0031
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2563,
+      "p10": 0.2362,
+      "p90": 0.2597
+     },
+     "gbuffer: intersect": {
+      "med": 1.0259,
+      "p10": 0.955,
+      "p90": 1.1729
+     },
+     "gbuffer: miss args": {
+      "med": 0.0032,
+      "p10": 0.003,
+      "p90": 0.0051
+     },
+     "signal": {
+      "med": 0.213,
+      "p10": 0.1986,
+      "p90": 0.2382
+     },
+     "signal: denoise prepare": {
+      "med": 0.0504,
+      "p10": 0.0484,
+      "p90": 0.0524
+     },
+     "signal: denoise reproject": {
+      "med": 0.5646,
+      "p10": 0.5365,
+      "p90": 0.5803
+     },
+     "signal: denoise prefilter": {
+      "med": 0.335,
+      "p10": 0.3281,
+      "p90": 0.3546
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.5052,
+      "p10": 0.4882,
+      "p90": 0.5286
+     },
+     "signal: denoise total": {
+      "med": 1.4458,
+      "p10": 1.4042,
+      "p90": 1.5126
+     },
+     "composite": {
+      "med": 0.7632,
+      "p10": 0.7111,
+      "p90": 0.8203
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1512,
+      "p10": 0.1427,
+      "p90": 0.2934
+     },
+     "composite: aa depthClip": {
+      "med": 0.1274,
+      "p10": 0.1213,
+      "p90": 0.1509
+     },
+     "composite: aa exposure": {
+      "med": 0.0955,
+      "p10": 0.0911,
+      "p90": 0.1077
+     },
+     "composite: aa shadingChange": {
+      "med": 0.214,
+      "p10": 0.2046,
+      "p90": 0.2897
+     },
+     "composite: aa accumulate": {
+      "med": 0.6283,
+      "p10": 0.5818,
+      "p90": 0.891
+     },
+     "composite: aa blit": {
+      "med": 0.0702,
+      "p10": 0.0689,
+      "p90": 0.2301
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.0761,
+      "p10": 0.671,
+      "p90": 1.8398
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.4943,
+      "p10": 0.3193,
+      "p90": 0.9069
+     },
+     "gbuffer: classify": {
+      "med": 0.5947,
+      "p10": 0.2189,
+      "p90": 0.9886
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0188,
+      "p10": 0.0044,
+      "p90": 0.0762
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0071,
+      "p10": 0.004,
+      "p90": 0.0359
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.4706,
+      "p10": 0.2887,
+      "p90": 0.9672
+     },
+     "gbuffer: intersect": {
+      "med": 1.9167,
+      "p10": 1.5233,
+      "p90": 2.487
+     },
+     "gbuffer: miss args": {
+      "med": 0.006,
+      "p10": 0.0042,
+      "p90": 0.0214
+     },
+     "signal": {
+      "med": 0.6198,
+      "p10": 0.3171,
+      "p90": 1.5971
+     },
+     "signal: denoise prepare": {
+      "med": 0.2883,
+      "p10": 0.0665,
+      "p90": 0.6679
+     },
+     "signal: denoise reproject": {
+      "med": 1.3796,
+      "p10": 0.8693,
+      "p90": 1.8378
+     },
+     "signal: denoise prefilter": {
+      "med": 0.9039,
+      "p10": 0.5002,
+      "p90": 1.3523
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 1.2498,
+      "p10": 0.7691,
+      "p90": 1.8147
+     },
+     "signal: denoise total": {
+      "med": 3.9391,
+      "p10": 2.2049,
+      "p90": 5.1945
+     },
+     "composite": {
+      "med": 2.214,
+      "p10": 1.2036,
+      "p90": 3.2853
+     },
+     "composite: aa reconstruct": {
+      "med": 0.7222,
+      "p10": 0.1848,
+      "p90": 1.318
+     },
+     "composite: aa depthClip": {
+      "med": 0.3675,
+      "p10": 0.1561,
+      "p90": 0.784
+     },
+     "composite: aa exposure": {
+      "med": 0.142,
+      "p10": 0.12,
+      "p90": 0.1962
+     },
+     "composite: aa shadingChange": {
+      "med": 0.3906,
+      "p10": 0.2771,
+      "p90": 0.824
+     },
+     "composite: aa accumulate": {
+      "med": 1.5077,
+      "p10": 0.9287,
+      "p90": 2.2432
+     },
+     "composite: aa blit": {
+      "med": 0.277,
+      "p10": 0.0939,
+      "p90": 0.6726
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.4544,
+      "p10": 0.4416,
+      "p90": 0.9521
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2489,
+      "p10": 0.1888,
+      "p90": 0.4603
+     },
+     "gbuffer: classify": {
+      "med": 0.2104,
+      "p10": 0.1477,
+      "p90": 0.4728
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0035,
+      "p10": 0.0034,
+      "p90": 0.0364
+     },
+     "gbuffer: indirect args": {
+      "med": 0.003,
+      "p10": 0.003,
+      "p90": 0.0075
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2581,
+      "p10": 0.233,
+      "p90": 0.4602
+     },
+     "gbuffer: intersect": {
+      "med": 1.2202,
+      "p10": 1.0285,
+      "p90": 1.6128
+     },
+     "gbuffer: miss args": {
+      "med": 0.0037,
+      "p10": 0.0032,
+      "p90": 0.0128
+     },
+     "signal": {
+      "med": 0.2664,
+      "p10": 0.2188,
+      "p90": 0.6024
+     },
+     "signal: denoise prepare": {
+      "med": 0.0642,
+      "p10": 0.0513,
+      "p90": 0.3229
+     },
+     "signal: denoise reproject": {
+      "med": 0.7106,
+      "p10": 0.5785,
+      "p90": 1.0867
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3881,
+      "p10": 0.3504,
+      "p90": 0.8609
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.6093,
+      "p10": 0.5257,
+      "p90": 0.9844
+     },
+     "signal: denoise total": {
+      "med": 1.9386,
+      "p10": 1.5061,
+      "p90": 3.1634
+     },
+     "composite": {
+      "med": 0.8436,
+      "p10": 0.7228,
+      "p90": 1.6698
+     },
+     "composite: aa reconstruct": {
+      "med": 0.2039,
+      "p10": 0.1454,
+      "p90": 0.5287
+     },
+     "composite: aa depthClip": {
+      "med": 0.1483,
+      "p10": 0.1248,
+      "p90": 0.4298
+     },
+     "composite: aa exposure": {
+      "med": 0.1014,
+      "p10": 0.0965,
+      "p90": 0.1323
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2357,
+      "p10": 0.2121,
+      "p90": 0.3732
+     },
+     "composite: aa accumulate": {
+      "med": 0.7725,
+      "p10": 0.6285,
+      "p90": 1.0277
+     },
+     "composite: aa blit": {
+      "med": 0.1022,
+      "p10": 0.0738,
+      "p90": 0.346
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "ssr mirrorWall B (T44)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.4287,
+      "p10": 0.4105,
+      "p90": 0.5036
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2304,
+      "p10": 0.2291,
+      "p90": 0.3047
+     },
+     "gbuffer: classify": {
+      "med": 0.1477,
+      "p10": 0.1367,
+      "p90": 0.2884
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0032,
+      "p10": 0.0032,
+      "p90": 0.0062
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0028,
+      "p90": 0.0032
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2417,
+      "p10": 0.2382,
+      "p90": 0.3052
+     },
+     "gbuffer: intersect": {
+      "med": 1.02,
+      "p10": 0.9524,
+      "p90": 1.2969
+     },
+     "gbuffer: miss args": {
+      "med": 0.0031,
+      "p10": 0.003,
+      "p90": 0.0053
+     },
+     "signal": {
+      "med": 0.2399,
+      "p10": 0.2147,
+      "p90": 0.3988
+     },
+     "signal: denoise prepare": {
+      "med": 0.05,
+      "p10": 0.0484,
+      "p90": 0.0952
+     },
+     "signal: denoise reproject": {
+      "med": 0.5775,
+      "p10": 0.5364,
+      "p90": 0.8087
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3323,
+      "p10": 0.3249,
+      "p90": 0.5242
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.5074,
+      "p10": 0.4866,
+      "p90": 0.6725
+     },
+     "signal: denoise total": {
+      "med": 1.4944,
+      "p10": 1.4012,
+      "p90": 2.2916
+     },
+     "composite": {
+      "med": 0.6593,
+      "p10": 0.6191,
+      "p90": 0.9194
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1434,
+      "p10": 0.1376,
+      "p90": 0.2527
+     },
+     "composite: aa depthClip": {
+      "med": 0.1228,
+      "p10": 0.1188,
+      "p90": 0.247
+     },
+     "composite: aa exposure": {
+      "med": 0.0928,
+      "p10": 0.0904,
+      "p90": 0.1
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2066,
+      "p10": 0.1975,
+      "p90": 0.3255
+     },
+     "composite: aa accumulate": {
+      "med": 0.6285,
+      "p10": 0.5814,
+      "p90": 1.0206
+     },
+     "composite: aa blit": {
+      "med": 0.0711,
+      "p10": 0.0677,
+      "p90": 0.2607
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.4224,
+      "p10": 0.3974,
+      "p90": 0.7247
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2312,
+      "p10": 0.2149,
+      "p90": 0.436
+     },
+     "gbuffer: classify": {
+      "med": 0.1506,
+      "p10": 0.1327,
+      "p90": 0.5051
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0033,
+      "p10": 0.003,
+      "p90": 0.063
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0027,
+      "p90": 0.0121
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2402,
+      "p10": 0.2234,
+      "p90": 0.3863
+     },
+     "gbuffer: intersect": {
+      "med": 1.0935,
+      "p10": 0.9045,
+      "p90": 1.3973
+     },
+     "gbuffer: miss args": {
+      "med": 0.0032,
+      "p10": 0.0029,
+      "p90": 0.016
+     },
+     "signal": {
+      "med": 0.2393,
+      "p10": 0.2075,
+      "p90": 0.4393
+     },
+     "signal: denoise prepare": {
+      "med": 0.0495,
+      "p10": 0.0468,
+      "p90": 0.1468
+     },
+     "signal: denoise reproject": {
+      "med": 0.5397,
+      "p10": 0.5019,
+      "p90": 1.0151
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3298,
+      "p10": 0.3091,
+      "p90": 0.8801
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4969,
+      "p10": 0.4595,
+      "p90": 0.796
+     },
+     "signal: denoise total": {
+      "med": 1.6194,
+      "p10": 1.337,
+      "p90": 2.6755
+     },
+     "composite": {
+      "med": 0.6682,
+      "p10": 0.6132,
+      "p90": 0.988
+     },
+     "composite: aa reconstruct": {
+      "med": 0.142,
+      "p10": 0.1373,
+      "p90": 0.3532
+     },
+     "composite: aa depthClip": {
+      "med": 0.1199,
+      "p10": 0.1179,
+      "p90": 0.3819
+     },
+     "composite: aa exposure": {
+      "med": 0.0924,
+      "p10": 0.0883,
+      "p90": 0.1091
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2029,
+      "p10": 0.1967,
+      "p90": 0.378
+     },
+     "composite: aa accumulate": {
+      "med": 0.6042,
+      "p10": 0.5434,
+      "p90": 0.9617
+     },
+     "composite: aa blit": {
+      "med": 0.0705,
+      "p10": 0.0685,
+      "p90": 0.3769
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.6854,
+      "p10": 0.4819,
+      "p90": 0.9549
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.307,
+      "p10": 0.2191,
+      "p90": 0.496
+     },
+     "gbuffer: classify": {
+      "med": 0.286,
+      "p10": 0.1612,
+      "p90": 0.4938
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0061,
+      "p10": 0.0036,
+      "p90": 0.0437
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0038,
+      "p10": 0.003,
+      "p90": 0.0126
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.308,
+      "p10": 0.2349,
+      "p90": 0.5556
+     },
+     "gbuffer: intersect": {
+      "med": 1.3306,
+      "p10": 1.121,
+      "p90": 1.8268
+     },
+     "gbuffer: miss args": {
+      "med": 0.0048,
+      "p10": 0.0034,
+      "p90": 0.0085
+     },
+     "signal": {
+      "med": 0.4175,
+      "p10": 0.2466,
+      "p90": 0.8347
+     },
+     "signal: denoise prepare": {
+      "med": 0.1439,
+      "p10": 0.0527,
+      "p90": 0.3903
+     },
+     "signal: denoise reproject": {
+      "med": 0.8798,
+      "p10": 0.6296,
+      "p90": 1.2507
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5628,
+      "p10": 0.3759,
+      "p90": 0.9311
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.7047,
+      "p10": 0.5722,
+      "p90": 1.1141
+     },
+     "signal: denoise total": {
+      "med": 2.4873,
+      "p10": 1.6336,
+      "p90": 3.171
+     },
+     "composite": {
+      "med": 0.971,
+      "p10": 0.6942,
+      "p90": 1.8246
+     },
+     "composite: aa reconstruct": {
+      "med": 0.2354,
+      "p10": 0.15,
+      "p90": 0.6769
+     },
+     "composite: aa depthClip": {
+      "med": 0.2233,
+      "p10": 0.1295,
+      "p90": 0.4131
+     },
+     "composite: aa exposure": {
+      "med": 0.1115,
+      "p10": 0.1004,
+      "p90": 0.1528
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2679,
+      "p10": 0.2206,
+      "p90": 0.3867
+     },
+     "composite: aa accumulate": {
+      "med": 0.8801,
+      "p10": 0.6479,
+      "p90": 1.2769
+     },
+     "composite: aa blit": {
+      "med": 0.1478,
+      "p10": 0.0765,
+      "p90": 0.4371
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "ssr rooms A (T46)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.7194,
+      "p10": 0.6705,
+      "p90": 1.11
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2142,
+      "p10": 0.1929,
+      "p90": 0.2401
+     },
+     "gbuffer: classify": {
+      "med": 0.1297,
+      "p10": 0.1185,
+      "p90": 0.5268
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0054,
+      "p10": 0.0028,
+      "p90": 0.1778
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0027,
+      "p10": 0.0025,
+      "p90": 0.0069
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2233,
+      "p10": 0.197,
+      "p90": 0.2825
+     },
+     "gbuffer: intersect": {
+      "med": 0.3069,
+      "p10": 0.2836,
+      "p90": 0.4117
+     },
+     "gbuffer: miss args": {
+      "med": 0.003,
+      "p10": 0.0027,
+      "p90": 0.0497
+     },
+     "signal": {
+      "med": 0.2852,
+      "p10": 0.2474,
+      "p90": 0.5077
+     },
+     "signal: denoise prepare": {
+      "med": 0.0709,
+      "p10": 0.0456,
+      "p90": 0.3162
+     },
+     "signal: denoise reproject": {
+      "med": 0.4163,
+      "p10": 0.3887,
+      "p90": 0.6796
+     },
+     "signal: denoise prefilter": {
+      "med": 0.4028,
+      "p10": 0.3804,
+      "p90": 0.8792
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4301,
+      "p10": 0.3753,
+      "p90": 0.5647
+     },
+     "signal: denoise total": {
+      "med": 1.3414,
+      "p10": 1.1986,
+      "p90": 2.2248
+     },
+     "composite": {
+      "med": 0.9966,
+      "p10": 0.8281,
+      "p90": 1.4359
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1577,
+      "p10": 0.1419,
+      "p90": 0.3357
+     },
+     "composite: aa depthClip": {
+      "med": 0.141,
+      "p10": 0.1266,
+      "p90": 0.2521
+     },
+     "composite: aa exposure": {
+      "med": 0.0874,
+      "p10": 0.0822,
+      "p90": 0.1245
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2165,
+      "p10": 0.1951,
+      "p90": 0.3512
+     },
+     "composite: aa accumulate": {
+      "med": 0.6135,
+      "p10": 0.5074,
+      "p90": 0.7896
+     },
+     "composite: aa blit": {
+      "med": 0.0722,
+      "p10": 0.0626,
+      "p90": 0.1866
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.6743,
+      "p10": 0.6349,
+      "p90": 0.8241
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.0971,
+      "p10": 0.0908,
+      "p90": 0.3295
+     },
+     "gbuffer: classify": {
+      "med": 0.204,
+      "p10": 0.1183,
+      "p90": 0.2195
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0029,
+      "p10": 0.0028,
+      "p90": 0.003
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0025,
+      "p10": 0.0024,
+      "p90": 0.0027
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.1991,
+      "p10": 0.1672,
+      "p90": 0.2609
+     },
+     "gbuffer: intersect": {
+      "med": 0.2893,
+      "p10": 0.2744,
+      "p90": 0.3656
+     },
+     "gbuffer: miss args": {
+      "med": 0.0028,
+      "p10": 0.0027,
+      "p90": 0.0032
+     },
+     "signal": {
+      "med": 0.2552,
+      "p10": 0.2352,
+      "p90": 0.4187
+     },
+     "signal: denoise prepare": {
+      "med": 0.0467,
+      "p10": 0.0446,
+      "p90": 0.1228
+     },
+     "signal: denoise reproject": {
+      "med": 0.3902,
+      "p10": 0.3671,
+      "p90": 0.5549
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3833,
+      "p10": 0.3641,
+      "p90": 0.8067
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.3785,
+      "p10": 0.3568,
+      "p90": 0.6201
+     },
+     "signal: denoise total": {
+      "med": 1.203,
+      "p10": 1.1468,
+      "p90": 2.0743
+     },
+     "composite": {
+      "med": 0.8485,
+      "p10": 0.8029,
+      "p90": 1.2369
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1495,
+      "p10": 0.1402,
+      "p90": 0.38
+     },
+     "composite: aa depthClip": {
+      "med": 0.1328,
+      "p10": 0.126,
+      "p90": 0.1746
+     },
+     "composite: aa exposure": {
+      "med": 0.0842,
+      "p10": 0.0821,
+      "p90": 0.1019
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2088,
+      "p10": 0.1958,
+      "p90": 0.2553
+     },
+     "composite: aa accumulate": {
+      "med": 0.5084,
+      "p10": 0.4973,
+      "p90": 0.5946
+     },
+     "composite: aa blit": {
+      "med": 0.065,
+      "p10": 0.0635,
+      "p90": 0.1121
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.8744,
+      "p10": 0.7189,
+      "p90": 1.2821
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2158,
+      "p10": 0.1031,
+      "p90": 0.3092
+     },
+     "gbuffer: classify": {
+      "med": 0.2346,
+      "p10": 0.1275,
+      "p90": 0.4314
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0031,
+      "p10": 0.003,
+      "p90": 0.0175
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0027,
+      "p10": 0.0025,
+      "p90": 0.0065
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2239,
+      "p10": 0.2047,
+      "p90": 0.2803
+     },
+     "gbuffer: intersect": {
+      "med": 0.3344,
+      "p10": 0.3018,
+      "p90": 0.4386
+     },
+     "gbuffer: miss args": {
+      "med": 0.003,
+      "p10": 0.0029,
+      "p90": 0.0124
+     },
+     "signal": {
+      "med": 0.3422,
+      "p10": 0.289,
+      "p90": 0.6109
+     },
+     "signal: denoise prepare": {
+      "med": 0.0931,
+      "p10": 0.0476,
+      "p90": 0.2077
+     },
+     "signal: denoise reproject": {
+      "med": 0.6257,
+      "p10": 0.4148,
+      "p90": 0.8633
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5326,
+      "p10": 0.4024,
+      "p90": 0.8109
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.5319,
+      "p10": 0.3972,
+      "p90": 0.7004
+     },
+     "signal: denoise total": {
+      "med": 1.9978,
+      "p10": 1.2624,
+      "p90": 2.3803
+     },
+     "composite": {
+      "med": 0.9143,
+      "p10": 0.8733,
+      "p90": 1.4274
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1617,
+      "p10": 0.1423,
+      "p90": 0.3406
+     },
+     "composite: aa depthClip": {
+      "med": 0.1353,
+      "p10": 0.1269,
+      "p90": 0.2782
+     },
+     "composite: aa exposure": {
+      "med": 0.091,
+      "p10": 0.0862,
+      "p90": 0.112
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2211,
+      "p10": 0.2,
+      "p90": 0.3732
+     },
+     "composite: aa accumulate": {
+      "med": 0.6478,
+      "p10": 0.5418,
+      "p90": 0.8614
+     },
+     "composite: aa blit": {
+      "med": 0.079,
+      "p10": 0.0673,
+      "p90": 0.188
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "ssr rooms B (T44)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.774,
+      "p10": 0.7393,
+      "p90": 0.9583
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2308,
+      "p10": 0.1189,
+      "p90": 0.3095
+     },
+     "gbuffer: classify": {
+      "med": 0.1382,
+      "p10": 0.1356,
+      "p90": 0.2708
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0032,
+      "p10": 0.0032,
+      "p90": 0.3147
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0028,
+      "p10": 0.0027,
+      "p90": 0.0031
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.24,
+      "p10": 0.2062,
+      "p90": 0.3165
+     },
+     "gbuffer: intersect": {
+      "med": 0.3278,
+      "p10": 0.3165,
+      "p90": 0.4735
+     },
+     "gbuffer: miss args": {
+      "med": 0.0032,
+      "p10": 0.003,
+      "p90": 0.0101
+     },
+     "signal": {
+      "med": 0.3246,
+      "p10": 0.2861,
+      "p90": 0.5575
+     },
+     "signal: denoise prepare": {
+      "med": 0.0523,
+      "p10": 0.0496,
+      "p90": 0.155
+     },
+     "signal: denoise reproject": {
+      "med": 0.4469,
+      "p10": 0.422,
+      "p90": 0.6784
+     },
+     "signal: denoise prefilter": {
+      "med": 0.434,
+      "p10": 0.4282,
+      "p90": 0.7382
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4279,
+      "p10": 0.423,
+      "p90": 0.5607
+     },
+     "signal: denoise total": {
+      "med": 1.4135,
+      "p10": 1.3464,
+      "p90": 2.2354
+     },
+     "composite": {
+      "med": 0.8325,
+      "p10": 0.7897,
+      "p90": 1.0465
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1492,
+      "p10": 0.1454,
+      "p90": 0.2485
+     },
+     "composite: aa depthClip": {
+      "med": 0.1332,
+      "p10": 0.1292,
+      "p90": 0.2453
+     },
+     "composite: aa exposure": {
+      "med": 0.092,
+      "p10": 0.0901,
+      "p90": 0.1053
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2142,
+      "p10": 0.2078,
+      "p90": 0.3118
+     },
+     "composite: aa accumulate": {
+      "med": 0.5844,
+      "p10": 0.5702,
+      "p90": 0.8122
+     },
+     "composite: aa blit": {
+      "med": 0.07,
+      "p10": 0.0687,
+      "p90": 0.1698
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.8762,
+      "p10": 0.7699,
+      "p90": 1.2868
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2313,
+      "p10": 0.1105,
+      "p90": 0.369
+     },
+     "gbuffer: classify": {
+      "med": 0.1375,
+      "p10": 0.1357,
+      "p90": 0.3269
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0035,
+      "p10": 0.0032,
+      "p90": 0.2045
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0027,
+      "p90": 0.0053
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2403,
+      "p10": 0.211,
+      "p90": 0.3964
+     },
+     "gbuffer: intersect": {
+      "med": 0.3285,
+      "p10": 0.3199,
+      "p90": 0.4728
+     },
+     "gbuffer: miss args": {
+      "med": 0.0031,
+      "p10": 0.003,
+      "p90": 0.0116
+     },
+     "signal": {
+      "med": 0.3363,
+      "p10": 0.2913,
+      "p90": 0.6075
+     },
+     "signal: denoise prepare": {
+      "med": 0.0525,
+      "p10": 0.0498,
+      "p90": 0.2281
+     },
+     "signal: denoise reproject": {
+      "med": 0.4479,
+      "p10": 0.4332,
+      "p90": 0.7801
+     },
+     "signal: denoise prefilter": {
+      "med": 0.4331,
+      "p10": 0.4215,
+      "p90": 0.7354
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4272,
+      "p10": 0.4232,
+      "p90": 0.7798
+     },
+     "signal: denoise total": {
+      "med": 1.4537,
+      "p10": 1.3199,
+      "p90": 2.2073
+     },
+     "composite": {
+      "med": 0.8167,
+      "p10": 0.7779,
+      "p90": 1.0054
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1474,
+      "p10": 0.1428,
+      "p90": 0.3918
+     },
+     "composite: aa depthClip": {
+      "med": 0.1328,
+      "p10": 0.1272,
+      "p90": 0.3364
+     },
+     "composite: aa exposure": {
+      "med": 0.0937,
+      "p10": 0.0905,
+      "p90": 0.1117
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2122,
+      "p10": 0.2071,
+      "p90": 0.2902
+     },
+     "composite: aa accumulate": {
+      "med": 0.5839,
+      "p10": 0.5452,
+      "p90": 0.9737
+     },
+     "composite: aa blit": {
+      "med": 0.0724,
+      "p10": 0.0705,
+      "p90": 0.2727
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.7029,
+      "p10": 0.6324,
+      "p90": 1.1732
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.1889,
+      "p10": 0.0912,
+      "p90": 0.2951
+     },
+     "gbuffer: classify": {
+      "med": 0.2137,
+      "p10": 0.1113,
+      "p90": 0.327
+     },
+     "gbuffer: blue noise": {
+      "med": 0.003,
+      "p10": 0.0027,
+      "p90": 0.0142
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0025,
+      "p10": 0.0024,
+      "p90": 0.0035
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.1925,
+      "p10": 0.1668,
+      "p90": 0.295
+     },
+     "gbuffer: intersect": {
+      "med": 0.3013,
+      "p10": 0.2738,
+      "p90": 0.4318
+     },
+     "gbuffer: miss args": {
+      "med": 0.0028,
+      "p10": 0.0027,
+      "p90": 0.0051
+     },
+     "signal": {
+      "med": 0.2955,
+      "p10": 0.2518,
+      "p90": 0.4789
+     },
+     "signal: denoise prepare": {
+      "med": 0.049,
+      "p10": 0.0455,
+      "p90": 0.2996
+     },
+     "signal: denoise reproject": {
+      "med": 0.3911,
+      "p10": 0.3658,
+      "p90": 0.7135
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3838,
+      "p10": 0.3615,
+      "p90": 0.687
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.3757,
+      "p10": 0.3556,
+      "p90": 0.5391
+     },
+     "signal: denoise total": {
+      "med": 1.2039,
+      "p10": 1.1402,
+      "p90": 2.0506
+     },
+     "composite": {
+      "med": 0.7245,
+      "p10": 0.6823,
+      "p90": 1.2589
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1495,
+      "p10": 0.1416,
+      "p90": 0.3824
+     },
+     "composite: aa depthClip": {
+      "med": 0.1375,
+      "p10": 0.1297,
+      "p90": 0.2632
+     },
+     "composite: aa exposure": {
+      "med": 0.0837,
+      "p10": 0.0793,
+      "p90": 0.1033
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2082,
+      "p10": 0.1975,
+      "p90": 0.3097
+     },
+     "composite: aa accumulate": {
+      "med": 0.5078,
+      "p10": 0.4735,
+      "p90": 0.8263
+     },
+     "composite: aa blit": {
+      "med": 0.0659,
+      "p10": 0.0629,
+      "p90": 0.1621
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "ssr moving rt A (T46)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.392,
+      "p10": 0.3679,
+      "p90": 0.4042
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2039,
+      "p10": 0.1871,
+      "p90": 0.2144
+     },
+     "gbuffer: classify": {
+      "med": 0.1282,
+      "p10": 0.1202,
+      "p90": 0.1396
+     },
+     "gbuffer: blue noise": {
+      "med": 0.003,
+      "p10": 0.0029,
+      "p90": 0.0032
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0027,
+      "p90": 0.0029
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2145,
+      "p10": 0.2014,
+      "p90": 0.2229
+     },
+     "gbuffer: intersect": {
+      "med": 0.9605,
+      "p10": 0.9078,
+      "p90": 0.9671
+     },
+     "gbuffer: miss args": {
+      "med": 0.0029,
+      "p10": 0.0027,
+      "p90": 0.003
+     },
+     "gbuffer: rt begin": {
+      "med": 0.0031,
+      "p10": 0.003,
+      "p90": 0.0033
+     },
+     "gbuffer: rt trace": {
+      "med": 0.8371,
+      "p10": 0.7758,
+      "p90": 0.8634
+     },
+     "signal": {
+      "med": 0.1912,
+      "p10": 0.1836,
+      "p90": 0.2015
+     },
+     "signal: denoise prepare": {
+      "med": 0.0462,
+      "p10": 0.0442,
+      "p90": 0.0473
+     },
+     "signal: denoise reproject": {
+      "med": 0.5324,
+      "p10": 0.4992,
+      "p90": 0.5344
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3247,
+      "p10": 0.3081,
+      "p90": 0.327
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4797,
+      "p10": 0.451,
+      "p90": 0.4814
+     },
+     "signal: denoise total": {
+      "med": 1.383,
+      "p10": 1.3063,
+      "p90": 1.3891
+     },
+     "composite": {
+      "med": 0.6761,
+      "p10": 0.6427,
+      "p90": 0.7051
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1451,
+      "p10": 0.139,
+      "p90": 0.1544
+     },
+     "composite: aa depthClip": {
+      "med": 0.1242,
+      "p10": 0.1192,
+      "p90": 0.1311
+     },
+     "composite: aa exposure": {
+      "med": 0.0858,
+      "p10": 0.0821,
+      "p90": 0.088
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2035,
+      "p10": 0.1945,
+      "p90": 0.2111
+     },
+     "composite: aa accumulate": {
+      "med": 0.5426,
+      "p10": 0.5073,
+      "p90": 0.5579
+     },
+     "composite: aa blit": {
+      "med": 0.064,
+      "p10": 0.061,
+      "p90": 0.065
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.4099,
+      "p10": 0.3661,
+      "p90": 0.6025
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2145,
+      "p10": 0.165,
+      "p90": 0.3447
+     },
+     "gbuffer: classify": {
+      "med": 0.1758,
+      "p10": 0.1201,
+      "p90": 0.393
+     },
+     "gbuffer: blue noise": {
+      "med": 0.003,
+      "p10": 0.0029,
+      "p90": 0.0112
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0028,
+      "p10": 0.0027,
+      "p90": 0.0054
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2227,
+      "p10": 0.1905,
+      "p90": 0.324
+     },
+     "gbuffer: intersect": {
+      "med": 1.1067,
+      "p10": 0.8978,
+      "p90": 1.2751
+     },
+     "gbuffer: miss args": {
+      "med": 0.003,
+      "p10": 0.0027,
+      "p90": 0.0082
+     },
+     "gbuffer: rt begin": {
+      "med": 0.0032,
+      "p10": 0.003,
+      "p90": 0.011
+     },
+     "gbuffer: rt trace": {
+      "med": 0.8472,
+      "p10": 0.7676,
+      "p90": 1.043
+     },
+     "signal": {
+      "med": 0.1981,
+      "p10": 0.1768,
+      "p90": 0.4329
+     },
+     "signal: denoise prepare": {
+      "med": 0.0461,
+      "p10": 0.0429,
+      "p90": 0.1875
+     },
+     "signal: denoise reproject": {
+      "med": 0.6208,
+      "p10": 0.4665,
+      "p90": 0.9439
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3849,
+      "p10": 0.2905,
+      "p90": 0.5524
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.53,
+      "p10": 0.4214,
+      "p90": 0.7623
+     },
+     "signal: denoise total": {
+      "med": 1.7703,
+      "p10": 1.2507,
+      "p90": 2.3026
+     },
+     "composite": {
+      "med": 0.7133,
+      "p10": 0.6124,
+      "p90": 1.223
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1595,
+      "p10": 0.132,
+      "p90": 0.3945
+     },
+     "composite: aa depthClip": {
+      "med": 0.1191,
+      "p10": 0.1127,
+      "p90": 0.2142
+     },
+     "composite: aa exposure": {
+      "med": 0.0858,
+      "p10": 0.0819,
+      "p90": 0.1154
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2371,
+      "p10": 0.1845,
+      "p90": 0.4407
+     },
+     "composite: aa accumulate": {
+      "med": 0.6091,
+      "p10": 0.4737,
+      "p90": 0.8435
+     },
+     "composite: aa blit": {
+      "med": 0.0662,
+      "p10": 0.0618,
+      "p90": 0.2594
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.6782,
+      "p10": 0.4717,
+      "p90": 1.3582
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.369,
+      "p10": 0.229,
+      "p90": 0.5482
+     },
+     "gbuffer: classify": {
+      "med": 0.2866,
+      "p10": 0.1856,
+      "p90": 0.4753
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0039,
+      "p10": 0.0035,
+      "p90": 0.0128
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0037,
+      "p10": 0.0032,
+      "p90": 0.0075
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.363,
+      "p10": 0.2415,
+      "p90": 0.5626
+     },
+     "gbuffer: intersect": {
+      "med": 1.4853,
+      "p10": 1.2707,
+      "p90": 1.8626
+     },
+     "gbuffer: miss args": {
+      "med": 0.0057,
+      "p10": 0.0033,
+      "p90": 0.0357
+     },
+     "gbuffer: rt begin": {
+      "med": 0.0044,
+      "p10": 0.0035,
+      "p90": 0.016
+     },
+     "gbuffer: rt trace": {
+      "med": 1.1857,
+      "p10": 1.0544,
+      "p90": 1.4397
+     },
+     "signal": {
+      "med": 0.3997,
+      "p10": 0.2698,
+      "p90": 0.7262
+     },
+     "signal: denoise prepare": {
+      "med": 0.1277,
+      "p10": 0.0532,
+      "p90": 0.3615
+     },
+     "signal: denoise reproject": {
+      "med": 0.972,
+      "p10": 0.6705,
+      "p90": 1.389
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5979,
+      "p10": 0.3994,
+      "p90": 0.9055
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.8084,
+      "p10": 0.6019,
+      "p90": 1.0579
+     },
+     "signal: denoise total": {
+      "med": 2.6628,
+      "p10": 1.8491,
+      "p90": 3.2042
+     },
+     "composite": {
+      "med": 1.1446,
+      "p10": 0.8492,
+      "p90": 1.8724
+     },
+     "composite: aa reconstruct": {
+      "med": 0.3243,
+      "p10": 0.155,
+      "p90": 0.5287
+     },
+     "composite: aa depthClip": {
+      "med": 0.2714,
+      "p10": 0.1337,
+      "p90": 0.4031
+     },
+     "composite: aa exposure": {
+      "med": 0.1132,
+      "p10": 0.1002,
+      "p90": 0.144
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2937,
+      "p10": 0.227,
+      "p90": 0.5358
+     },
+     "composite: aa accumulate": {
+      "med": 0.9702,
+      "p10": 0.7128,
+      "p90": 1.2364
+     },
+     "composite: aa blit": {
+      "med": 0.1782,
+      "p10": 0.08,
+      "p90": 0.3375
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "ssr moving rt B (T44)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.6728,
+      "p10": 0.3913,
+      "p90": 2.1556
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2134,
+      "p10": 0.1086,
+      "p90": 0.3235
+     },
+     "gbuffer: classify": {
+      "med": 0.1964,
+      "p10": 0.1319,
+      "p90": 0.4832
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0048,
+      "p10": 0.003,
+      "p90": 0.0711
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0034,
+      "p10": 0.0027,
+      "p90": 0.0142
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.238,
+      "p10": 0.1506,
+      "p90": 0.4615
+     },
+     "gbuffer: intersect": {
+      "med": 1.2809,
+      "p10": 0.9757,
+      "p90": 1.6294
+     },
+     "gbuffer: miss args": {
+      "med": 0.0041,
+      "p10": 0.003,
+      "p90": 0.0282
+     },
+     "gbuffer: rt begin": {
+      "med": 0.004,
+      "p10": 0.0031,
+      "p90": 0.0133
+     },
+     "gbuffer: rt trace": {
+      "med": 1.0048,
+      "p10": 0.8739,
+      "p90": 2.3078
+     },
+     "signal": {
+      "med": 0.3522,
+      "p10": 0.217,
+      "p90": 1.6641
+     },
+     "signal: denoise prepare": {
+      "med": 0.0784,
+      "p10": 0.048,
+      "p90": 0.227
+     },
+     "signal: denoise reproject": {
+      "med": 0.7622,
+      "p10": 0.5728,
+      "p90": 2.1712
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5494,
+      "p10": 0.3693,
+      "p90": 2.0023
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.7232,
+      "p10": 0.5187,
+      "p90": 1.0599
+     },
+     "signal: denoise total": {
+      "med": 2.3987,
+      "p10": 2.0001,
+      "p90": 3.8665
+     },
+     "composite": {
+      "med": 0.91,
+      "p10": 0.6172,
+      "p90": 2.606
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1994,
+      "p10": 0.1442,
+      "p90": 0.4945
+     },
+     "composite: aa depthClip": {
+      "med": 0.1937,
+      "p10": 0.1202,
+      "p90": 0.457
+     },
+     "composite: aa exposure": {
+      "med": 0.102,
+      "p10": 0.0872,
+      "p90": 0.1142
+     },
+     "composite: aa shadingChange": {
+      "med": 0.244,
+      "p10": 0.1997,
+      "p90": 0.4336
+     },
+     "composite: aa accumulate": {
+      "med": 0.9377,
+      "p10": 0.5709,
+      "p90": 2.2307
+     },
+     "composite: aa blit": {
+      "med": 0.1281,
+      "p10": 0.0695,
+      "p90": 0.3985
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.419,
+      "p10": 0.3904,
+      "p90": 0.5251
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2144,
+      "p10": 0.1458,
+      "p90": 0.3116
+     },
+     "gbuffer: classify": {
+      "med": 0.1494,
+      "p10": 0.1293,
+      "p90": 0.2922
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0032,
+      "p10": 0.003,
+      "p90": 0.0076
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0028,
+      "p10": 0.0027,
+      "p90": 0.0037
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2254,
+      "p10": 0.2019,
+      "p90": 0.3287
+     },
+     "gbuffer: intersect": {
+      "med": 1.0309,
+      "p10": 0.9537,
+      "p90": 1.6615
+     },
+     "gbuffer: miss args": {
+      "med": 0.0032,
+      "p10": 0.0029,
+      "p90": 0.014
+     },
+     "gbuffer: rt begin": {
+      "med": 0.0033,
+      "p10": 0.0032,
+      "p90": 0.0117
+     },
+     "gbuffer: rt trace": {
+      "med": 0.921,
+      "p10": 0.8301,
+      "p90": 1.1366
+     },
+     "signal": {
+      "med": 0.2394,
+      "p10": 0.2132,
+      "p90": 0.3875
+     },
+     "signal: denoise prepare": {
+      "med": 0.0489,
+      "p10": 0.0471,
+      "p90": 0.0975
+     },
+     "signal: denoise reproject": {
+      "med": 0.5744,
+      "p10": 0.5324,
+      "p90": 1.0149
+     },
+     "signal: denoise prefilter": {
+      "med": 0.3445,
+      "p10": 0.321,
+      "p90": 0.6042
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.5063,
+      "p10": 0.479,
+      "p90": 0.7127
+     },
+     "signal: denoise total": {
+      "med": 1.4826,
+      "p10": 1.3799,
+      "p90": 2.5654
+     },
+     "composite": {
+      "med": 0.6492,
+      "p10": 0.5975,
+      "p90": 1.2947
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1426,
+      "p10": 0.1346,
+      "p90": 0.5265
+     },
+     "composite: aa depthClip": {
+      "med": 0.1224,
+      "p10": 0.1156,
+      "p90": 0.2395
+     },
+     "composite: aa exposure": {
+      "med": 0.0915,
+      "p10": 0.0859,
+      "p90": 0.1124
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2036,
+      "p10": 0.193,
+      "p90": 0.329
+     },
+     "composite: aa accumulate": {
+      "med": 0.5833,
+      "p10": 0.5266,
+      "p90": 0.9231
+     },
+     "composite: aa blit": {
+      "med": 0.0703,
+      "p10": 0.0659,
+      "p90": 0.235
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 0.349,
+      "p10": 0.3435,
+      "p90": 0.5415
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.18,
+      "p10": 0.1057,
+      "p90": 0.2224
+     },
+     "gbuffer: classify": {
+      "med": 0.1465,
+      "p10": 0.112,
+      "p90": 0.3233
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0028,
+      "p10": 0.0027,
+      "p90": 0.0084
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0026,
+      "p10": 0.0025,
+      "p90": 0.0036
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.1903,
+      "p10": 0.1758,
+      "p90": 0.2627
+     },
+     "gbuffer: intersect": {
+      "med": 0.8752,
+      "p10": 0.8376,
+      "p90": 1.2293
+     },
+     "gbuffer: miss args": {
+      "med": 0.0027,
+      "p10": 0.0026,
+      "p90": 0.0041
+     },
+     "gbuffer: rt begin": {
+      "med": 0.003,
+      "p10": 0.0028,
+      "p90": 0.0065
+     },
+     "gbuffer: rt trace": {
+      "med": 0.7731,
+      "p10": 0.743,
+      "p90": 0.8616
+     },
+     "signal": {
+      "med": 0.2047,
+      "p10": 0.184,
+      "p90": 0.3667
+     },
+     "signal: denoise prepare": {
+      "med": 0.0448,
+      "p10": 0.043,
+      "p90": 0.2084
+     },
+     "signal: denoise reproject": {
+      "med": 0.4875,
+      "p10": 0.4666,
+      "p90": 0.7774
+     },
+     "signal: denoise prefilter": {
+      "med": 0.2897,
+      "p10": 0.286,
+      "p90": 0.5656
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4255,
+      "p10": 0.4115,
+      "p90": 0.6536
+     },
+     "signal: denoise total": {
+      "med": 1.29,
+      "p10": 1.2117,
+      "p90": 2.0433
+     },
+     "composite": {
+      "med": 0.5683,
+      "p10": 0.5434,
+      "p90": 0.9123
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1361,
+      "p10": 0.1298,
+      "p90": 0.2634
+     },
+     "composite: aa depthClip": {
+      "med": 0.118,
+      "p10": 0.1128,
+      "p90": 0.2455
+     },
+     "composite: aa exposure": {
+      "med": 0.0791,
+      "p10": 0.0782,
+      "p90": 0.0972
+     },
+     "composite: aa shadingChange": {
+      "med": 0.1879,
+      "p10": 0.182,
+      "p90": 0.2648
+     },
+     "composite: aa accumulate": {
+      "med": 0.4739,
+      "p10": 0.4614,
+      "p90": 0.7156
+     },
+     "composite: aa blit": {
+      "med": 0.0636,
+      "p10": 0.0615,
+      "p90": 0.1455
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "showcase carConcept A (T46)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.5593,
+      "p10": 0.8007,
+      "p90": 2.6898
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2708,
+      "p10": 0.2428,
+      "p90": 0.4634
+     },
+     "gbuffer: classify": {
+      "med": 0.1862,
+      "p10": 0.1703,
+      "p90": 0.4458
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0558,
+      "p10": 0.0047,
+      "p90": 0.2522
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0034,
+      "p10": 0.0033,
+      "p90": 0.006
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2852,
+      "p10": 0.2797,
+      "p90": 0.3858
+     },
+     "gbuffer: intersect": {
+      "med": 0.6724,
+      "p10": 0.6177,
+      "p90": 1.0086
+     },
+     "gbuffer: miss args": {
+      "med": 0.0038,
+      "p10": 0.0034,
+      "p90": 0.0136
+     },
+     "signal": {
+      "med": 0.2648,
+      "p10": 0.2253,
+      "p90": 0.512
+     },
+     "signal: denoise prepare": {
+      "med": 0.0619,
+      "p10": 0.0568,
+      "p90": 0.3698
+     },
+     "signal: denoise reproject": {
+      "med": 1.0943,
+      "p10": 0.9976,
+      "p90": 1.5034
+     },
+     "signal: denoise prefilter": {
+      "med": 0.8701,
+      "p10": 0.7012,
+      "p90": 1.6384
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 1.0142,
+      "p10": 0.8502,
+      "p90": 1.4685
+     },
+     "signal: denoise total": {
+      "med": 3.3432,
+      "p10": 2.614,
+      "p90": 5.4937
+     },
+     "composite": {
+      "med": 1.3631,
+      "p10": 1.2167,
+      "p90": 2.5873
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1844,
+      "p10": 0.1533,
+      "p90": 0.5621
+     },
+     "composite: aa depthClip": {
+      "med": 0.1547,
+      "p10": 0.1329,
+      "p90": 0.2932
+     },
+     "composite: aa exposure": {
+      "med": 0.1102,
+      "p10": 0.1027,
+      "p90": 0.1416
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2463,
+      "p10": 0.2269,
+      "p90": 0.4013
+     },
+     "composite: aa accumulate": {
+      "med": 0.7509,
+      "p10": 0.6856,
+      "p90": 2.6645
+     },
+     "composite: aa blit": {
+      "med": 0.086,
+      "p10": 0.0799,
+      "p90": 0.2772
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.0379,
+      "p10": 0.6032,
+      "p90": 1.3626
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.191,
+      "p10": 0.1822,
+      "p90": 0.2027
+     },
+     "gbuffer: classify": {
+      "med": 0.127,
+      "p10": 0.1183,
+      "p90": 0.2758
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0293,
+      "p10": 0.003,
+      "p90": 0.1491
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0027,
+      "p10": 0.0025,
+      "p90": 0.0029
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2076,
+      "p10": 0.1942,
+      "p90": 0.223
+     },
+     "gbuffer: intersect": {
+      "med": 0.4652,
+      "p10": 0.4345,
+      "p90": 0.6417
+     },
+     "gbuffer: miss args": {
+      "med": 0.0028,
+      "p10": 0.0026,
+      "p90": 0.0121
+     },
+     "signal": {
+      "med": 0.1753,
+      "p10": 0.1622,
+      "p90": 0.379
+     },
+     "signal: denoise prepare": {
+      "med": 0.0461,
+      "p10": 0.0446,
+      "p90": 0.1144
+     },
+     "signal: denoise reproject": {
+      "med": 0.7434,
+      "p10": 0.6931,
+      "p90": 0.9847
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5356,
+      "p10": 0.501,
+      "p90": 0.7242
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.6318,
+      "p10": 0.5896,
+      "p90": 0.8533
+     },
+     "signal: denoise total": {
+      "med": 2.0138,
+      "p10": 1.8414,
+      "p90": 2.4737
+     },
+     "composite": {
+      "med": 0.9223,
+      "p10": 0.8734,
+      "p90": 1.219
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1414,
+      "p10": 0.134,
+      "p90": 0.2715
+     },
+     "composite: aa depthClip": {
+      "med": 0.1254,
+      "p10": 0.1171,
+      "p90": 0.2188
+     },
+     "composite: aa exposure": {
+      "med": 0.0844,
+      "p10": 0.08,
+      "p90": 0.104
+     },
+     "composite: aa shadingChange": {
+      "med": 0.195,
+      "p10": 0.1874,
+      "p90": 0.2957
+     },
+     "composite: aa accumulate": {
+      "med": 0.5065,
+      "p10": 0.4728,
+      "p90": 0.7554
+     },
+     "composite: aa blit": {
+      "med": 0.0646,
+      "p10": 0.0618,
+      "p90": 0.179
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.172,
+      "p10": 0.7427,
+      "p90": 2.189
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2305,
+      "p10": 0.1104,
+      "p90": 0.2888
+     },
+     "gbuffer: classify": {
+      "med": 0.1473,
+      "p10": 0.1385,
+      "p90": 0.3392
+     },
+     "gbuffer: blue noise": {
+      "med": 0.007,
+      "p10": 0.0033,
+      "p90": 0.0997
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0028,
+      "p90": 0.0043
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2398,
+      "p10": 0.2109,
+      "p90": 0.3341
+     },
+     "gbuffer: intersect": {
+      "med": 0.5434,
+      "p10": 0.526,
+      "p90": 0.7891
+     },
+     "gbuffer: miss args": {
+      "med": 0.0035,
+      "p10": 0.0032,
+      "p90": 0.0082
+     },
+     "signal": {
+      "med": 0.2089,
+      "p10": 0.1875,
+      "p90": 0.4578
+     },
+     "signal: denoise prepare": {
+      "med": 0.0534,
+      "p10": 0.05,
+      "p90": 0.2725
+     },
+     "signal: denoise reproject": {
+      "med": 0.9149,
+      "p10": 0.8365,
+      "p90": 1.3081
+     },
+     "signal: denoise prefilter": {
+      "med": 0.6474,
+      "p10": 0.5904,
+      "p90": 1.0199
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.7679,
+      "p10": 0.7227,
+      "p90": 1.0569
+     },
+     "signal: denoise total": {
+      "med": 2.3693,
+      "p10": 2.2215,
+      "p90": 3.3135
+     },
+     "composite": {
+      "med": 1.0744,
+      "p10": 0.9955,
+      "p90": 1.9424
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1545,
+      "p10": 0.1423,
+      "p90": 0.3407
+     },
+     "composite: aa depthClip": {
+      "med": 0.1347,
+      "p10": 0.1236,
+      "p90": 0.3527
+     },
+     "composite: aa exposure": {
+      "med": 0.0933,
+      "p10": 0.0905,
+      "p90": 0.1148
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2209,
+      "p10": 0.2055,
+      "p90": 0.3155
+     },
+     "composite: aa accumulate": {
+      "med": 0.6037,
+      "p10": 0.556,
+      "p90": 0.9358
+     },
+     "composite: aa blit": {
+      "med": 0.0745,
+      "p10": 0.0704,
+      "p90": 0.3657
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "showcase carConcept B (T44)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.2883,
+      "p10": 0.7311,
+      "p90": 2.601
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2157,
+      "p10": 0.1435,
+      "p90": 0.3643
+     },
+     "gbuffer: classify": {
+      "med": 0.235,
+      "p10": 0.1352,
+      "p90": 0.473
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0152,
+      "p10": 0.0036,
+      "p90": 0.08
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0031,
+      "p10": 0.0027,
+      "p90": 0.009
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2239,
+      "p10": 0.1987,
+      "p90": 0.3076
+     },
+     "gbuffer: intersect": {
+      "med": 0.5747,
+      "p10": 0.4945,
+      "p90": 0.7977
+     },
+     "gbuffer: miss args": {
+      "med": 0.0037,
+      "p10": 0.003,
+      "p90": 0.0164
+     },
+     "signal": {
+      "med": 0.2498,
+      "p10": 0.1982,
+      "p90": 1.6256
+     },
+     "signal: denoise prepare": {
+      "med": 0.0587,
+      "p10": 0.0487,
+      "p90": 0.1544
+     },
+     "signal: denoise reproject": {
+      "med": 0.89,
+      "p10": 0.7892,
+      "p90": 2.3913
+     },
+     "signal: denoise prefilter": {
+      "med": 0.7574,
+      "p10": 0.5667,
+      "p90": 2.158
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.8477,
+      "p10": 0.6734,
+      "p90": 1.3422
+     },
+     "signal: denoise total": {
+      "med": 3.0856,
+      "p10": 2.0851,
+      "p90": 4.524
+     },
+     "composite": {
+      "med": 0.8657,
+      "p10": 0.6815,
+      "p90": 3.6409
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1799,
+      "p10": 0.1416,
+      "p90": 0.5741
+     },
+     "composite: aa depthClip": {
+      "med": 0.1351,
+      "p10": 0.1238,
+      "p90": 0.461
+     },
+     "composite: aa exposure": {
+      "med": 0.0922,
+      "p10": 0.0863,
+      "p90": 0.1157
+     },
+     "composite: aa shadingChange": {
+      "med": 0.212,
+      "p10": 0.1967,
+      "p90": 0.2941
+     },
+     "composite: aa accumulate": {
+      "med": 0.6253,
+      "p10": 0.5417,
+      "p90": 1.0718
+     },
+     "composite: aa blit": {
+      "med": 0.0766,
+      "p10": 0.0663,
+      "p90": 0.4336
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.4049,
+      "p10": 0.8606,
+      "p90": 2.2089
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2706,
+      "p10": 0.2232,
+      "p90": 0.3455
+     },
+     "gbuffer: classify": {
+      "med": 0.1734,
+      "p10": 0.166,
+      "p90": 0.3407
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0365,
+      "p10": 0.0058,
+      "p90": 0.1155
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0033,
+      "p10": 0.0031,
+      "p90": 0.0051
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2792,
+      "p10": 0.2558,
+      "p90": 0.3337
+     },
+     "gbuffer: intersect": {
+      "med": 0.6721,
+      "p10": 0.6066,
+      "p90": 0.9318
+     },
+     "gbuffer: miss args": {
+      "med": 0.0036,
+      "p10": 0.0033,
+      "p90": 0.0321
+     },
+     "signal": {
+      "med": 0.2951,
+      "p10": 0.2493,
+      "p90": 0.4355
+     },
+     "signal: denoise prepare": {
+      "med": 0.0584,
+      "p10": 0.0569,
+      "p90": 0.2825
+     },
+     "signal: denoise reproject": {
+      "med": 0.9989,
+      "p10": 0.9493,
+      "p90": 1.4442
+     },
+     "signal: denoise prefilter": {
+      "med": 0.7038,
+      "p10": 0.6499,
+      "p90": 1.0835
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.8511,
+      "p10": 0.7942,
+      "p90": 1.3723
+     },
+     "signal: denoise total": {
+      "med": 2.7719,
+      "p10": 2.5416,
+      "p90": 3.8899
+     },
+     "composite": {
+      "med": 0.823,
+      "p10": 0.7596,
+      "p90": 1.311
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1541,
+      "p10": 0.1487,
+      "p90": 0.4234
+     },
+     "composite: aa depthClip": {
+      "med": 0.1332,
+      "p10": 0.127,
+      "p90": 0.2452
+     },
+     "composite: aa exposure": {
+      "med": 0.1025,
+      "p10": 0.0987,
+      "p90": 0.13
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2255,
+      "p10": 0.2124,
+      "p90": 0.3077
+     },
+     "composite: aa accumulate": {
+      "med": 0.6843,
+      "p10": 0.6296,
+      "p90": 1.0417
+     },
+     "composite: aa blit": {
+      "med": 0.0789,
+      "p10": 0.0749,
+      "p90": 0.2255
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.124,
+      "p10": 0.7748,
+      "p90": 1.6904
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2013,
+      "p10": 0.0974,
+      "p90": 0.2823
+     },
+     "gbuffer: classify": {
+      "med": 0.2256,
+      "p10": 0.1264,
+      "p90": 0.3848
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0135,
+      "p10": 0.0031,
+      "p90": 0.1195
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0028,
+      "p10": 0.0025,
+      "p90": 0.0036
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2162,
+      "p10": 0.2036,
+      "p90": 0.3282
+     },
+     "gbuffer: intersect": {
+      "med": 0.5224,
+      "p10": 0.4806,
+      "p90": 0.7609
+     },
+     "gbuffer: miss args": {
+      "med": 0.0029,
+      "p10": 0.0027,
+      "p90": 0.02
+     },
+     "signal": {
+      "med": 0.2078,
+      "p10": 0.187,
+      "p90": 0.3263
+     },
+     "signal: denoise prepare": {
+      "med": 0.0488,
+      "p10": 0.0468,
+      "p90": 0.175
+     },
+     "signal: denoise reproject": {
+      "med": 0.7894,
+      "p10": 0.7382,
+      "p90": 1.1264
+     },
+     "signal: denoise prefilter": {
+      "med": 0.585,
+      "p10": 0.5337,
+      "p90": 0.9266
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.681,
+      "p10": 0.6309,
+      "p90": 1.0739
+     },
+     "signal: denoise total": {
+      "med": 2.1301,
+      "p10": 1.9569,
+      "p90": 3.1544
+     },
+     "composite": {
+      "med": 0.74,
+      "p10": 0.6689,
+      "p90": 1.0614
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1493,
+      "p10": 0.1404,
+      "p90": 0.3781
+     },
+     "composite: aa depthClip": {
+      "med": 0.1306,
+      "p10": 0.1197,
+      "p90": 0.2767
+     },
+     "composite: aa exposure": {
+      "med": 0.089,
+      "p10": 0.0833,
+      "p90": 0.1207
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2116,
+      "p10": 0.1929,
+      "p90": 0.3228
+     },
+     "composite: aa accumulate": {
+      "med": 0.5428,
+      "p10": 0.5075,
+      "p90": 0.8421
+     },
+     "composite: aa blit": {
+      "med": 0.0696,
+      "p10": 0.0647,
+      "p90": 0.273
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "showcase sponza A (T46)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 5.441,
+      "p10": 3.1072,
+      "p90": 9.6027
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.4582,
+      "p10": 0.3365,
+      "p90": 0.7114
+     },
+     "gbuffer: classify": {
+      "med": 0.5168,
+      "p10": 0.278,
+      "p90": 1.1461
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0103,
+      "p10": 0.0054,
+      "p90": 0.0453
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0065,
+      "p10": 0.0041,
+      "p90": 0.047
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.4769,
+      "p10": 0.3605,
+      "p90": 0.7941
+     },
+     "gbuffer: intersect": {
+      "med": 0.6903,
+      "p10": 0.5649,
+      "p90": 0.8628
+     },
+     "gbuffer: miss args": {
+      "med": 0.0077,
+      "p10": 0.0045,
+      "p90": 0.0244
+     },
+     "signal": {
+      "med": 1.3385,
+      "p10": 0.7732,
+      "p90": 3.6433
+     },
+     "signal: denoise prepare": {
+      "med": 0.346,
+      "p10": 0.1875,
+      "p90": 2.991
+     },
+     "signal: denoise reproject": {
+      "med": 1.035,
+      "p10": 0.7732,
+      "p90": 1.5315
+     },
+     "signal: denoise prefilter": {
+      "med": 1.1995,
+      "p10": 0.8092,
+      "p90": 2.7458
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 1.2535,
+      "p10": 0.8387,
+      "p90": 1.7593
+     },
+     "signal: denoise total": {
+      "med": 4.2334,
+      "p10": 3.4359,
+      "p90": 6.4144
+     },
+     "composite": {
+      "med": 6.3283,
+      "p10": 5.059,
+      "p90": 9.768
+     },
+     "composite: aa reconstruct": {
+      "med": 0.5439,
+      "p10": 0.2572,
+      "p90": 2.9288
+     },
+     "composite: aa depthClip": {
+      "med": 0.2547,
+      "p10": 0.1474,
+      "p90": 0.6233
+     },
+     "composite: aa exposure": {
+      "med": 0.1454,
+      "p10": 0.1211,
+      "p90": 0.1662
+     },
+     "composite: aa shadingChange": {
+      "med": 0.4616,
+      "p10": 0.3279,
+      "p90": 0.7952
+     },
+     "composite: aa accumulate": {
+      "med": 1.5526,
+      "p10": 1.0591,
+      "p90": 3.812
+     },
+     "composite: aa blit": {
+      "med": 0.2533,
+      "p10": 0.1366,
+      "p90": 0.7689
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.8206,
+      "p10": 1.6973,
+      "p90": 2.5696
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.215,
+      "p10": 0.104,
+      "p90": 0.2994
+     },
+     "gbuffer: classify": {
+      "med": 0.183,
+      "p10": 0.1222,
+      "p90": 0.3155
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0031,
+      "p10": 0.0029,
+      "p90": 0.0199
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0027,
+      "p10": 0.0025,
+      "p90": 0.0096
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2227,
+      "p10": 0.2084,
+      "p90": 0.3258
+     },
+     "gbuffer: intersect": {
+      "med": 0.3702,
+      "p10": 0.3256,
+      "p90": 0.4757
+     },
+     "gbuffer: miss args": {
+      "med": 0.003,
+      "p10": 0.0027,
+      "p90": 0.005
+     },
+     "signal": {
+      "med": 0.4838,
+      "p10": 0.3892,
+      "p90": 0.8917
+     },
+     "signal: denoise prepare": {
+      "med": 0.1543,
+      "p10": 0.1229,
+      "p90": 0.299
+     },
+     "signal: denoise reproject": {
+      "med": 0.4907,
+      "p10": 0.4383,
+      "p90": 0.8904
+     },
+     "signal: denoise prefilter": {
+      "med": 0.449,
+      "p10": 0.4202,
+      "p90": 0.7012
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.427,
+      "p10": 0.3989,
+      "p90": 0.7976
+     },
+     "signal: denoise total": {
+      "med": 1.6853,
+      "p10": 1.4404,
+      "p90": 2.4767
+     },
+     "composite": {
+      "med": 2.5808,
+      "p10": 2.2629,
+      "p90": 3.5282
+     },
+     "composite: aa reconstruct": {
+      "med": 0.161,
+      "p10": 0.1437,
+      "p90": 0.5905
+     },
+     "composite: aa depthClip": {
+      "med": 0.1404,
+      "p10": 0.1284,
+      "p90": 0.2984
+     },
+     "composite: aa exposure": {
+      "med": 0.0915,
+      "p10": 0.0842,
+      "p90": 0.1223
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2383,
+      "p10": 0.2148,
+      "p90": 0.3859
+     },
+     "composite: aa accumulate": {
+      "med": 0.5889,
+      "p10": 0.5077,
+      "p90": 0.9931
+     },
+     "composite: aa blit": {
+      "med": 0.0896,
+      "p10": 0.0802,
+      "p90": 0.3513
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 2.1644,
+      "p10": 2.0404,
+      "p90": 3.1942
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2561,
+      "p10": 0.1508,
+      "p90": 0.3979
+     },
+     "gbuffer: classify": {
+      "med": 0.2155,
+      "p10": 0.1481,
+      "p90": 0.4196
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0036,
+      "p10": 0.0033,
+      "p90": 0.0146
+     },
+     "gbuffer: indirect args": {
+      "med": 0.003,
+      "p10": 0.0029,
+      "p90": 0.0082
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2853,
+      "p10": 0.2562,
+      "p90": 0.6376
+     },
+     "gbuffer: intersect": {
+      "med": 0.4139,
+      "p10": 0.3814,
+      "p90": 0.639
+     },
+     "gbuffer: miss args": {
+      "med": 0.0034,
+      "p10": 0.0032,
+      "p90": 0.0154
+     },
+     "signal": {
+      "med": 0.5333,
+      "p10": 0.4622,
+      "p90": 0.9104
+     },
+     "signal: denoise prepare": {
+      "med": 0.1657,
+      "p10": 0.1357,
+      "p90": 0.3821
+     },
+     "signal: denoise reproject": {
+      "med": 0.534,
+      "p10": 0.5155,
+      "p90": 1.0411
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5142,
+      "p10": 0.5014,
+      "p90": 0.8836
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4896,
+      "p10": 0.4773,
+      "p90": 0.9873
+     },
+     "signal: denoise total": {
+      "med": 1.7721,
+      "p10": 1.6297,
+      "p90": 3.1901
+     },
+     "composite": {
+      "med": 2.8175,
+      "p10": 2.7078,
+      "p90": 4.2137
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1691,
+      "p10": 0.1602,
+      "p90": 0.8167
+     },
+     "composite: aa depthClip": {
+      "med": 0.1572,
+      "p10": 0.1424,
+      "p90": 0.3485
+     },
+     "composite: aa exposure": {
+      "med": 0.1009,
+      "p10": 0.0974,
+      "p90": 0.1277
+     },
+     "composite: aa shadingChange": {
+      "med": 0.243,
+      "p10": 0.2316,
+      "p90": 0.3792
+     },
+     "composite: aa accumulate": {
+      "med": 0.6304,
+      "p10": 0.5985,
+      "p90": 1.0677
+     },
+     "composite: aa blit": {
+      "med": 0.09,
+      "p10": 0.0848,
+      "p90": 0.2708
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "showcase sponza B (T44)": [
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 1.7401,
+      "p10": 1.6526,
+      "p90": 2.032
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.1892,
+      "p10": 0.0935,
+      "p90": 0.2793
+     },
+     "gbuffer: classify": {
+      "med": 0.2227,
+      "p10": 0.1262,
+      "p90": 0.2787
+     },
+     "gbuffer: blue noise": {
+      "med": 0.003,
+      "p10": 0.0027,
+      "p90": 0.0083
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0026,
+      "p10": 0.0024,
+      "p90": 0.0043
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2135,
+      "p10": 0.1972,
+      "p90": 0.2515
+     },
+     "gbuffer: intersect": {
+      "med": 0.3445,
+      "p10": 0.3154,
+      "p90": 0.4544
+     },
+     "gbuffer: miss args": {
+      "med": 0.0028,
+      "p10": 0.0026,
+      "p90": 0.0269
+     },
+     "signal": {
+      "med": 0.473,
+      "p10": 0.409,
+      "p90": 0.6656
+     },
+     "signal: denoise prepare": {
+      "med": 0.1414,
+      "p10": 0.1271,
+      "p90": 0.2804
+     },
+     "signal: denoise reproject": {
+      "med": 0.4339,
+      "p10": 0.402,
+      "p90": 0.7202
+     },
+     "signal: denoise prefilter": {
+      "med": 0.4282,
+      "p10": 0.4,
+      "p90": 0.6272
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4082,
+      "p10": 0.3822,
+      "p90": 0.6107
+     },
+     "signal: denoise total": {
+      "med": 1.4704,
+      "p10": 1.3334,
+      "p90": 2.1206
+     },
+     "composite": {
+      "med": 1.0432,
+      "p10": 1.0027,
+      "p90": 1.5785
+     },
+     "composite: aa reconstruct": {
+      "med": 0.16,
+      "p10": 0.149,
+      "p90": 0.1811
+     },
+     "composite: aa depthClip": {
+      "med": 0.1382,
+      "p10": 0.1332,
+      "p90": 0.2069
+     },
+     "composite: aa exposure": {
+      "med": 0.0862,
+      "p10": 0.0829,
+      "p90": 0.1024
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2325,
+      "p10": 0.2221,
+      "p90": 0.3548
+     },
+     "composite: aa accumulate": {
+      "med": 0.5097,
+      "p10": 0.475,
+      "p90": 0.6873
+     },
+     "composite: aa blit": {
+      "med": 0.0853,
+      "p10": 0.0799,
+      "p90": 0.1128
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 2.0148,
+      "p10": 1.9201,
+      "p90": 2.5357
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.2461,
+      "p10": 0.111,
+      "p90": 0.3088
+     },
+     "gbuffer: classify": {
+      "med": 0.2216,
+      "p10": 0.1478,
+      "p90": 0.3813
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0037,
+      "p10": 0.0035,
+      "p90": 0.0163
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0029,
+      "p10": 0.0028,
+      "p90": 0.0054
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.2601,
+      "p10": 0.2312,
+      "p90": 0.3938
+     },
+     "gbuffer: intersect": {
+      "med": 0.3912,
+      "p10": 0.3655,
+      "p90": 0.4468
+     },
+     "gbuffer: miss args": {
+      "med": 0.0032,
+      "p10": 0.003,
+      "p90": 0.0125
+     },
+     "signal": {
+      "med": 0.5212,
+      "p10": 0.4694,
+      "p90": 0.7391
+     },
+     "signal: denoise prepare": {
+      "med": 0.1367,
+      "p10": 0.125,
+      "p90": 0.2869
+     },
+     "signal: denoise reproject": {
+      "med": 0.518,
+      "p10": 0.4819,
+      "p90": 0.8354
+     },
+     "signal: denoise prefilter": {
+      "med": 0.5055,
+      "p10": 0.4722,
+      "p90": 0.7166
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.4813,
+      "p10": 0.4504,
+      "p90": 0.733
+     },
+     "signal: denoise total": {
+      "med": 1.696,
+      "p10": 1.5416,
+      "p90": 2.5837
+     },
+     "composite": {
+      "med": 1.1314,
+      "p10": 1.0719,
+      "p90": 1.3269
+     },
+     "composite: aa reconstruct": {
+      "med": 0.1599,
+      "p10": 0.1529,
+      "p90": 0.2889
+     },
+     "composite: aa depthClip": {
+      "med": 0.1396,
+      "p10": 0.1318,
+      "p90": 0.1581
+     },
+     "composite: aa exposure": {
+      "med": 0.0983,
+      "p10": 0.0942,
+      "p90": 0.1033
+     },
+     "composite: aa shadingChange": {
+      "med": 0.2382,
+      "p10": 0.2302,
+      "p90": 0.387
+     },
+     "composite: aa accumulate": {
+      "med": 0.6299,
+      "p10": 0.5837,
+      "p90": 0.9081
+     },
+     "composite: aa blit": {
+      "med": 0.0884,
+      "p10": 0.0838,
+      "p90": 0.3731
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "frames": 40,
+    "ms": {
+     "gbuffer": {
+      "med": 2.7277,
+      "p10": 2.2124,
+      "p90": 3.4842
+     },
+     "gbuffer: depth downsample": {
+      "med": 0.3822,
+      "p10": 0.2545,
+      "p90": 0.5658
+     },
+     "gbuffer: classify": {
+      "med": 0.2878,
+      "p10": 0.1687,
+      "p90": 0.4362
+     },
+     "gbuffer: blue noise": {
+      "med": 0.0081,
+      "p10": 0.0035,
+      "p90": 0.0517
+     },
+     "gbuffer: indirect args": {
+      "med": 0.0046,
+      "p10": 0.003,
+      "p90": 0.0172
+     },
+     "gbuffer: hit colour pyramid": {
+      "med": 0.3712,
+      "p10": 0.2728,
+      "p90": 0.5344
+     },
+     "gbuffer: intersect": {
+      "med": 0.5015,
+      "p10": 0.4258,
+      "p90": 0.6734
+     },
+     "gbuffer: miss args": {
+      "med": 0.0041,
+      "p10": 0.0032,
+      "p90": 0.0169
+     },
+     "signal": {
+      "med": 0.8669,
+      "p10": 0.6881,
+      "p90": 1.1069
+     },
+     "signal: denoise prepare": {
+      "med": 0.339,
+      "p10": 0.2161,
+      "p90": 0.5112
+     },
+     "signal: denoise reproject": {
+      "med": 0.8651,
+      "p10": 0.657,
+      "p90": 1.1122
+     },
+     "signal: denoise prefilter": {
+      "med": 0.7519,
+      "p10": 0.5991,
+      "p90": 0.8957
+     },
+     "signal: denoise resolve_temporal": {
+      "med": 0.7396,
+      "p10": 0.5777,
+      "p90": 0.9394
+     },
+     "signal: denoise total": {
+      "med": 2.6905,
+      "p10": 2.356,
+      "p90": 3.3179
+     },
+     "composite": {
+      "med": 1.9424,
+      "p10": 1.4405,
+      "p90": 2.9562
+     },
+     "composite: aa reconstruct": {
+      "med": 0.3409,
+      "p10": 0.2,
+      "p90": 0.4773
+     },
+     "composite: aa depthClip": {
+      "med": 0.2219,
+      "p10": 0.1645,
+      "p90": 0.3603
+     },
+     "composite: aa exposure": {
+      "med": 0.119,
+      "p10": 0.1054,
+      "p90": 0.143
+     },
+     "composite: aa shadingChange": {
+      "med": 0.3649,
+      "p10": 0.2913,
+      "p90": 0.4411
+     },
+     "composite: aa accumulate": {
+      "med": 0.9249,
+      "p10": 0.7531,
+      "p90": 1.2288
+     },
+     "composite: aa blit": {
+      "med": 0.195,
+      "p10": 0.1337,
+      "p90": 0.3692
+     }
+    },
+    "gpuErrors": []
+   }
+  ]
+ }
+}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- three: a denoised `HybridReflections` frame looks the probes up once instead of twice. The signal pass writes the
+  probe term to a second target (`signalTarget.textures[1]`, rgba32float), and composites from `hybrid.composite()`
+  read it where the denoiser ran (new `screenSpaceComposite` option `denoisedProbeSpecular`). The composite pass at
+  1080p on an M5 Pro: 0.06-0.25 ms faster on the example scenes, Sponza (seven probes) 2.8 -> 1.1 ms. Pixels are
+  unchanged (at most a handful of pixels by 1-2 / 255 from float rounding). Without a denoiser nothing changes.
 - Core: the screen-space tracer and the ray-traced pass can write into textures the caller allocates
   (`createScreenSpaceReflections(device, { outputs: { radiance, hitDistance, confidence } })`, type
   `ScreenSpaceReflectionsOutputTargets`; `createTracedReflections(device, { source })`), checked for size, format and
