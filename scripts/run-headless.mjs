@@ -7,6 +7,7 @@
 //   pnpm check -- --only scenes      # run one section (probes | bc6h | scenes | regressions | sssr-core | ssr | hybrid | ssr-rt | babylon | ssr-rt-builders (alias ssr-rt-bvh) | pixi3d | probe-core | probe-bench | ssr-bench | nrc | showcase | showcase-compare | quickstart | r3f | bench | probe-layouts)
 //   pnpm check -- --only catalog [--thumbs] [--pages a,b]   # W92: every page in examples/catalog.ts loads, renders, logs no error; --thumbs writes the card images
 //   pnpm check -- --only engines     # W96: engines/three, r3f, babylon and core side by side at the same views (ENGINE_VIEWS, ENGINE_PAGES, ENGINE_FRAMES)
+//   pnpm check -- --only reflection-motion       # W131 (T7): the upscaler's reflection motion, smear in an orbit per mode (RM_SCENES / RM_CONFIGS, scripts/reflection-motion.mjs)
 //   pnpm check -- --only flicker                 # W85 (T1): the X0 flicker metrics per scene x config (FLICKER_SCENES / FLICKER_CONFIGS / FLICKER_LABEL, scripts/flicker.mjs)
 //   pnpm check -- --only ssr-exp-metrics         # X0 (W70): the experiment metrics smoke (examples/shared/metrics); ssr-exp-baseline = the full baseline (scripts/ssr-exp.mjs)
 //   pnpm check -- --only halo-options            # W52: the halo options (visibility ray on screen, lobe filter where hits mix, re-shade occlusion)
@@ -44,6 +45,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ssrExpBaseline, ssrExpMetricsSmoke, ssrExpRun } from './ssr-exp.mjs'; // X0 (W70)
 import { flicker } from './flicker.mjs'; // W85 (T1): the flicker section
+import { reflectionMotion } from './reflection-motion.mjs'; // W131 (T7): reflection-aware motion for the upscaler
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -63,7 +65,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * hang is caught in the section it happens in, which the message names. The measurement modes keep
  * their hour. CHECK_SECTION_BUDGET_MS overrides every budget (to test the time-out path).
  */
-const LONG_RUN = probeBenchFull || ssrBenchFull || mirrorBiasFull || ['probe-layouts-measure', 'probe-bindings-measure', 'probe-lookup-cost', 'probe-lookup-ab', 'probe-lookup-parity', 'ssr-exp-baseline', 'ssr-exp-grazing', 'compare-readout'].includes(only);
+const LONG_RUN = probeBenchFull || ssrBenchFull || mirrorBiasFull || ['probe-layouts-measure', 'probe-bindings-measure', 'probe-lookup-cost', 'probe-lookup-ab', 'probe-lookup-parity', 'ssr-exp-baseline', 'ssr-exp-grazing', 'compare-readout', 'reflection-motion'].includes(only);
 const budgetFor = (section) => Number(process.env.CHECK_SECTION_BUDGET_MS) || (LONG_RUN ? 3_600_000 : section === 'catalog' ? 1_800_000 : 600_000);
 const runStart = Date.now();
 const sectionTimes = [];
@@ -5131,6 +5133,7 @@ async function main() {
     if (only === 'kit-pt') await kitPT(pages); // W127 (T54): the ssr kits on the bench vs the path tracer, per config (KIT_*), JSON to out/kit-pt-<label>.json
     if (only === 'pt-reference') await ptReferenceRun(pages); // W89: the PT reference per bench scene (PT_LABEL, PT_SPP, PT_SCENES)
     if (only === 'flicker') await flicker({ openPage, check, PORT, OUT, results, savePng }, pages); // W85 (T1): flicker metrics over scenes x configs (scripts/flicker.mjs)
+    if (only === 'reflection-motion') await reflectionMotion({ openPage, check, PORT, OUT, results, savePng }, pages); // W131 (T7): smear in motion per reflection-motion mode (scripts/reflection-motion.mjs)
     if (only === 'ssr-exp-run') await ssrExpRun({ openPage, check, PORT, OUT, results, savePng }, pages); // X0 (W70): one metric call on one page (SSR_EXP_URL, SSR_EXP_EVAL)
 
     if (only === 'nrc') {

@@ -47,7 +47,7 @@ import {
 } from '@pmndrs/reflections/three';
 import { availableAssets, probeAtlasBytes } from '../../shared';
 import { brdfFromQuery, createReflectionDenoiser, denoiserAvailable, hitSourceDenoiserOptions, hitSourceFromQuery, setDenoiserHitSource, syncDenoiserBrdf, type DenoiserBrdf, type DenoiserHitSourceSettings } from '../../shared/denoiser';
-import { AA_MODES, DisplayAA, aaFromQuery, reflectionReactive, renderSize, type AAMode } from '../../shared/antialias';
+import { AA_MODES, DisplayAA, aaFromQuery, reflectionMotionFromQuery, reflectionReactive, renderSize, type AAMode } from '../../shared/antialias';
 import { ScreenSpaceAO } from '../../shared/ao';
 import { LINEAR_VIEWS, VIEWS, VIEW_IDS, VIEW_LEGENDS, buildDebugViews, type View } from './debugViews';
 import { SHOWCASE, type FloorKind, type ShowcaseEntry, type ShowcaseScene } from './scenes';
@@ -68,6 +68,8 @@ const fixed = q.has('w') && q.has('h');
 const manual = q.has('manual');
 const aaQuery = aaFromQuery(q);
 const reactiveScale = Number(q.get('reactive') ?? 0);
+/** W131 (T7, D6140): `?reflMotion=off|velocity|reactive` (+ `?reflMotionK=`, `?reflMotionRough=lo,hi`). */
+const reflMotion = reflectionMotionFromQuery(q);
 
 type HitMode = 'current' | 'lit' | 'final';
 const HIT_MODES: Record<HitMode, string> = { final: "last frame's image", lit: "last frame's lit (no SSR)", current: 'this frame, no specular' };
@@ -218,6 +220,7 @@ async function main() {
     historyAmount = h.amount;
     // reactive (D4202): the reflection's share of the final colour where the pixel moves
     aa.setReactive(reactiveScale > 0 ? reflectionReactive(h, ssr.gbuffer.textures.motion!, reactiveScale) : null);
+    aa.setReflectionMotion(h, reflMotion);
   }
   let historyAmount: N = null;
 
