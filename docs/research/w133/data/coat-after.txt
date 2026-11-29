@@ -1,0 +1,20 @@
+round 0 ssr mirrorWall [load 2.86 3.03 5.93]: gbuffer 0.3352, signal 0.1834, composite 0.5613
+round 0 ssr mirrorWall coat=0 [load 2.63 2.98 5.90]: gbuffer 0.3237, signal 0.1976, composite 0.5151
+round 0 showcase carConcept [load 2.58 2.96 5.87]: gbuffer 1.0075, signal 0.1759, composite 0.6628
+round 0 showcase carConcept coat=0 [load 2.46 2.93 5.84]: gbuffer 0.9804, signal 0.1864, composite 0.6464
+round 0 showcase sponza [load 2.50 2.93 5.83]: gbuffer 1.5522, signal 0.4666, composite 0.975
+round 1 showcase sponza [load 2.35 2.88 5.78]: gbuffer 1.5492, signal 0.465, composite 0.9704
+round 1 showcase carConcept coat=0 [load 2.16 2.84 5.74]: gbuffer 0.9763, signal 0.1825, composite 0.6466
+round 1 showcase carConcept [load 2.07 2.81 5.71]: gbuffer 1.0094, signal 0.1776, composite 0.6601
+round 1 ssr mirrorWall coat=0 [load 1.90 2.76 5.68]: gbuffer 0.323, signal 0.1865, composite 0.5129
+round 1 ssr mirrorWall [load 2.47 2.86 5.70]: gbuffer 0.343, signal 0.1861, composite 0.5388
+round 2 ssr mirrorWall [load 2.35 2.83 5.67]: gbuffer 0.3392, signal 0.1841, composite 0.542
+round 2 ssr mirrorWall coat=0 [load 2.32 2.82 5.65]: gbuffer 0.3243, signal 0.1802, composite 0.5116
+round 2 showcase carConcept [load 2.22 2.79 5.62]: gbuffer 1.7406, signal 0.2897, composite 1.1152
+round 2 showcase carConcept coat=0 [load 2.12 2.76 5.60]: gbuffer 0.9813, signal 0.176, composite 0.6456
+round 2 showcase sponza [load 2.19 2.76 5.58]: gbuffer 1.5488, signal 0.4932, composite 0.9654
+ssr mirrorWall: gbuffer 0.339 [0.335..0.343], gbuffer: intersect 0.761 [0.761..0.762], signal 0.184 [0.183..0.186], signal: denoise total 1.117 [1.116..1.117], composite 0.542 [0.539..0.561]
+ssr mirrorWall coat=0: gbuffer 0.324 [0.323..0.324], gbuffer: intersect 0.758 [0.758..0.758], signal 0.186 [0.18..0.198], signal: denoise total 1.117 [1.116..1.117], composite 0.513 [0.512..0.515]
+showcase carConcept: gbuffer 1.009 [1.008..1.741], gbuffer: intersect 0.423 [0.423..0.826], signal 0.178 [0.176..0.29], signal: denoise total 1.771 [1.771..3.568], composite 0.663 [0.66..1.115]
+showcase carConcept coat=0: gbuffer 0.98 [0.976..0.981], gbuffer: intersect 0.417 [0.416..0.418], signal 0.182 [0.176..0.186], signal: denoise total 1.777 [1.776..1.777], composite 0.646 [0.646..0.647]
+showcase sponza: gbuffer 1.549 [1.549..1.552], gbuffer: intersect 0.303 [0.303..0.305], signal 0.467 [0.465..0.493], signal: denoise total 1.306 [1.301..1.325], composite 0.97 [0.965..0.975]

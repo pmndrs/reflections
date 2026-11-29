@@ -1,0 +1,36 @@
+round 0 ssr mirrorWall [load 7.72 5.69 9.74]: gbuffer 0.3398, signal 0.2345, composite 0.8654
+round 0 ssr mirrorWall coat=0 [load 9.02 5.99 9.82]: gbuffer 0.3317, signal 0.1884, composite 0.5492
+round 0 ssr rooms [load 9.90 6.22 9.88]: gbuffer 0.6311, signal 0.3032, composite 1.0478
+round 0 ssr moving rt [load 9.43 6.18 9.85]: gbuffer 0.352, signal 0.183, composite 0.8264
+round 0 showcase carConcept [load 9.23 6.20 9.83]: gbuffer 1.0104, signal 0.1774, composite 1.0218
+round 0 showcase carConcept coat=0 [load 8.57 6.11 9.78]: gbuffer 0.9703, signal 0.1772, composite 0.6478
+round 0 showcase sponza [load 7.97 6.03 9.73]: gbuffer 1.5483, signal 0.5079, composite 2.18
+round 1 showcase sponza [load 7.41 5.94 9.68]: gbuffer 1.5497, signal 0.5169, composite 2.1703
+round 1 showcase carConcept coat=0 [load 7.46 6.01 9.66]: gbuffer 0.9718, signal 0.1924, composite 0.6407
+round 1 showcase carConcept [load 7.10 5.96 9.62]: gbuffer 2.3195, signal 0.3951, composite 2.2601
+round 1 ssr moving rt [load 6.93 5.94 9.59]: gbuffer 0.3612, signal 0.2343, composite 0.829
+round 1 ssr rooms [load 6.54 5.88 9.54]: gbuffer 0.6175, signal 0.2878, composite 1.0232
+round 1 ssr mirrorWall coat=0 [load 6.01 5.78 9.49]: gbuffer 0.3243, signal 0.1945, composite 0.513
+round 1 ssr mirrorWall [load 5.61 5.70 9.44]: gbuffer 0.3346, signal 0.2145, composite 0.7892
+round 2 ssr mirrorWall [load 5.48 5.67 9.41]: gbuffer 0.3476, signal 0.1869, composite 0.7818
+round 2 ssr mirrorWall coat=0 [load 5.60 5.69 9.39]: gbuffer 0.3266, signal 0.1929, composite 0.5007
+round 2 ssr rooms [load 5.31 5.63 9.35]: gbuffer 0.6169, signal 0.293, composite 1.0243
+round 2 ssr moving rt [load 4.89 5.54 9.29]: gbuffer 0.3442, signal 0.1912, composite 0.8087
+round 2 showcase carConcept [load 4.66 5.48 9.25]: gbuffer 1.3241, signal 0.3127, composite 1.936
+round 2 showcase carConcept coat=0 [load 4.44 5.42 9.21]: gbuffer 0.9748, signal 0.1842, composite 0.6498
+round 2 showcase sponza [load 5.03 5.52 9.20]: gbuffer 1.5459, signal 0.5169, composite 2.1865
+round 3 showcase sponza [load 4.87 5.48 9.16]: gbuffer 1.5496, signal 0.5072, composite 2.1855
+round 3 showcase carConcept coat=0 [load 4.88 5.47 9.14]: gbuffer 0.9741, signal 0.1912, composite 0.6566
+round 3 showcase carConcept [load 4.57 5.39 9.09]: gbuffer 1.0084, signal 0.1792, composite 1.022
+round 3 ssr moving rt [load 4.44 5.35 9.05]: gbuffer 0.3647, signal 0.2048, composite 0.8324
+round 3 ssr rooms [load 4.17 5.28 9.01]: gbuffer 0.6164, signal 0.2887, composite 1.0236
+round 3 ssr mirrorWall coat=0 [load 3.99 5.23 8.96]: gbuffer 0.3261, signal 0.181, composite 0.5121
+round 3 ssr mirrorWall [load 3.75 5.16 8.92]: gbuffer 0.3434, signal 0.1932, composite 0.7864
+ssr mirrorWall: gbuffer 0.343 [0.335..0.348], gbuffer: intersect 0.76 [0.76..0.775], signal 0.214 [0.187..0.234], signal: denoise total 1.118 [1.117..1.165], composite 0.789 [0.782..0.865]
+ssr mirrorWall coat=0: gbuffer 0.327 [0.324..0.332], gbuffer: intersect 0.757 [0.757..0.769], signal 0.193 [0.181..0.195], signal: denoise total 1.117 [1.116..1.146], composite 0.513 [0.501..0.549]
+ssr rooms: gbuffer 0.618 [0.616..0.631], gbuffer: intersect 0.269 [0.268..0.272], signal 0.293 [0.288..0.303], signal: denoise total 1.134 [1.097..1.15], composite 1.024 [1.023..1.048]
+ssr moving rt: gbuffer 0.361 [0.344..0.365], gbuffer: intersect 0.839 [0.824..0.843], gbuffer: rt trace 0.724 [0.708..0.726], signal 0.205 [0.183..0.234], signal: denoise total 1.205 [1.181..1.21], composite 0.829 [0.809..0.832]
+showcase carConcept: gbuffer 1.324 [1.008..2.32], gbuffer: intersect 0.881 [0.423..1.077], signal 0.313 [0.177..0.395], signal: denoise total 3.619 [1.773..4.381], composite 1.936 [1.022..2.26]
+showcase carConcept coat=0: gbuffer 0.974 [0.97..0.975], gbuffer: intersect 0.417 [0.416..0.418], signal 0.191 [0.177..0.192], signal: denoise total 1.778 [1.772..1.778], composite 0.65 [0.641..0.657]
+showcase sponza: gbuffer 1.55 [1.546..1.55], gbuffer: intersect 0.304 [0.303..0.306], signal 0.517 [0.507..0.517], signal: denoise total 1.345 [1.338..1.357], composite 2.186 [2.17..2.187]
+ 2:16  up 9 days, 15:35, 1 user, load averages: 3.53 5.09 8.87
