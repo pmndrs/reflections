@@ -1,0 +1,1485 @@
+{
+ "date": "2026-11-29T14:56:33.217Z",
+ "label": "w127-cutoffs",
+ "results": [
+  {
+   "config": "defaults",
+   "scene": "ssr:contact",
+   "regions": {
+    "reflection": {
+     "px": 279865,
+     "drift": 0.3613,
+     "pct8": 0.0018,
+     "rest": 0.0062,
+     "orbitStd": 0.4887,
+     "d2": 0.57,
+     "quad": 0.3993,
+     "quadRaw": 0.75,
+     "speckle": 0.0187,
+     "drift2": 0.3605,
+     "orbitStd2": 0.4898
+    },
+    "_pan": 3.8244
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:cubeFloor/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 405650,
+     "drift": 0.0792,
+     "pct8": 0,
+     "rest": 0.0013,
+     "orbitStd": 0.0875,
+     "d2": 0.1522,
+     "quad": 0.2828,
+     "quadRaw": 0.7754,
+     "speckle": 0,
+     "drift2": 0.0799,
+     "orbitStd2": 0.0877
+    },
+    "cubeRefl": {
+     "px": 24650,
+     "drift": 0.173,
+     "pct8": 0,
+     "rest": 0.0064,
+     "orbitStd": 0.2262,
+     "d2": 0.2153,
+     "quad": 0.2338,
+     "quadRaw": 0.5748,
+     "speckle": 0,
+     "drift2": 0.1685,
+     "orbitStd2": 0.2236
+    },
+    "slabRefl": {
+     "px": 11700,
+     "drift": 0.2237,
+     "pct8": 0,
+     "rest": 0.0047,
+     "orbitStd": 0.263,
+     "d2": 0.1754,
+     "quad": 0.2526,
+     "quadRaw": 0.9103,
+     "speckle": 0,
+     "drift2": 0.2178,
+     "orbitStd2": 0.2655
+    },
+    "contact": {
+     "px": 14400,
+     "drift": 0.2666,
+     "pct8": 0,
+     "rest": 0.0068,
+     "orbitStd": 0.2822,
+     "d2": 0.1357,
+     "quad": 0.0156,
+     "quadRaw": 0.1702,
+     "speckle": 0,
+     "drift2": 0.2634,
+     "orbitStd2": 0.2791
+    },
+    "_pan": 0.408
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:carConcept@w50/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 458630,
+     "drift": 0.6744,
+     "pct8": 0.3356,
+     "rest": 0.0083,
+     "orbitStd": 0.3543,
+     "d2": 0.2958,
+     "quad": 0.0616,
+     "quadRaw": 0.9326,
+     "speckle": 0.0523,
+     "drift2": 0.2828,
+     "orbitStd2": 0.3525
+    },
+    "wheel": {
+     "px": 9900,
+     "drift": 0.6977,
+     "pct8": 0,
+     "rest": 0.0149,
+     "orbitStd": 1.0885,
+     "d2": 0.753,
+     "quad": 0.6026,
+     "quadRaw": 1,
+     "speckle": 0,
+     "drift2": 0.5335,
+     "orbitStd2": 1.1029
+    },
+    "car": {
+     "px": 85400,
+     "drift": 0.6753,
+     "pct8": 0.0714,
+     "rest": 0.0101,
+     "orbitStd": 0.5511,
+     "d2": 0.473,
+     "quad": 0.2632,
+     "quadRaw": 0.9877,
+     "speckle": 0.0095,
+     "drift2": 0.4445,
+     "orbitStd2": 0.5556
+    },
+    "_pan": 0.6141
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-contact@low/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 297535,
+     "drift": 0.1688,
+     "pct8": 0,
+     "rest": 0.0034,
+     "orbitStd": 0.2725,
+     "d2": 0.3447,
+     "quad": 0.3291,
+     "quadRaw": 0.7318,
+     "speckle": 0.0142,
+     "drift2": 0.1678,
+     "orbitStd2": 0.2696
+    },
+    "reflective": {
+     "px": 459734,
+     "drift": 0.1349,
+     "pct8": 0,
+     "rest": 0.0039,
+     "orbitStd": 0.2575,
+     "d2": 0.6376,
+     "quad": 0.0351,
+     "quadRaw": 0.7304,
+     "speckle": 0.0097,
+     "drift2": 0.1346,
+     "orbitStd2": 0.2551
+    },
+    "band": {
+     "px": 245534,
+     "drift": 0.085,
+     "pct8": 0,
+     "rest": 0.0044,
+     "orbitStd": 0.2791,
+     "d2": 0.8452,
+     "quad": -0.0008,
+     "quadRaw": 0.7283,
+     "speckle": 0.0141,
+     "drift2": 0.0849,
+     "orbitStd2": 0.2775
+    },
+    "_pan": 2.7104
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-roughnessRamp@strips/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 112233,
+     "drift": 0.3811,
+     "pct8": 0,
+     "rest": 0.0041,
+     "orbitStd": 0.4553,
+     "d2": 0.4663,
+     "quad": 0.1061,
+     "quadRaw": 0.9631,
+     "speckle": 0.0302,
+     "drift2": 0.3827,
+     "orbitStd2": 0.452
+    },
+    "reflective": {
+     "px": 418683,
+     "drift": 0.1324,
+     "pct8": 0,
+     "rest": 0.0058,
+     "orbitStd": 0.2417,
+     "d2": 0.7723,
+     "quad": 0.0117,
+     "quadRaw": 0.9622,
+     "speckle": 0.0196,
+     "drift2": 0.1331,
+     "orbitStd2": 0.238
+    },
+    "band": {
+     "px": 392827,
+     "drift": 0.1038,
+     "pct8": 0,
+     "rest": 0.0057,
+     "orbitStd": 0.2171,
+     "d2": 0.7669,
+     "quad": 0.0077,
+     "quadRaw": 0.9967,
+     "speckle": 0.017,
+     "drift2": 0.1036,
+     "orbitStd2": 0.2132
+    },
+    "_pan": 4.6836
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-offscreen@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 330371,
+     "drift": 0.2467,
+     "pct8": 0.007,
+     "rest": 0.0047,
+     "orbitStd": 0.2843,
+     "d2": 0.3212,
+     "quad": 0.2427,
+     "quadRaw": 0.6996,
+     "speckle": 0.0119,
+     "drift2": 0.2464,
+     "orbitStd2": 0.282
+    },
+    "reflective": {
+     "px": 346892,
+     "drift": 0.239,
+     "pct8": 0.0066,
+     "rest": 0.0046,
+     "orbitStd": 0.283,
+     "d2": 0.3157,
+     "quad": 0.234,
+     "quadRaw": 0.6963,
+     "speckle": 0.0114,
+     "drift2": 0.2385,
+     "orbitStd2": 0.2807
+    },
+    "band": {
+     "px": 22163,
+     "drift": 0.1117,
+     "pct8": 0,
+     "rest": 0.0085,
+     "orbitStd": 0.3368,
+     "d2": 0.3676,
+     "quad": 0.6509,
+     "quadRaw": 0.9733,
+     "speckle": 0.0293,
+     "drift2": 0.1125,
+     "orbitStd2": 0.3305
+    },
+    "_pan": 2.0144
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-boxRoom@floor/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 276637,
+     "drift": 0.0882,
+     "pct8": 0,
+     "rest": 0.0025,
+     "orbitStd": 0.1664,
+     "d2": 0.2605,
+     "quad": 0.0828,
+     "quadRaw": 0.9963,
+     "speckle": 0.0015,
+     "drift2": 0.0966,
+     "orbitStd2": 0.1679
+    },
+    "reflective": {
+     "px": 294169,
+     "drift": 0.0869,
+     "pct8": 0,
+     "rest": 0.0026,
+     "orbitStd": 0.1878,
+     "d2": 0.2844,
+     "quad": -0.0363,
+     "quadRaw": 0.9963,
+     "speckle": 0.0014,
+     "drift2": 0.095,
+     "orbitStd2": 0.1894
+    },
+    "band": {
+     "px": 17532,
+     "drift": 0.067,
+     "pct8": 0,
+     "rest": 0.0042,
+     "orbitStd": 0.5251,
+     "d2": 0.6624,
+     "quad": 0.0406,
+     "quadRaw": 0.0945,
+     "speckle": 0,
+     "drift2": 0.0705,
+     "orbitStd2": 0.528
+    },
+    "_pan": 0.7022
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-moving@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 215721,
+     "drift": 0.2711,
+     "pct8": 0.0079,
+     "rest": 0.0075,
+     "orbitStd": 0.3797,
+     "d2": 0.7311,
+     "quad": 0.0576,
+     "quadRaw": 0.4082,
+     "speckle": 0.0302,
+     "drift2": 0.269,
+     "orbitStd2": 0.3818
+    },
+    "reflective": {
+     "px": 385678,
+     "drift": 0.1877,
+     "pct8": 0.0044,
+     "rest": 0.0071,
+     "orbitStd": 0.3567,
+     "d2": 0.5159,
+     "quad": 0.0011,
+     "quadRaw": 0.3734,
+     "speckle": 0.0171,
+     "drift2": 0.1881,
+     "orbitStd2": 0.3559
+    },
+    "band": {
+     "px": 189127,
+     "drift": 0.1277,
+     "pct8": 0.0037,
+     "rest": 0.007,
+     "orbitStd": 0.3752,
+     "d2": 0.3335,
+     "quad": -0.0121,
+     "quadRaw": 0.6543,
+     "speckle": 0.0106,
+     "drift2": 0.1312,
+     "orbitStd2": 0.3718
+    },
+    "_pan": 6.3195
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-facingMirrors@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 152252,
+     "drift": 0.3033,
+     "pct8": 0.0013,
+     "rest": 0.0092,
+     "orbitStd": 0.4304,
+     "d2": 1.0286,
+     "quad": 0.092,
+     "quadRaw": 0.3085,
+     "speckle": 0.0494,
+     "drift2": 0.3006,
+     "orbitStd2": 0.4301
+    },
+    "reflective": {
+     "px": 236497,
+     "drift": 0.2274,
+     "pct8": 0.0008,
+     "rest": 0.0098,
+     "orbitStd": 0.4411,
+     "d2": 1.7251,
+     "quad": 0.015,
+     "quadRaw": 0.2863,
+     "speckle": 0.0319,
+     "drift2": 0.2256,
+     "orbitStd2": 0.4402
+    },
+    "band": {
+     "px": 91184,
+     "drift": 0.0902,
+     "pct8": 0,
+     "rest": 0.0103,
+     "orbitStd": 0.4772,
+     "d2": 2.7844,
+     "quad": -0.0133,
+     "quadRaw": 0.5136,
+     "speckle": 0.0038,
+     "drift2": 0.0901,
+     "orbitStd2": 0.476
+    },
+    "_pan": 10.8021
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-roughnessRamp@strips/ours-denoised",
+   "regions": {
+    "reflection": {
+     "px": 112233,
+     "drift": 0.2749,
+     "pct8": 0.0009,
+     "rest": 0.0036,
+     "orbitStd": 0.3803,
+     "d2": 0.4189,
+     "quad": 0.0566,
+     "quadRaw": 0.2425,
+     "speckle": 0.0354,
+     "drift2": 0.2802,
+     "orbitStd2": 0.3754
+    },
+    "reflective": {
+     "px": 418683,
+     "drift": 0.1043,
+     "pct8": 0.0005,
+     "rest": 0.0055,
+     "orbitStd": 0.2221,
+     "d2": 0.7589,
+     "quad": 0.0081,
+     "quadRaw": 0.2395,
+     "speckle": 0.0209,
+     "drift2": 0.106,
+     "orbitStd2": 0.219
+    },
+    "band": {
+     "px": 392827,
+     "drift": 0.0795,
+     "pct8": 0.0005,
+     "rest": 0.0055,
+     "orbitStd": 0.1999,
+     "d2": 0.756,
+     "quad": 0.0065,
+     "quadRaw": 0.7272,
+     "speckle": 0.0158,
+     "drift2": 0.0808,
+     "orbitStd2": 0.1973
+    },
+    "_pan": 4.1366
+   }
+  },
+  {
+   "config": "defaults",
+   "scene": "bench:kit-facingMirrors@default/ours-denoised",
+   "regions": {
+    "reflection": {
+     "px": 152252,
+     "drift": 0.3072,
+     "pct8": 0.0013,
+     "rest": 0.0089,
+     "orbitStd": 0.4494,
+     "d2": 1.0353,
+     "quad": 0.0826,
+     "quadRaw": 0.2106,
+     "speckle": 0.0396,
+     "drift2": 0.3047,
+     "orbitStd2": 0.4483
+    },
+    "reflective": {
+     "px": 236497,
+     "drift": 0.2299,
+     "pct8": 0.0008,
+     "rest": 0.0093,
+     "orbitStd": 0.4532,
+     "d2": 1.7262,
+     "quad": 0.0051,
+     "quadRaw": 0.1927,
+     "speckle": 0.0256,
+     "drift2": 0.2283,
+     "orbitStd2": 0.4515
+    },
+    "band": {
+     "px": 91184,
+     "drift": 0.0897,
+     "pct8": 0,
+     "rest": 0.0096,
+     "orbitStd": 0.4776,
+     "d2": 2.7761,
+     "quad": -0.0169,
+     "quadRaw": 0.3544,
+     "speckle": 0.0021,
+     "drift2": 0.0899,
+     "orbitStd2": 0.4756
+    },
+    "_pan": 10.803
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "ssr:contact",
+   "regions": {
+    "reflection": {
+     "px": 306047,
+     "drift": 0.3822,
+     "pct8": 0.0003,
+     "rest": 0.0061,
+     "orbitStd": 0.4559,
+     "d2": 0.5511,
+     "quad": 0.361,
+     "quadRaw": 0.7719,
+     "speckle": 0.0174,
+     "drift2": 0.3748,
+     "orbitStd2": 0.4574
+    },
+    "_pan": 5.0734
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:cubeFloor/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 405650,
+     "drift": 0.088,
+     "pct8": 0,
+     "rest": 0.0013,
+     "orbitStd": 0.0875,
+     "d2": 0.1522,
+     "quad": 0.2828,
+     "quadRaw": 0.7754,
+     "speckle": 0,
+     "drift2": 0.0799,
+     "orbitStd2": 0.0877
+    },
+    "cubeRefl": {
+     "px": 24650,
+     "drift": 0.3046,
+     "pct8": 0,
+     "rest": 0.0069,
+     "orbitStd": 0.2262,
+     "d2": 0.2153,
+     "quad": 0.2338,
+     "quadRaw": 0.5748,
+     "speckle": 0,
+     "drift2": 0.1685,
+     "orbitStd2": 0.2236
+    },
+    "slabRefl": {
+     "px": 11700,
+     "drift": 0.2537,
+     "pct8": 0,
+     "rest": 0.0048,
+     "orbitStd": 0.263,
+     "d2": 0.1754,
+     "quad": 0.2526,
+     "quadRaw": 0.9103,
+     "speckle": 0,
+     "drift2": 0.2178,
+     "orbitStd2": 0.2655
+    },
+    "contact": {
+     "px": 14400,
+     "drift": 0.2824,
+     "pct8": 0,
+     "rest": 0.0069,
+     "orbitStd": 0.2822,
+     "d2": 0.1357,
+     "quad": 0.0156,
+     "quadRaw": 0.1702,
+     "speckle": 0,
+     "drift2": 0.2634,
+     "orbitStd2": 0.2791
+    },
+    "_pan": 0.408
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:carConcept@w50/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 458630,
+     "drift": 0.6755,
+     "pct8": 0.3371,
+     "rest": 0.0083,
+     "orbitStd": 0.3547,
+     "d2": 0.2959,
+     "quad": 0.0615,
+     "quadRaw": 0.9329,
+     "speckle": 0.0522,
+     "drift2": 0.284,
+     "orbitStd2": 0.3525
+    },
+    "wheel": {
+     "px": 9900,
+     "drift": 0.6995,
+     "pct8": 0,
+     "rest": 0.0149,
+     "orbitStd": 1.0881,
+     "d2": 0.7532,
+     "quad": 0.6026,
+     "quadRaw": 1,
+     "speckle": 0,
+     "drift2": 0.5354,
+     "orbitStd2": 1.1036
+    },
+    "car": {
+     "px": 85400,
+     "drift": 0.6765,
+     "pct8": 0.0726,
+     "rest": 0.0101,
+     "orbitStd": 0.5514,
+     "d2": 0.4731,
+     "quad": 0.2629,
+     "quadRaw": 0.988,
+     "speckle": 0.0094,
+     "drift2": 0.4461,
+     "orbitStd2": 0.5554
+    },
+    "_pan": 0.6141
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-contact@low/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 297535,
+     "drift": 0.1688,
+     "pct8": 0,
+     "rest": 0.0034,
+     "orbitStd": 0.2727,
+     "d2": 0.3447,
+     "quad": 0.3288,
+     "quadRaw": 0.7319,
+     "speckle": 0.0137,
+     "drift2": 0.1675,
+     "orbitStd2": 0.2697
+    },
+    "reflective": {
+     "px": 459734,
+     "drift": 0.1358,
+     "pct8": 0,
+     "rest": 0.0039,
+     "orbitStd": 0.2576,
+     "d2": 0.638,
+     "quad": 0.0358,
+     "quadRaw": 0.7381,
+     "speckle": 0.0099,
+     "drift2": 0.1351,
+     "orbitStd2": 0.2556
+    },
+    "band": {
+     "px": 245534,
+     "drift": 0.0866,
+     "pct8": 0,
+     "rest": 0.0044,
+     "orbitStd": 0.2794,
+     "d2": 0.8458,
+     "quad": -0.0001,
+     "quadRaw": 0.7361,
+     "speckle": 0.0151,
+     "drift2": 0.0863,
+     "orbitStd2": 0.2782
+    },
+    "_pan": 2.7098
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-roughnessRamp@strips/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 112233,
+     "drift": 0.3807,
+     "pct8": 0,
+     "rest": 0.004,
+     "orbitStd": 0.4554,
+     "d2": 0.4666,
+     "quad": 0.1062,
+     "quadRaw": 0.9631,
+     "speckle": 0.0302,
+     "drift2": 0.3824,
+     "orbitStd2": 0.4521
+    },
+    "reflective": {
+     "px": 418683,
+     "drift": 0.1826,
+     "pct8": 0,
+     "rest": 0.0053,
+     "orbitStd": 0.2958,
+     "d2": 0.7978,
+     "quad": 0.0126,
+     "quadRaw": 0.98,
+     "speckle": 0.0224,
+     "drift2": 0.1826,
+     "orbitStd2": 0.2929
+    },
+    "band": {
+     "px": 392827,
+     "drift": 0.1572,
+     "pct8": 0,
+     "rest": 0.0051,
+     "orbitStd": 0.2748,
+     "d2": 0.794,
+     "quad": 0.0087,
+     "quadRaw": 0.998,
+     "speckle": 0.02,
+     "drift2": 0.1564,
+     "orbitStd2": 0.2717
+    },
+    "_pan": 4.6825
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-offscreen@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 330371,
+     "drift": 0.2282,
+     "pct8": 0.007,
+     "rest": 0.0046,
+     "orbitStd": 0.2836,
+     "d2": 0.321,
+     "quad": 0.2435,
+     "quadRaw": 0.6997,
+     "speckle": 0.0119,
+     "drift2": 0.2458,
+     "orbitStd2": 0.282
+    },
+    "reflective": {
+     "px": 346892,
+     "drift": 0.2204,
+     "pct8": 0.0066,
+     "rest": 0.0046,
+     "orbitStd": 0.2823,
+     "d2": 0.3155,
+     "quad": 0.2357,
+     "quadRaw": 0.7158,
+     "speckle": 0.0119,
+     "drift2": 0.2381,
+     "orbitStd2": 0.2809
+    },
+    "band": {
+     "px": 22163,
+     "drift": 0.0945,
+     "pct8": 0,
+     "rest": 0.0083,
+     "orbitStd": 0.3355,
+     "d2": 0.3666,
+     "quad": 0.6552,
+     "quadRaw": 0.9901,
+     "speckle": 0.0372,
+     "drift2": 0.117,
+     "orbitStd2": 0.3337
+    },
+    "_pan": 2.0144
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-boxRoom@floor/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 276637,
+     "drift": 0.0894,
+     "pct8": 0,
+     "rest": 0.0025,
+     "orbitStd": 0.1663,
+     "d2": 0.2607,
+     "quad": 0.0847,
+     "quadRaw": 0.9963,
+     "speckle": 0.0014,
+     "drift2": 0.0896,
+     "orbitStd2": 0.1681
+    },
+    "reflective": {
+     "px": 294169,
+     "drift": 0.0902,
+     "pct8": 0,
+     "rest": 0.0027,
+     "orbitStd": 0.1886,
+     "d2": 0.2845,
+     "quad": -0.0156,
+     "quadRaw": 0.9963,
+     "speckle": 0.003,
+     "drift2": 0.0904,
+     "orbitStd2": 0.1904
+    },
+    "band": {
+     "px": 17532,
+     "drift": 0.1032,
+     "pct8": 0,
+     "rest": 0.0045,
+     "orbitStd": 0.54,
+     "d2": 0.6614,
+     "quad": 0.0391,
+     "quadRaw": 0.996,
+     "speckle": 0.0292,
+     "drift2": 0.1026,
+     "orbitStd2": 0.5436
+    },
+    "_pan": 0.7022
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-moving@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 215721,
+     "drift": 0.2716,
+     "pct8": 0.0088,
+     "rest": 0.0076,
+     "orbitStd": 0.3788,
+     "d2": 0.7314,
+     "quad": 0.0579,
+     "quadRaw": 0.4083,
+     "speckle": 0.0301,
+     "drift2": 0.2703,
+     "orbitStd2": 0.3813
+    },
+    "reflective": {
+     "px": 385678,
+     "drift": 0.1902,
+     "pct8": 0.0049,
+     "rest": 0.007,
+     "orbitStd": 0.3582,
+     "d2": 0.5148,
+     "quad": 0.0011,
+     "quadRaw": 0.4279,
+     "speckle": 0.0189,
+     "drift2": 0.1911,
+     "orbitStd2": 0.3581
+    },
+    "band": {
+     "px": 189127,
+     "drift": 0.132,
+     "pct8": 0.0048,
+     "rest": 0.0068,
+     "orbitStd": 0.3791,
+     "d2": 0.3309,
+     "quad": -0.0126,
+     "quadRaw": 0.7142,
+     "speckle": 0.0143,
+     "drift2": 0.1357,
+     "orbitStd2": 0.3768
+    },
+    "_pan": 6.318
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-facingMirrors@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 152252,
+     "drift": 0.3032,
+     "pct8": 0.0026,
+     "rest": 0.0089,
+     "orbitStd": 0.424,
+     "d2": 1.0217,
+     "quad": 0.089,
+     "quadRaw": 0.3089,
+     "speckle": 0.0513,
+     "drift2": 0.3013,
+     "orbitStd2": 0.4225
+    },
+    "reflective": {
+     "px": 236497,
+     "drift": 0.244,
+     "pct8": 0.0017,
+     "rest": 0.0093,
+     "orbitStd": 0.476,
+     "d2": 1.7149,
+     "quad": 0.0126,
+     "quadRaw": 0.3397,
+     "speckle": 0.0413,
+     "drift2": 0.2424,
+     "orbitStd2": 0.4731
+    },
+    "band": {
+     "px": 91184,
+     "drift": 0.1337,
+     "pct8": 0,
+     "rest": 0.0096,
+     "orbitStd": 0.58,
+     "d2": 2.7695,
+     "quad": -0.0121,
+     "quadRaw": 0.9034,
+     "speckle": 0.0243,
+     "drift2": 0.1327,
+     "orbitStd2": 0.5744
+    },
+    "_pan": 10.9982
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-roughnessRamp@strips/ours-denoised",
+   "regions": {
+    "reflection": {
+     "px": 112233,
+     "drift": 0.2748,
+     "pct8": 0.0009,
+     "rest": 0.0036,
+     "orbitStd": 0.3796,
+     "d2": 0.419,
+     "quad": 0.0567,
+     "quadRaw": 0.2425,
+     "speckle": 0.0354,
+     "drift2": 0.2799,
+     "orbitStd2": 0.3768
+    },
+    "reflective": {
+     "px": 418683,
+     "drift": 0.1262,
+     "pct8": 0.0005,
+     "rest": 0.0051,
+     "orbitStd": 0.2566,
+     "d2": 0.7742,
+     "quad": 0.0085,
+     "quadRaw": 0.3297,
+     "speckle": 0.0196,
+     "drift2": 0.1278,
+     "orbitStd2": 0.2543
+    },
+    "band": {
+     "px": 392827,
+     "drift": 0.103,
+     "pct8": 0.0005,
+     "rest": 0.005,
+     "orbitStd": 0.2368,
+     "d2": 0.7723,
+     "quad": 0.0069,
+     "quadRaw": 0.8403,
+     "speckle": 0.0145,
+     "drift2": 0.104,
+     "orbitStd2": 0.2349
+    },
+    "_pan": 4.136
+   }
+  },
+  {
+   "config": "rt0.60",
+   "scene": "bench:kit-facingMirrors@default/ours-denoised",
+   "regions": {
+    "reflection": {
+     "px": 152252,
+     "drift": 0.3076,
+     "pct8": 0.0026,
+     "rest": 0.0087,
+     "orbitStd": 0.4397,
+     "d2": 1.0284,
+     "quad": 0.08,
+     "quadRaw": 0.2106,
+     "speckle": 0.0406,
+     "drift2": 0.3045,
+     "orbitStd2": 0.4395
+    },
+    "reflective": {
+     "px": 236497,
+     "drift": 0.2433,
+     "pct8": 0.0017,
+     "rest": 0.0092,
+     "orbitStd": 0.4768,
+     "d2": 1.7113,
+     "quad": 0.0035,
+     "quadRaw": 0.2261,
+     "speckle": 0.0297,
+     "drift2": 0.2413,
+     "orbitStd2": 0.4757
+    },
+    "band": {
+     "px": 91184,
+     "drift": 0.1239,
+     "pct8": 0,
+     "rest": 0.0097,
+     "orbitStd": 0.5542,
+     "d2": 2.7491,
+     "quad": -0.0162,
+     "quadRaw": 0.8243,
+     "speckle": 0.0103,
+     "drift2": 0.124,
+     "orbitStd2": 0.5529
+    },
+    "_pan": 10.986
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "ssr:contact",
+   "regions": {
+    "reflection": {
+     "px": 279865,
+     "drift": 0.3609,
+     "pct8": 0.0021,
+     "rest": 0.0063,
+     "orbitStd": 0.4858,
+     "d2": 0.5697,
+     "quad": 0.3977,
+     "quadRaw": 0.6348,
+     "speckle": 0.0139,
+     "drift2": 0.3599,
+     "orbitStd2": 0.4887
+    },
+    "_pan": 3.8244
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:cubeFloor/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 405650,
+     "drift": 0.088,
+     "pct8": 0,
+     "rest": 0.0013,
+     "orbitStd": 0.0875,
+     "d2": 0.1522,
+     "quad": 0.2828,
+     "quadRaw": 0.7754,
+     "speckle": 0,
+     "drift2": 0.0799,
+     "orbitStd2": 0.0877
+    },
+    "cubeRefl": {
+     "px": 24650,
+     "drift": 0.3046,
+     "pct8": 0,
+     "rest": 0.0069,
+     "orbitStd": 0.2262,
+     "d2": 0.2153,
+     "quad": 0.2338,
+     "quadRaw": 0.5748,
+     "speckle": 0,
+     "drift2": 0.1685,
+     "orbitStd2": 0.2236
+    },
+    "slabRefl": {
+     "px": 11700,
+     "drift": 0.2537,
+     "pct8": 0,
+     "rest": 0.0048,
+     "orbitStd": 0.263,
+     "d2": 0.1754,
+     "quad": 0.2526,
+     "quadRaw": 0.9103,
+     "speckle": 0,
+     "drift2": 0.2178,
+     "orbitStd2": 0.2655
+    },
+    "contact": {
+     "px": 14400,
+     "drift": 0.2824,
+     "pct8": 0,
+     "rest": 0.0069,
+     "orbitStd": 0.2822,
+     "d2": 0.1357,
+     "quad": 0.0156,
+     "quadRaw": 0.1702,
+     "speckle": 0,
+     "drift2": 0.2634,
+     "orbitStd2": 0.2791
+    },
+    "_pan": 0.408
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:carConcept@w50/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 458630,
+     "drift": 0.5101,
+     "pct8": 0.2248,
+     "rest": 0.0079,
+     "orbitStd": 0.3554,
+     "d2": 0.295,
+     "quad": 0.051,
+     "quadRaw": 0.9013,
+     "speckle": 0.059,
+     "drift2": 0.2871,
+     "orbitStd2": 0.352
+    },
+    "wheel": {
+     "px": 9900,
+     "drift": 0.6719,
+     "pct8": 0,
+     "rest": 0.0151,
+     "orbitStd": 1.0873,
+     "d2": 0.7534,
+     "quad": 0.6014,
+     "quadRaw": 1,
+     "speckle": 0,
+     "drift2": 0.5452,
+     "orbitStd2": 1.1033
+    },
+    "car": {
+     "px": 85400,
+     "drift": 0.6317,
+     "pct8": 0.0679,
+     "rest": 0.0103,
+     "orbitStd": 0.551,
+     "d2": 0.4725,
+     "quad": 0.2621,
+     "quadRaw": 0.9859,
+     "speckle": 0.01,
+     "drift2": 0.4548,
+     "orbitStd2": 0.5554
+    },
+    "_pan": 0.6145
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-contact@low/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 297535,
+     "drift": 0.1619,
+     "pct8": 0,
+     "rest": 0.0033,
+     "orbitStd": 0.266,
+     "d2": 0.3423,
+     "quad": 0.3159,
+     "quadRaw": 0.7015,
+     "speckle": 0.0135,
+     "drift2": 0.1611,
+     "orbitStd2": 0.2637
+    },
+    "reflective": {
+     "px": 459734,
+     "drift": 0.1304,
+     "pct8": 0,
+     "rest": 0.0037,
+     "orbitStd": 0.2543,
+     "d2": 0.6361,
+     "quad": 0.034,
+     "quadRaw": 0.701,
+     "speckle": 0.0095,
+     "drift2": 0.1301,
+     "orbitStd2": 0.2527
+    },
+    "band": {
+     "px": 245534,
+     "drift": 0.0772,
+     "pct8": 0,
+     "rest": 0.0042,
+     "orbitStd": 0.273,
+     "d2": 0.8422,
+     "quad": -0.0011,
+     "quadRaw": 0.6999,
+     "speckle": 0.0136,
+     "drift2": 0.077,
+     "orbitStd2": 0.2724
+    },
+    "_pan": 2.6818
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-roughnessRamp@strips/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 112233,
+     "drift": 0.2961,
+     "pct8": 0.0009,
+     "rest": 0.0038,
+     "orbitStd": 0.3956,
+     "d2": 0.4323,
+     "quad": 0.0852,
+     "quadRaw": 0.7296,
+     "speckle": 0.026,
+     "drift2": 0.3034,
+     "orbitStd2": 0.3923
+    },
+    "reflective": {
+     "px": 418683,
+     "drift": 0.1099,
+     "pct8": 0.0005,
+     "rest": 0.0056,
+     "orbitStd": 0.2266,
+     "d2": 0.7629,
+     "quad": 0.0102,
+     "quadRaw": 0.7249,
+     "speckle": 0.0185,
+     "drift2": 0.1122,
+     "orbitStd2": 0.2234
+    },
+    "band": {
+     "px": 392827,
+     "drift": 0.0798,
+     "pct8": 0.0005,
+     "rest": 0.0055,
+     "orbitStd": 0.2008,
+     "d2": 0.7569,
+     "quad": 0.006,
+     "quadRaw": 0.712,
+     "speckle": 0.0158,
+     "drift2": 0.0813,
+     "orbitStd2": 0.1976
+    },
+    "_pan": 4.5045
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-offscreen@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 330371,
+     "drift": 0.2498,
+     "pct8": 0.007,
+     "rest": 0.0047,
+     "orbitStd": 0.2871,
+     "d2": 0.3289,
+     "quad": 0.2414,
+     "quadRaw": 0.6412,
+     "speckle": 0.0097,
+     "drift2": 0.235,
+     "orbitStd2": 0.2851
+    },
+    "reflective": {
+     "px": 346892,
+     "drift": 0.2418,
+     "pct8": 0.0066,
+     "rest": 0.0046,
+     "orbitStd": 0.2858,
+     "d2": 0.323,
+     "quad": 0.2328,
+     "quadRaw": 0.6373,
+     "speckle": 0.0092,
+     "drift2": 0.2263,
+     "orbitStd2": 0.2837
+    },
+    "band": {
+     "px": 22163,
+     "drift": 0.1024,
+     "pct8": 0,
+     "rest": 0.0091,
+     "orbitStd": 0.3561,
+     "d2": 0.4061,
+     "quad": 0.6206,
+     "quadRaw": 0.8229,
+     "speckle": 0,
+     "drift2": 0.0875,
+     "orbitStd2": 0.3483
+    },
+    "_pan": 2.0147
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-boxRoom@floor/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 276637,
+     "drift": 0.0882,
+     "pct8": 0,
+     "rest": 0.0025,
+     "orbitStd": 0.1664,
+     "d2": 0.2605,
+     "quad": 0.0828,
+     "quadRaw": 0.9963,
+     "speckle": 0.0015,
+     "drift2": 0.0966,
+     "orbitStd2": 0.1679
+    },
+    "reflective": {
+     "px": 294169,
+     "drift": 0.0869,
+     "pct8": 0,
+     "rest": 0.0026,
+     "orbitStd": 0.1878,
+     "d2": 0.2844,
+     "quad": -0.0363,
+     "quadRaw": 0.9963,
+     "speckle": 0.0014,
+     "drift2": 0.095,
+     "orbitStd2": 0.1894
+    },
+    "band": {
+     "px": 17532,
+     "drift": 0.067,
+     "pct8": 0,
+     "rest": 0.0042,
+     "orbitStd": 0.5251,
+     "d2": 0.6624,
+     "quad": 0.0406,
+     "quadRaw": 0.0945,
+     "speckle": 0,
+     "drift2": 0.0705,
+     "orbitStd2": 0.528
+    },
+    "_pan": 0.7022
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-moving@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 215721,
+     "drift": 0.2696,
+     "pct8": 0.0097,
+     "rest": 0.0074,
+     "orbitStd": 0.3772,
+     "d2": 0.7221,
+     "quad": 0.0414,
+     "quadRaw": 0.3248,
+     "speckle": 0.0311,
+     "drift2": 0.2697,
+     "orbitStd2": 0.3781
+    },
+    "reflective": {
+     "px": 385678,
+     "drift": 0.187,
+     "pct8": 0.0054,
+     "rest": 0.007,
+     "orbitStd": 0.3574,
+     "d2": 0.5112,
+     "quad": -0.005,
+     "quadRaw": 0.317,
+     "speckle": 0.0176,
+     "drift2": 0.1886,
+     "orbitStd2": 0.3557
+    },
+    "band": {
+     "px": 189127,
+     "drift": 0.1264,
+     "pct8": 0.0058,
+     "rest": 0.0068,
+     "orbitStd": 0.3732,
+     "d2": 0.3238,
+     "quad": -0.0212,
+     "quadRaw": 0.3457,
+     "speckle": 0.0117,
+     "drift2": 0.131,
+     "orbitStd2": 0.3688
+    },
+    "_pan": 6.3186
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-facingMirrors@default/ours-rt",
+   "regions": {
+    "reflection": {
+     "px": 152252,
+     "drift": 0.3031,
+     "pct8": 0.0013,
+     "rest": 0.0092,
+     "orbitStd": 0.4302,
+     "d2": 1.0286,
+     "quad": 0.092,
+     "quadRaw": 0.305,
+     "speckle": 0.0486,
+     "drift2": 0.3002,
+     "orbitStd2": 0.4299
+    },
+    "reflective": {
+     "px": 236497,
+     "drift": 0.2273,
+     "pct8": 0.0008,
+     "rest": 0.0098,
+     "orbitStd": 0.441,
+     "d2": 1.7251,
+     "quad": 0.015,
+     "quadRaw": 0.2828,
+     "speckle": 0.0314,
+     "drift2": 0.2253,
+     "orbitStd2": 0.4401
+    },
+    "band": {
+     "px": 91184,
+     "drift": 0.0898,
+     "pct8": 0,
+     "rest": 0.0103,
+     "orbitStd": 0.4769,
+     "d2": 2.7845,
+     "quad": -0.0133,
+     "quadRaw": 0.313,
+     "speckle": 0.0025,
+     "drift2": 0.0895,
+     "orbitStd2": 0.4757
+    },
+    "_pan": 10.8021
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-roughnessRamp@strips/ours-denoised",
+   "regions": {
+    "reflection": {
+     "px": 112233,
+     "drift": 0.2749,
+     "pct8": 0.0009,
+     "rest": 0.0036,
+     "orbitStd": 0.3803,
+     "d2": 0.4189,
+     "quad": 0.0566,
+     "quadRaw": 0.2425,
+     "speckle": 0.0354,
+     "drift2": 0.2802,
+     "orbitStd2": 0.3754
+    },
+    "reflective": {
+     "px": 418683,
+     "drift": 0.1043,
+     "pct8": 0.0005,
+     "rest": 0.0055,
+     "orbitStd": 0.2221,
+     "d2": 0.7589,
+     "quad": 0.0081,
+     "quadRaw": 0.2395,
+     "speckle": 0.0209,
+     "drift2": 0.106,
+     "orbitStd2": 0.219
+    },
+    "band": {
+     "px": 392827,
+     "drift": 0.0795,
+     "pct8": 0.0005,
+     "rest": 0.0055,
+     "orbitStd": 0.1999,
+     "d2": 0.756,
+     "quad": 0.0065,
+     "quadRaw": 0.7272,
+     "speckle": 0.0158,
+     "drift2": 0.0808,
+     "orbitStd2": 0.1973
+    },
+    "_pan": 4.1366
+   }
+  },
+  {
+   "config": "mr0.20",
+   "scene": "bench:kit-facingMirrors@default/ours-denoised",
+   "regions": {
+    "reflection": {
+     "px": 152252,
+     "drift": 0.3072,
+     "pct8": 0.0013,
+     "rest": 0.0089,
+     "orbitStd": 0.4494,
+     "d2": 1.0353,
+     "quad": 0.0826,
+     "quadRaw": 0.2106,
+     "speckle": 0.0396,
+     "drift2": 0.3047,
+     "orbitStd2": 0.4483
+    },
+    "reflective": {
+     "px": 236497,
+     "drift": 0.2299,
+     "pct8": 0.0008,
+     "rest": 0.0093,
+     "orbitStd": 0.4532,
+     "d2": 1.7262,
+     "quad": 0.0051,
+     "quadRaw": 0.1927,
+     "speckle": 0.0256,
+     "drift2": 0.2283,
+     "orbitStd2": 0.4515
+    },
+    "band": {
+     "px": 91184,
+     "drift": 0.0897,
+     "pct8": 0,
+     "rest": 0.0096,
+     "orbitStd": 0.4776,
+     "d2": 2.7761,
+     "quad": -0.0169,
+     "quadRaw": 0.3544,
+     "speckle": 0.0021,
+     "drift2": 0.0899,
+     "orbitStd2": 0.4756
+    },
+    "_pan": 10.803
+   }
+  }
+ ]
+}

@@ -1010,6 +1010,15 @@ async function main() {
           if (!px.length) continue;
           const mk = new Uint8Array(W * H); for (const i of px) mk[i] = 1; out[r.name] = mk;
         }
+        // W127 (T54): kit scenes also report Measure's 'reflective' (r < 0.8) and 'band' (0.2 <= r < 0.8) px, where a
+        // roughness cut-off moves px between sources (the 'reflection' mask stops at the default threshold)
+        const x = await m();
+        if (entry.id.startsWith('kit-') && x.renderMask) {
+          x.renderMask(camera); const d = read(x.canvas); await x.idle();
+          const refl = new Uint8Array(W * H), band = new Uint8Array(W * H);
+          for (let i = 0; i < W * H; i++) { refl[i] = d[i * 4 + 1] > 127 ? 1 : 0; band[i] = d[i * 4 + 2] > 127 ? 1 : 0; }
+          out.reflective = refl; out.band = band;
+        }
         return out;
       },
       getView: () => ({ pos: camera.position.toArray() as [number, number, number], target: controls.target.toArray() as [number, number, number] }),
