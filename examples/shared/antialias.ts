@@ -332,20 +332,25 @@ export class DisplayAA {
   /**
    * GPU ms of the upscaler's motion inputs: the velocity pass (the NDC conversion, plus the reflection motion when on)
    * and the reactive pass when there is one, the mean of `n` renders (three's render timestamps; null without
-   * 'timestamp-query' / `trackTimestamp`).
+   * 'timestamp-query' / `trackTimestamp`). Each render is resolved on its own: W133 found that n renders queued back
+   * to back overlap on the GPU, so the sum of their timestamp spans grows faster than n (velocity at 1080p read
+   * 0.14 / 0.53 / 2.1 ms per render at n = 1 / 10 / 100: W131's +1.9-2.7 ms; the frame-level cost is +0.07 ms).
    */
   async timeMotionInputs(n = 50): Promise<number | null> {
     const r = this.renderer;
     if (this.reflection) this.updateReflectionCamera();
     await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
     const prev = r.getRenderTarget();
+    let sum = 0, count = 0;
     for (let i = 0; i < n; i++) {
       r.setRenderTarget(this.velocity); this.velocityQuad.render(r);
       if (this.hasReactive) { r.setRenderTarget(this.reactiveRT); this.reactiveQuad.render(r); }
+      await (r.backend as N).device.queue.onSubmittedWorkDone();
+      const ms = await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
+      if (typeof ms === 'number' && ms > 0) { sum += ms; count++; }
     }
     r.setRenderTarget(prev);
-    const ms = await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
-    return typeof ms === 'number' && ms > 0 ? ms / n : null;
+    return count ? sum / count : null;
   }
 
   /** The upscaler's motion input of the last frame (NDC, current - previous), for checks. */
