@@ -4060,6 +4060,24 @@ async function babylonChecks(pages) {
     console.log(`  babylon probeFace (floor on the volume face): ${JSON.stringify(out)}`);
     check('babylon: probe lookup stable at a volume face (no GPU errors; frame diff small)', errs.length === 0 && out.missPixels > 500 && out.meanFrameDiff < 6, JSON.stringify(out));
   }
+  // W129 (T48): the FFX denoiser through core's seam on Babylon (?denoise=1). The seam's guides: roughness after the
+  // contract's roughnessUnpack (Babylon's gloss, D1802) and the unpacked normals, read back against the G-buffer; then
+  // the final image's frame-to-frame change over the glossy pixels at rest, blue noise advancing, raw vs denoised.
+  {
+    const before = results.logs.length;
+    const p = await openPage(`http://127.0.0.1:${PORT}/babylon/?manual&denoise=1`);
+    pages.push(p);
+    await p.T('window.__p.step(2)');
+    const g = await p.T('window.__p.seamGuides()');
+    const raw = await p.T('window.__p.restFlicker(false)');
+    const den = await p.T('window.__p.restFlicker(true)');
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+    console.log(`  babylon denoise seam guides: ${JSON.stringify(g)}; rest flicker raw ${JSON.stringify(raw)}, denoised ${JSON.stringify(den)}`);
+    check('babylon: the denoise seam hands FFX roughness = 1 - gloss (roughnessUnpack) and unit normals', errs.length === 0 && g.ok && g.px > 1000 && g.roughnessMaxErr < 1e-3 && g.normalMaxErr < 4e-3 && g.normalLengthMaxErr < 4e-3,
+      errs.length ? errs.slice(0, 2).join(' | ') : `${g.px} px: roughness max err ${g.roughnessMaxErr} (mean ${g.meanRoughness}), normal max err ${g.normalMaxErr}, length ${g.normalLengthMaxErr}`);
+    check('babylon: denoised reflections flicker less at rest than the raw samples (blue noise advancing)', den.glossyPixels > 1000 && den.meanFrameDiff < 0.5 * raw.meanFrameDiff,
+      `glossy px ${den.glossyPixels}: mean |frame - previous| raw ${raw.meanFrameDiff} -> denoised ${den.meanFrameDiff} / 255`);
+  }
   // D1804 (W29): the composite with SSR and probes off (environment slot only) against Babylon's own
   // specular IBL, on AO / normal-mapped metal, rough, clear-coat, sheen and bent-normal materials.
   for (const sky of ['flat', 'gradient']) {

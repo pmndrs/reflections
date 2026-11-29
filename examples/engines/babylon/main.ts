@@ -5,9 +5,10 @@
 //   clear -> shadows (one cube map per point light) -> geometry (PBR, specular IBL stripped; depth, world normal,
 //   reflectivity, linear velocity) -> FrameGraphReflectionsTask -> FrameGraphReflectionsCompositeTask -> ACES -> canvas
 //
-// What the Babylon adapter does not have (docs/site/guides/adapters.mdx): the ray-traced fallback, the denoiser, presets
-// and the hybrid resolve. Without a denoiser, the glossy floor shows the tracer's raw samples. The bounce light (diffuse IBL)
-// comes from the probes too: `probeIrradiance(material, probes)` runs core's probe lookup inside Babylon's PBR shader.
+// What the Babylon adapter does not have (docs/site/guides/adapters.mdx): the ray-traced fallback, presets and the hybrid
+// resolve. The denoiser (FFX, from the `denoiser` package) runs through core's denoise seam as on three (`?denoise=0`: the
+// tracer's raw samples at a fixed blue-noise pattern). The bounce light (diffuse IBL) comes from the probes too:
+// `probeIrradiance(material, probes)` runs core's probe lookup inside Babylon's PBR shader.
 //
 // Babylon's world is left-handed: the rooms are built with x negated (L()), so the image is three's, not its mirror.
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js';
@@ -42,6 +43,8 @@ import {
   BabylonProbeSet, COMPOSITE_VIEWS, FrameGraphReflectionsCompositeTask, FrameGraphReflectionsTask, ScreenSpaceReflections, getDevice, probeIrradiance,
   stripSpecularIBL, type CompositeView,
 } from '@pmndrs/reflections/babylon';
+import { FfxReflectionDenoiser } from 'denoiser/ffx';
+import { canvasReader, createMetrics, type MetricsHost } from '../../shared/metrics/run';
 import { mountShell } from '../../shell';
 
 mountShell('engines/babylon');
@@ -50,6 +53,8 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const ssrBox = document.querySelector<HTMLInputElement>('#ssr')!;
 const animateBox = document.querySelector<HTMLInputElement>('#animate')!;
+const denoiseBox = document.querySelector<HTMLInputElement>('#denoise')!;
+const q = new URLSearchParams(location.search);
 const viewSelect = document.querySelector<HTMLSelectElement>('#cameraView')!;
 const debugSelect = document.querySelector<HTMLSelectElement>('#debugView')!;
 
@@ -157,8 +162,18 @@ async function main() {
   ]);
   // Bounce light: every PBR material takes its diffuse IBL from the probes (three's materials do, through scene.environmentNode).
   for (const m of scene.materials) if (m instanceof PBRMaterial) probeIrradiance(m, probes);
-  // No denoiser in this adapter: a fixed blue-noise pattern (frameIndex) keeps the glossy floor's samples from flickering.
-  const ssr = new ScreenSpaceReflections({ engine, probes, settings: { frameIndex: 0 } });
+  // The denoiser on Babylon's device, gated at the tracer's roughness threshold (FFX compares alpha). Without it
+  // (?denoise=0, or the switch), a fixed blue-noise pattern (frameIndex 0) keeps the raw samples still at rest.
+  const device = getDevice(engine);
+  const denoiser = new FfxReflectionDenoiser(device, { roughnessThreshold: 0.447 ** 2 });
+  const ssr = new ScreenSpaceReflections({ engine, probes, denoiser });
+  const setDenoise = (on: boolean) => {
+    ssr.denoise = on;
+    denoiseBox.checked = on;
+    if (on) delete ssr.settings.frameIndex; else ssr.settings.frameIndex = 0;
+  };
+  setDenoise(q.get('denoise') !== '0');
+  denoiseBox.onchange = () => setDenoise(denoiseBox.checked);
 
   let graph: FrameGraph | null = null;
   let composite: FrameGraphReflectionsCompositeTask | null = null;
@@ -201,7 +216,7 @@ async function main() {
     trace.reflectivityTexture = geometry.geometryReflectivityTexture;
     trace.velocityTexture = geometry.geometryLinearVelocityTexture;
     graph.addTask(trace);
-    const debugView = composite?.debugView ?? Math.max(0, COMPOSITE_VIEWS.indexOf((new URLSearchParams(location.search).get('debug') ?? 'final') as CompositeView)); // ?debug=<view>
+    const debugView = composite?.debugView ?? Math.max(0, COMPOSITE_VIEWS.indexOf((q.get('debug') ?? 'final') as CompositeView)); // ?debug=<view>
     composite = new FrameGraphReflectionsCompositeTask('composite', graph, scene);
     composite.debugView = debugView;
     composite.camera = camera;
@@ -247,7 +262,7 @@ async function main() {
     camera.setTarget(L(...v.target));
     camera.setPosition(L(...v.pos));
     viewSelect.value = name;
-    ssr.frame.resetHistory();
+    ssr.resetHistory();
   };
   viewSelect.onchange = () => setView(viewSelect.value);
   setView('default');
@@ -293,8 +308,47 @@ async function main() {
   };
 
   const gpuErrors: string[] = [];
-  getDevice(engine).addEventListener('uncapturederror', (e) => { const m = (e as GPUUncapturedErrorEvent).error.message; gpuErrors.push(m); console.error('WebGPU validation:', m); });
-  status.textContent = `Babylon.js ${WebGPUEngine.Version}: 3 probes + screen space (${ssr.variant} tracer); no ray tracing, no denoiser in this adapter; drag to orbit`;
+  device.addEventListener('uncapturederror', (e) => { const m = (e as GPUUncapturedErrorEvent).error.message; gpuErrors.push(m); console.error('WebGPU validation:', m); });
+  status.textContent = `Babylon.js ${WebGPUEngine.Version}: 3 probes + screen space (${ssr.variant} tracer), FFX denoiser; no ray tracing in this adapter; drag to orbit`;
+
+  // The flicker metrics (examples/shared/metrics, README) on this page: frames rendered with the loop stopped, the canvas
+  // read in the same task. Views in three's coordinates (rooms.ts); the reflection region is the glossy geometry
+  // (perceptual roughness < the tracer's 0.447, from the reflectivity target: roughness = 1 - a, rows Y-flipped).
+  const idle = () => device.queue.onSubmittedWorkDone();
+  const metricsHost = (): MetricsHost => {
+    const width = engine.getRenderWidth(), height = engine.getRenderHeight();
+    const read = canvasReader(width, height);
+    return {
+      width, height,
+      async step(n = 1) { for (let i = 0; i < n; i++) frame(); await idle(); },
+      async grab() { frame(); const d = read(canvas); await idle(); return d; },
+      reset() { ssr.resetHistory(); },
+      async reflectionMask() {
+        frame(); await idle();
+        const tex = ssr.lastFrame!.textures.roughness.texture;
+        const bpr = Math.ceil((tex.width * 4) / 256) * 256;
+        const buf = device.createBuffer({ size: bpr * tex.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        const enc = device.createCommandEncoder();
+        enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: bpr }, [tex.width, tex.height]);
+        device.queue.submit([enc.finish()]);
+        await buf.mapAsync(GPUMapMode.READ);
+        const raw = new Uint8Array(buf.getMappedRange());
+        const mask = new Uint8Array(width * height);
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+          const a = raw[(tex.height - 1 - y) * bpr + x * 4 + 3] / 255; // gloss; 0 where nothing was drawn (roughness 1)
+          mask[y * width + x] = 1 - a < 0.447 ? 1 : 0;
+        }
+        buf.unmap(); buf.destroy();
+        return mask;
+      },
+      getView() {
+        const p = camera.position, t = camera.target;
+        return { pos: [-p.x, p.y, p.z], target: [-t.x, t.y, t.z] };
+      },
+      setView(pos, target) { camera.setTarget(L(...target)); camera.setPosition(L(...pos)); },
+      describe: () => ({ engine: 'babylon', view: viewSelect.value, denoise: ssr.denoising, size: [width, height] }),
+    };
+  };
 
   // headless driver (scripts/run-headless.mjs, sections `catalog` and `engines`)
   (window as unknown as { __p: unknown }).__p = {
@@ -305,7 +359,12 @@ async function main() {
     setCompare(on: boolean) { setSSR(!on); },
     setView,
     setTime,
-    info: () => ({ variant: ssr.variant, ssr: ssr.enabled, gpuErrors: gpuErrors.length }),
+    /** Denoiser on / off (off: the raw samples at blue-noise frame 0). */
+    setDenoise,
+    ssr,
+    /** The flicker metrics on this page (loop stopped first). */
+    get metrics() { looping = false; engine.stopRenderLoop(); return createMetrics(metricsHost()); },
+    info: () => ({ variant: ssr.variant, ssr: ssr.enabled, denoise: ssr.denoising, gpuErrors: gpuErrors.length }),
   };
 }
 
