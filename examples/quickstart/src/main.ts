@@ -9,7 +9,9 @@
 // `?denoise=0` turns the denoiser off, `?preset=performance`. W123 (T72), one URL key per drop-in option:
 // `?aa=upscaler|auto|off` the temporal anti-aliasing (`antialias`, @pmndrs/upscaler) and `&ratio=1.5` to render below the display size;
 // `?move=1` animates the knot and the gold ball (with `?rt=1` the BVH follows them: `autoRefit`, `&refit=0` turns it off;
-// `&t0=<s>` starts the animation at that time).
+// `&t0=<s>` starts the animation at that time); `?rebake=1` re-captures the probe live when the scene changes (`rebake`;
+// `&budget=<ms>` CPU per frame, `&settle=<frames>` wait for the scene to rest first); `&exclude=0` (checks) keeps the moving
+// meshes in a once-baked probe.
 // Checks only (W89, D5451; W91, D5480): `?limits=default` builds a plain `new WebGPURenderer()` instead of `createReflectionsRenderer`,
 // with WebGPU's default limits (8 storage buffers per stage, 32 colour attachment bytes per sample: the G-buffer renders three's lit
 // image in a second pass, with one warning); `&rtPacking=split` attaches a provider that binds one storage buffer more than 8 with
@@ -51,9 +53,11 @@ async function main() {
     knot.rotation.y = 0.7 * t;
     gold.position.y = 0.7 + 0.5 * Math.abs(Math.sin(1.3 * t));
   };
-  if (move) {
-    pose(time);
-    // a probe baked once would hold their first pose: keep them out of it (the screen and the rays see them)
+  const rebake = q.get('rebake') === '1';
+  if (move) pose(time);
+  if (move && !rebake && q.get('exclude') !== '0') {
+    // a probe baked once would hold their first pose: keep them out of it (the screen and the rays see them); with
+    // ?rebake=1 the probe is captured again as they move, so they stay in
     knot.userData.reflectionProbeExclude = gold.userData.reflectionProbeExclude = true;
   }
   const controls = new OrbitControls(camera, canvas);
@@ -71,6 +75,8 @@ async function main() {
     denoiser: Ffx && ((device, { roughnessThreshold }) => new Ffx(device, { roughnessThreshold: roughnessThreshold ** 2 })),
     antialias, // temporal AA after the composite (needs @pmndrs/upscaler)
     autoRefit: q.get('refit') !== '0', // the BVH follows moving / animated meshes (default true)
+    // re-capture the probe when the scene changes, a few ms a frame (default off: baked once)
+    rebake: rebake && { budgetMs: Number(q.get('budget') ?? 4), settleFrames: Number(q.get('settle') ?? 0) },
   });
 
   // (checks only) a provider whose scene copy is bound split: 9 storage buffers with probe hit shading
@@ -102,7 +108,8 @@ async function main() {
   toggle.onchange = () => { on = toggle.checked; };
   status.textContent = `screen space${reflections.probes ? ' + probes' : ''}${reflections.trace ? ' + ray tracing' : ''}${reflections.hybrid.denoiser ? ' + denoiser' : ' (no denoiser: glossy reflections are noisy)'}`
     + `${reflections.antialias ? ` + anti-aliasing (upscaler${reflections.antialias.ratio > 1 ? `, ratio ${reflections.antialias.ratio}` : ''})` : ''}`
-    + `${move && reflections.trace ? (reflections.autoRefit ? '; the BVH follows the moving meshes' : '; the BVH stays as built (refit=0)') : ''}; drag to orbit`;
+    + `${move && reflections.trace ? (reflections.autoRefit ? '; the BVH follows the moving meshes' : '; the BVH stays as built (refit=0)') : ''}`
+    + `${rebake ? '; the probe is captured again when the scene changes' : ''}; drag to orbit`;
 
   // (checks only) the flicker metrics (examples/shared/metrics, `pnpm check -- --only flicker` with FLICKER_SCENES=quick:...)
   const idle = () => reflections.ssr.device.queue.onSubmittedWorkDone();
@@ -152,7 +159,7 @@ async function main() {
       denoiser: !!reflections.hybrid.denoiser, probes: !!reflections.probes, rt: !!reflections.trace, baked: reflections.probes?.bakedProbes.length ?? 0,
       storageBuffersPerStage: reflections.ssr.device.limits.maxStorageBuffersPerShaderStage, traced: !!reflections.ssr.traced, traceError: reflections.ssr.traceError,
       colorBytesPerSample: reflections.ssr.device.limits.maxColorAttachmentBytesPerSample, litPass: reflections.ssr.gbuffer.litPass, exactSpecular: reflections.ssr.gbuffer.specular,
-      refit: reflections.trace?.lastRefit ?? null, autoRefit: reflections.autoRefit, time,
+      refit: reflections.trace?.lastRefit ?? null, autoRefit: reflections.autoRefit, time, rebake: { ...reflections.rebakeStats },
       aa: reflections.antialias ? { ratio: reflections.antialias.ratio, render: [reflections.antialias.renderWidth, reflections.antialias.renderHeight], display: [reflections.antialias.displayWidth, reflections.antialias.displayHeight], gbuffer: [reflections.ssr.gbuffer.width, reflections.ssr.gbuffer.height] } : null,
     }),
   };

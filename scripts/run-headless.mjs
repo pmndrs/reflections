@@ -4214,6 +4214,60 @@ async function quickstartRefitChecks(pages) {
   console.log(`  (info) refit() on the still quickstart scene (5 meshes): median ${cost.median.toFixed(4)} ms, p90 ${cost.p90.toFixed(4)} ms CPU`);
 }
 
+/**
+ * W123 (T72): `Reflections` `rebake` (opt-in). examples/quickstart `?move=1&rebake=1`: at rest the watch starts no capture;
+ * after the knot and the ball move, one cycle captures the probe (one probe: one frame); the image then matches the same page
+ * after `reflections.bake()` at that pose far better than a page whose probe was baked once (`exclude=0`: the moving meshes in it).
+ */
+async function quickstartRebakeChecks(pages) {
+  const T = 5.236;
+  console.log('examples/quickstart move + rebake:');
+  const before = results.logs.length;
+  const p = await openPage(`http://127.0.0.1:${PORT}/quickstart/?manual&move=1&rebake=1`);
+  pages.push(p);
+  await p.T('window.__p.stop()');
+  await p.T('window.__p.setTime(0)');
+  await p.T('window.__p.shot(30)');
+  const s1 = await p.T('window.__p.info().rebake');
+  await p.T('window.__p.shot(10)');
+  const s2 = await p.T('window.__p.info().rebake');
+  check('examples/quickstart rebake: at rest no capture runs (10 frames)', s2.cycles === s1.cycles && s2.captured === s1.captured && s2.lastMs === 0,
+    `before ${JSON.stringify(s1)}, after ${JSON.stringify(s2)}`);
+  await p.T(`window.__p.setTime(${T})`);
+  await p.T('window.__p.shot(1)');
+  const s3 = await p.T('window.__p.info().rebake');
+  await p.T('window.__p.shot(1)');
+  const s4 = await p.T('window.__p.info().rebake');
+  check('examples/quickstart rebake: a move starts one cycle, which captures the one probe in that frame and stops',
+    s3.cycles === s2.cycles + 1 && s3.captured === s2.captured + 1 && s3.lastMs > 0 && s4.cycles === s3.cycles && s4.lastMs === 0,
+    `after the move ${JSON.stringify(s3)}, next frame ${JSON.stringify(s4)}`);
+  const A = await p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-live.png', A);
+  // the reference: Reflections.bake() at the new pose (every probe at once, one bounce: D5981)
+  await p.T('window.__p.reflections.bake()');
+  const C = await p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-full-bake.png', C);
+  // (info) the set's own two-bounce bake through the live probes node (what `rebake: { bake: { bounces: 2 } }` captures)
+  await p.T("(() => { const r = window.__p.reflections; r.probes.bake(r.renderer, r.scene, { resolution: r['probeResolution'], far: r['bakeFar']() }); r.resetHistory(); })()");
+  const E = await p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-two-bounces.png', E);
+  const ce = await p.T(`(${DROP_IN_DIFF})(${JSON.stringify(C)}, ${JSON.stringify(E)})`);
+  console.log(`  (info) Reflections.bake() (one bounce) vs the set's two-bounce bake: ${ce.regionMean.toFixed(3)} / 255 (${(ce.regionOver * 100).toFixed(2)} % px over 12)`);
+  const d = await openPage(`http://127.0.0.1:${PORT}/quickstart/?manual&move=1&exclude=0`);
+  pages.push(d);
+  await d.T('window.__p.stop()');
+  await d.T(`window.__p.setTime(${T})`);
+  const D = await d.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-off.png', D);
+  const ac = await p.T(`(${DROP_IN_DIFF})(${JSON.stringify(A)}, ${JSON.stringify(C)})`);
+  const dc = await p.T(`(${DROP_IN_DIFF})(${JSON.stringify(D)}, ${JSON.stringify(C)})`);
+  const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+  check('examples/quickstart rebake: the live capture matches Reflections.bake() at the new pose; a once-baked probe does not',
+    errs.length === 0 && ac.regionMean < dc.regionMean / 3 && dc.regionOver > 0.001,
+    `|live - full| ${ac.regionMean.toFixed(3)} / 255 (${(ac.regionOver * 100).toFixed(2)} % px over 12); |baked once - full| ${dc.regionMean.toFixed(3)} / 255 (${(dc.regionOver * 100).toFixed(2)} % px over 12)${errs.length ? '; ' + errs[0] : ''}`);
+  console.log(`  (info) one probe capture (256 px, one bounce): ${s3.lastMs.toFixed(2)} ms CPU; the watch at rest ${s2.watchMs.toFixed(3)} ms`);
+}
+
 async function dropInChecks(pages, name, url, { frames = 30, maxFlicker = 0.5 } = {}) {
   console.log(`${name}:`);
   const slug = name.replace(/[^a-z0-9]+/gi, '-');
@@ -4653,6 +4707,7 @@ async function main() {
       await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier, no anti-aliasing in the quick start (backlog)
       await quickstartAAChecks(pages); // W123 (T72): the drop-in's antialias option
       await quickstartRefitChecks(pages); // W123 (T72): the drop-in refits the BVH to moving meshes (autoRefit)
+      await quickstartRebakeChecks(pages); // W123 (T72): the drop-in re-captures its probe when the scene changes (rebake)
       // W89 (D5450 / D5451): ray tracing on a renderer built without reflectionsRequiredLimits (WebGPU's default 8 storage buffers per
       // stage). The default provider (packed scene copy) fits: RT runs. A provider that binds one more (split) does not: RT turns
       // itself off with one console warning, SSR + probes go on (no validation error, no black frame).

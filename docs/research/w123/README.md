@@ -55,3 +55,27 @@ posed again.
   the same output. A still scene's image does not change; a moving one is now right.
 
 **Default: on.** It changes the output only where meshes moved with ray tracing on, and there it is the fix.
+
+## 3. `rebake` (live, time-sliced re-capture of the probes, opt-in)
+
+`rebake: true | { watch, budgetMs = 4, settleFrames = 0, bake }` and `reflections.requestBake()`. Each `render()` the
+watch compares matrices, visibility, morph weights, light colour / intensity and the environment's version (one f32
+array, written in place); after a change a cycle captures the probes one by one, `budgetMs` of CPU a frame (at least
+one probe), with no history reset. The automatic probe re-fits its box to the scene's bounds at the cycle's start.
+
+- quickstart `?move=1&rebake=1`: at rest no cycle starts (10 frames); a move starts one cycle, which captures the one
+  probe in that frame (0.6-2.4 ms CPU) and stops. The watch at rest is below `performance.now()`'s resolution.
+- Image after the move vs `reflections.bake()` at the same pose (60 frames, floor region): 0.21-0.28 / 255 (0.01 % px
+  > 12); a probe baked once at t = 0 with the moving meshes in it vs that: 11.8-13.1 / 255 (26-29 % px > 12).
+- Frame cost of a capture every frame (1080p, `requestBake()` each frame, ABBA, load average ~240): 5.2-6.8 ms ->
+  7.6-9.4 ms, about +2 ms.
+- **The drop-in's `bake()` holds one bounce** (D5981): it turns `scene.environmentNode` off for the whole bake, so the
+  set's second pass sees no probe. The live captures go through the live probes node, so at the set's default 2 passes
+  they came out a bounce brighter than `bake()` (3.9 / 255, 7.9 % px > 12 on the floor). Tried: `bake()` through the
+  live node (two real bounces). Default image mean 1.37 / 255 (2.7 % px > 12); flicker (`flicker-bake-bounces.md`,
+  quick:base, two runs each): rest 0.0338 / 0.0341 -> 0.0346 / 0.0350, d2 0.820 -> 0.825, quad 0.394 -> 0.398, raw
+  speckle 0.0456 -> 0.0513, pan 1.287 -> 1.233; rt=1 within noise except pan -4 %. Three readings rise a little, so
+  `bake()` is unchanged and `rebake` captures one bounce by default (`bake: { bounces: 2 }` for the interreflection).
+
+**Default: off** (opt-in by the brief). With it off nothing changes: quickstart default image vs before 0.075 / 255
+(run-to-run).

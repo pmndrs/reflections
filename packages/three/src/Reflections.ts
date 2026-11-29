@@ -13,7 +13,7 @@
 // a steady image.
 import * as THREE from 'three/webgpu';
 import { reflectionsRequiredLimits, type ReflectionsPresetName, type SpecularInputs, type TemporalDenoiser } from '@pmndrs/reflections-core';
-import { ReflectionProbe, ReflectionProbes } from './probes/ReflectionProbes';
+import { ReflectionProbe, ReflectionProbes, type BakeOptions } from './probes/ReflectionProbes';
 import { reflectionProbes } from './probes/ReflectionProbesNode';
 import { installCubeArraySupport } from './compat/cubeArray';
 import { ScreenSpaceReflectionsPass, type ScreenSpaceReflectionsPassSettings } from './sssr/ScreenSpaceReflectionsPass';
@@ -97,6 +97,35 @@ export interface ReflectionsOptions {
    * renderer's). Default `'off'`.
    */
   antialias?: ReflectionsAntialias;
+  /**
+   * W123 (T72): re-capture the probes live when the scene changes, spread over frames (opt-in). `true` watches the scene
+   * (world matrices, visibility, morph weights, light colour and intensity, the environment's version) each `render()`
+   * and, after a change, captures the probes again one by one within `budgetMs` of CPU time a frame, without resetting
+   * any history. The automatic probe also follows the scene's bounds. `reflections.requestBake()` asks for a cycle by
+   * hand (a material edit the watch can't see). Default false: probes are baked once (`bake()` again after a change).
+   */
+  rebake?: boolean | ReflectionsRebakeOptions;
+}
+
+/** W123: {@link ReflectionsOptions.rebake} in object form. */
+export interface ReflectionsRebakeOptions {
+  /** Watch the scene for changes each frame. Default true; false: only `requestBake()` starts a cycle. */
+  watch?: boolean;
+  /**
+   * CPU milliseconds a frame for captures; at least one probe is captured each frame of a cycle (one probe, its six faces
+   * and its bounce passes, is the smallest slice). Default 4.
+   */
+  budgetMs?: number;
+  /**
+   * Frames the scene must stay unchanged before a cycle starts. Default 0: start at once and follow a moving scene; a few
+   * frames wait for an animation to stop, so a continuously moving object doesn't keep the probes capturing.
+   */
+  settleFrames?: number;
+  /**
+   * Bake options for the captures (`exclude`, `bounces`, `near` / `far`, ...). Default: the set's own resolution, the far
+   * plane `bake()` uses, and `bounces: 1`, which is what `bake()` holds (D5981); 2 adds the interreflection pass.
+   */
+  bake?: BakeOptions;
 }
 
 /**
@@ -212,6 +241,10 @@ export class Reflections {
     const antialias = aaModule ? await ReflectionsUpscaler.create(renderer, ssr.gbuffer, aaModule, aaOptions!) : null;
     const self = new Reflections(renderer, scene, ssr, hybrid, new THREE.RenderPipeline(renderer), probes, ownsProbes, probeResolution, bounds, trace, antialias);
     self.autoRefit = options.autoRefit ?? true;
+    if (options.rebake) {
+      self.rebakeOptions = options.rebake === true ? {} : options.rebake;
+      if (self.rebakeOptions.watch !== false) self.sceneChanged(); // the state the bake saw
+    }
     if (ownsProbes) self.bake();
     else if (probes) scene.environmentNode = reflectionProbes(probes) as never;
     self.rebuild();
@@ -224,24 +257,115 @@ export class Reflections {
    */
   bake() {
     if (!this.probes) return;
-    if (this.ownsProbes && this.bounds) {
-      this.scene.updateMatrixWorld(true);
-      const box = this.bounds.setFromObject(this.scene); // meshes only: the probe boxes have no geometry
-      const size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(1, 1, 1));
-      let probe = this.probes.children.find((c): c is ReflectionProbe => c instanceof ReflectionProbe);
-      if (!probe) this.probes.add(probe = new ReflectionProbe());
-      probe.influenceSize.copy(size).multiplyScalar(1.2);
-      probe.projectionSize = size.clone().multiplyScalar(6);
-      box.getCenter(probe.position);
-      probe.updateMatrixWorld(true);
-    }
-    const far = this.bounds ? Math.max(100, this.bounds.getSize(new THREE.Vector3()).length() * 4) : 100;
-    // the captures see the scene lit by its environment alone: the probes' own node is off while they bake
+    this.fitOwnedProbe();
+    // the captures see the scene lit by its environment alone: the probes' own node is off while they bake. W123
+    // (D5981): so the set's bounce pass sees no probe either, and the capture holds one bounce; the live captures
+    // (`rebake`) take one bounce too, to match
     this.scene.environmentNode = null;
-    this.probes.bake(this.renderer, this.scene, { resolution: this.probeResolution, far });
+    this.probes.bake(this.renderer, this.scene, { resolution: this.probeResolution, far: this.bakeFar() });
     this.scene.environmentNode = reflectionProbes(this.probes) as never;
     this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of ([] as THREE.Material[]).concat(m)) x.needsUpdate = true; });
     this.rebuild();
+    this.rebakeQueue = [];
+    this.rebakePending = false;
+    if (this.rebakeOptions && this.rebakeOptions.watch !== false) this.sceneChanged();
+  }
+
+  /** The automatic probe over the scene's current bounds (its box, projection box and capture point). */
+  private fitOwnedProbe() {
+    if (!this.ownsProbes || !this.bounds || !this.probes) return;
+    this.scene.updateMatrixWorld(true);
+    const box = this.bounds.setFromObject(this.scene); // meshes only: the probe boxes have no geometry
+    const size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(1, 1, 1));
+    let probe = this.probes.children.find((c): c is ReflectionProbe => c instanceof ReflectionProbe);
+    if (!probe) this.probes.add(probe = new ReflectionProbe());
+    probe.influenceSize.copy(size).multiplyScalar(1.2);
+    probe.projectionSize = size.clone().multiplyScalar(6);
+    box.getCenter(probe.position);
+    probe.updateMatrixWorld(true);
+  }
+
+  private bakeFar() { return this.bounds ? Math.max(100, this.bounds.getSize(new THREE.Vector3()).length() * 4) : 100; }
+
+  // ---- W123 (T72): live, time-sliced re-capture of the probes ----------------------------------------------------------
+  /** The `rebake` option as given (null: off; `requestBake()` still works, with the defaults). */
+  private rebakeOptions: ReflectionsRebakeOptions | null = null;
+  /** Probes still to capture in the running cycle. */
+  private rebakeQueue: ReflectionProbe[] = [];
+  /** A change was seen (or asked for) that no cycle has captured yet. */
+  private rebakePending = false;
+  private rebakeStill = 0;
+  private watchKey = new Float32Array(0);
+  private watchLength = 0;
+  /** W123: the live re-capture's counters: cycles started, probes captured, the last frame's capture CPU ms. */
+  readonly rebakeStats = { cycles: 0, captured: 0, lastMs: 0, watchMs: 0 };
+
+  /**
+   * Re-capture the probes over the next frames, inside `rebake.budgetMs` of CPU time per frame (at least one probe a frame),
+   * without the history reset `bake()` does. For a change the watch can't see (a material edit, a new texture); with
+   * `rebake` on, scene motion is caught by itself.
+   */
+  requestBake() { this.rebakePending = true; this.rebakeStill = Infinity; }
+
+  /** Whether the watched scene state changed since the last call (W123): matrices, visibility, morph weights, lights, environment. */
+  private sceneChanged(): boolean {
+    let o = 0, changed = false;
+    const put = (v: number) => {
+      if (o >= this.watchKey.length) { const k = new Float32Array(Math.max(64, this.watchKey.length * 2)); k.set(this.watchKey); this.watchKey = k; }
+      const f = Math.fround(v);
+      if (this.watchKey[o] !== f) { this.watchKey[o] = f; changed = true; }
+      o++;
+    };
+    const s = this.scene;
+    for (const t of [s.environment, s.background as THREE.Texture | null]) { put(t?.id ?? -1); put(t?.version ?? -1); put((t as { pmremVersion?: number } | null)?.pmremVersion ?? -1); }
+    put(s.environmentIntensity); put(s.backgroundIntensity);
+    const visit = (obj: THREE.Object3D) => {
+      if (obj === this.probes || (obj as THREE.Camera).isCamera || obj.userData.reflectionProbeExclude) return;
+      put(obj.visible ? 1 : 0);
+      if (!obj.visible) return;
+      for (const e of obj.matrixWorld.elements) put(e);
+      const influences = (obj as THREE.Mesh).morphTargetInfluences;
+      if (influences) for (const v of influences) put(v);
+      const light = obj as THREE.Light;
+      if (light.isLight) { put(light.color.r); put(light.color.g); put(light.color.b); put(light.intensity); }
+      for (const c of obj.children) visit(c);
+    };
+    for (const c of s.children) visit(c);
+    if (o !== this.watchLength) { this.watchLength = o; changed = true; }
+    return changed;
+  }
+
+  /** One frame of the live re-capture: watch, then capture probes until the budget is spent. */
+  private updateProbes() {
+    const probes = this.probes;
+    if (!probes) return;
+    const opts = this.rebakeOptions;
+    if (opts && opts.watch !== false) {
+      const t = performance.now();
+      if (this.sceneChanged()) { this.rebakePending = true; this.rebakeStill = 0; } else this.rebakeStill++;
+      this.rebakeStats.watchMs = performance.now() - t;
+    }
+    if (this.rebakePending && !this.rebakeQueue.length && this.rebakeStill >= (opts?.settleFrames ?? 0)) {
+      this.rebakePending = false;
+      this.fitOwnedProbe();
+      this.rebakeQueue = probes.children.filter((c): c is ReflectionProbe => c instanceof ReflectionProbe);
+      this.rebakeStats.cycles++;
+    }
+    if (!this.rebakeQueue.length) { this.rebakeStats.lastMs = 0; return; }
+    const t0 = performance.now(), budget = opts?.budgetMs ?? 4;
+    // one bounce (D5981): what `bake()` and any first bake (no probes node yet) hold, so a live capture of an unchanged
+    // scene reproduces the bake instead of brightening it by a bounce
+    const bake: BakeOptions = {
+      resolution: this.ownsProbes ? this.probeResolution : probes.bakedResolutions[0], far: this.ownsProbes ? this.bakeFar() : undefined, bounces: 1,
+      ...opts?.bake,
+    };
+    do {
+      const probe = this.rebakeQueue.shift()!;
+      // captures go through the live probes node: the set's `capturing` switches its lookups off for the first pass (D25)
+      probes.bake(this.renderer, this.scene, { ...bake, probes: [probe] });
+      this.rebakeStats.captured++;
+    } while (this.rebakeQueue.length && performance.now() - t0 < budget);
+    this.rebakeStats.lastMs = performance.now() - t0;
   }
 
   /**
@@ -279,11 +403,12 @@ export class Reflections {
    * with `antialias` on, the upscaler's jitter is used and these are ignored.
    */
   render(camera: THREE.Camera, options: { jitter?: readonly [number, number]; projection?: ArrayLike<number> } = {}) {
-    // W123 (T72): the BVH follows moved / animated meshes (a no-op when nothing moved)
-    if (this.trace && this.autoRefit) {
-      if (this.scene.matrixWorldAutoUpdate) this.scene.updateMatrixWorld();
-      this.trace.refit();
-    }
+    // W123 (T72): the BVH follows moved / animated meshes (a no-op when nothing moved); the probes re-capture a changed scene
+    const refit = !!this.trace && this.autoRefit;
+    const probes = !!this.rebakeOptions || this.rebakePending || this.rebakeQueue.length > 0;
+    if ((refit || probes) && this.scene.matrixWorldAutoUpdate) this.scene.updateMatrixWorld();
+    if (refit) this.trace!.refit();
+    if (probes) this.updateProbes();
     const aa = this.antialias;
     if (!aa) {
       this.ssr.render(this.scene, camera, options);
