@@ -1,0 +1,10 @@
+{
+  "rounds": 3,
+  "job": "copies.js",
+  "prelude": "const N = 60, WARM = 20;",
+  "scratch": "/private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/shots-tmp",
+  "configs": [
+    { "name": "copies 1080p (ssr moving rt)", "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1" },
+    { "name": "copies 1080p (showcase carConcept rt)", "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime&rt=1" }
+  ]
+}

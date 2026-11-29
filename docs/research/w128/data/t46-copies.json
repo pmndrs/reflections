@@ -1,0 +1,186 @@
+{
+ "plan": {
+  "rounds": 3,
+  "job": "copies.js",
+  "prelude": "const N = 60, WARM = 20;",
+  "scratch": "/private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/shots-tmp",
+  "configs": [
+   {
+    "name": "copies 1080p (ssr moving rt)",
+    "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1"
+   },
+   {
+    "name": "copies 1080p (showcase carConcept rt)",
+    "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime&rt=1"
+   }
+  ]
+ },
+ "summary": {
+  "copies 1080p (ssr moving rt)": {
+   "outputs": {
+    "med": 0.08,
+    "min": 0.078,
+    "max": 0.081,
+    "n": 3
+   },
+   "source": {
+    "med": 0.032,
+    "min": 0.032,
+    "max": 0.033,
+    "n": 3
+   },
+   "denoised": {
+    "med": 0.03,
+    "min": 0.03,
+    "max": 0.031,
+    "n": 3
+   }
+  },
+  "copies 1080p (showcase carConcept rt)": {
+   "outputs": {
+    "med": 0.077,
+    "min": 0.077,
+    "max": 0.077,
+    "n": 3
+   },
+   "source": {
+    "med": 0.031,
+    "min": 0.031,
+    "max": 0.034,
+    "n": 3
+   },
+   "denoised": {
+    "med": 0.029,
+    "min": 0.029,
+    "max": 0.03,
+    "n": 3
+   }
+  }
+ },
+ "raw": {
+  "copies 1080p (ssr moving rt)": [
+   {
+    "outputs": {
+     "med": 0.0779,
+     "p10": 0.0737,
+     "p90": 0.0899,
+     "bytes": 33177600
+    },
+    "source": {
+     "med": 0.0315,
+     "p10": 0.0306,
+     "p90": 0.0346,
+     "bytes": 8294400
+    },
+    "denoised": {
+     "med": 0.0298,
+     "p10": 0.0283,
+     "p90": 0.1382,
+     "bytes": 16588800
+    }
+   },
+   {
+    "outputs": {
+     "med": 0.0805,
+     "p10": 0.0781,
+     "p90": 9.8926,
+     "bytes": 33177600
+    },
+    "source": {
+     "med": 0.0332,
+     "p10": 0.0328,
+     "p90": 0.034,
+     "bytes": 8294400
+    },
+    "denoised": {
+     "med": 0.0309,
+     "p10": 0.0304,
+     "p90": 0.0322,
+     "bytes": 16588800
+    }
+   },
+   {
+    "outputs": {
+     "med": 0.0803,
+     "p10": 0.0757,
+     "p90": 0.0858,
+     "bytes": 33177600
+    },
+    "source": {
+     "med": 0.032,
+     "p10": 0.031,
+     "p90": 0.0335,
+     "bytes": 8294400
+    },
+    "denoised": {
+     "med": 0.0302,
+     "p10": 0.0292,
+     "p90": 0.0319,
+     "bytes": 16588800
+    }
+   }
+  ],
+  "copies 1080p (showcase carConcept rt)": [
+   {
+    "outputs": {
+     "med": 0.0767,
+     "p10": 0.0741,
+     "p90": 0.0869,
+     "bytes": 33177600
+    },
+    "source": {
+     "med": 0.0338,
+     "p10": 0.0312,
+     "p90": 0.0901,
+     "bytes": 8294400
+    },
+    "denoised": {
+     "med": 0.0304,
+     "p10": 0.0282,
+     "p90": 0.0866,
+     "bytes": 16588800
+    }
+   },
+   {
+    "outputs": {
+     "med": 0.0769,
+     "p10": 0.0751,
+     "p90": 0.1155,
+     "bytes": 33177600
+    },
+    "source": {
+     "med": 0.0314,
+     "p10": 0.031,
+     "p90": 0.033,
+     "bytes": 8294400
+    },
+    "denoised": {
+     "med": 0.0289,
+     "p10": 0.0284,
+     "p90": 0.0515,
+     "bytes": 16588800
+    }
+   },
+   {
+    "outputs": {
+     "med": 0.0767,
+     "p10": 0.074,
+     "p90": 0.1477,
+     "bytes": 33177600
+    },
+    "source": {
+     "med": 0.031,
+     "p10": 0.0304,
+     "p90": 0.0351,
+     "bytes": 8294400
+    },
+    "denoised": {
+     "med": 0.0285,
+     "p10": 0.0276,
+     "p90": 0.0533,
+     "bytes": 16588800
+    }
+   }
+  ]
+ }
+}

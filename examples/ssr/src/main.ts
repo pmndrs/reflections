@@ -55,6 +55,7 @@ import { ScreenSpaceAO } from '../../shared/ao';
 import { canvasReader, createMetrics } from '../../shared/metrics/run';
 import { gbufferGlossyMask, hybridReaders } from '../../shared/metrics/three';
 import { ssrSettingsFromQuery } from '../../shared/ssrQuery';
+import { adapterCopyTimes, stageTimes } from '../../shared/stageTimes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -231,7 +232,8 @@ async function main() {
   // cube arrays on stock r187 (W20 shim, self-tested; patches nothing and probes keep the 2D array if it fails). ?shim=0 opts out.
   if (q.get('shim') !== '0') await installCubeArraySupport(renderer);
   const ssr = new ScreenSpaceReflectionsPass(renderer, {
-    gbufferOptions: { width: W, height: H }, missList: true, timestamps: q.has('timing') || layoutMode,
+    // W128 (T46): `?coat=0` drops the G-buffer's clear coat target (the 8th attachment, D3541) to time it
+    gbufferOptions: { width: W, height: H, ...(q.get('coat') === '0' ? { clearcoat: false } : {}) }, missList: true, timestamps: q.has('timing') || layoutMode,
     subgroups: q.get('variant') !== 'workgroup',
     // W75 (X5, D5080): ?res=half traces, denoises at half res and upsamples
     ...(q.get('res') === 'half' || q.get('res') === 'mixed' ? { settings: { reflectionResolution: 'half' as const } } : {}),
@@ -1114,6 +1116,41 @@ async function main() {
         } finally { timingBusy = false; }
         v.sort((a, b) => a - b);
         return { frames: v.length, ms: v[v.length >> 1], p10: v[Math.floor(v.length * 0.1)], p90: v[Math.floor(v.length * 0.9)] };
+      },
+      /**
+       * W128 (T46): GPU ms per stage of a frame (`?gpuTime&timing`), loop stopped, median of `n` frames (../../shared/stageTimes.ts):
+       * 'gbuffer' (three: shadow maps + the G-buffer), 'trace: <pass>' (core's passes, the adapter's output copies),
+       * 'signal' (three: the hybrid's signal pass), 'signal: denoise <pass>', 'composite' (three: the composite + display),
+       * 'composite: aa <pass>'. The same steps as `frame()`.
+       */
+      /** W128 (T46): the adapter's former per-frame copies timed alone (../../shared/stageTimes.ts `adapterCopyTimes`), after one frame. */
+      async copyTimes(n = 30) { stopLoop(); frame(); await idle(); return adapterCopyTimes(renderer, ssr, hybrid, n); },
+      async stageTimes(n = 30) {
+        stopLoop();
+        if (!kit) return null;
+        timingBusy = true;
+        try {
+          return await stageTimes(renderer, device, [
+            { name: 'gbuffer', run: () => {
+              if (manual || !looping) nextNodeFrame();
+              kit!.camera.aspect = W / H; kit!.camera.updateProjectionMatrix(); kit!.camera.updateMatrixWorld();
+              if (provider && kit!.update) { kit!.scene.updateMatrixWorld(); refitProvider(); }
+              syncBrdf();
+              ssr.render(kit!.scene, kit!.camera, aa.begin(kit!.camera));
+              aa.end(kit!.camera);
+            }, timings: () => ssr.readTimings() },
+            { name: 'signal', run: () => { syncDenoiserGate(); hybrid.update(); updateMask(); },
+              timings: async () => new Map([...(hybrid.denoise ? [...((denoiser as N)?.gpuTimings ?? [])].map(([k, v]): [string, number] => ['denoise ' + k, v]) : [])]) },
+            { name: 'composite', run: () => {
+              const prev = renderer.getRenderTarget();
+              renderer.setRenderTarget(aa.target);
+              pipeline.render();
+              renderer.setRenderTarget(prev);
+              aa.resolve(kit!.camera);
+              if (hitMode === 'final') { renderer.setRenderTarget(historyRT); historyQuad.render(renderer); renderer.setRenderTarget(prev); }
+            }, timings: () => new Map([...aa.timings].map(([k, v]) => ['aa ' + k, v])) },
+          ], n);
+        } finally { timingBusy = false; }
       },
       async step(n = 1) { for (let i = 0; i < n; i++) frame(); await idle(); },
       async shot() { frame(); const url = canvas.toDataURL('image/png'); await idle(); return url; },

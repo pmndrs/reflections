@@ -138,6 +138,39 @@ export interface ScreenSpaceReflectionsOptions {
    * Default false.
    */
   backFaceDepth?: boolean;
+  /**
+   * W128 (T46, D606): write into these textures instead of allocating the outputs, e.g. an engine's own textures, so an
+   * adapter samples them without a copy per frame. Each is optional (the rest are allocated as before), must be
+   * `width` x `height` with one mip, in the output's format (`radiance` rgba16float, `hitDistance` / `confidence`
+   * r32float), with STORAGE_BINDING | TEXTURE_BINDING usage. They stay the caller's: `destroy()` leaves them alone. Don't
+   * also bind one as an input of the same dispatch (`inputs.hitDistanceHistory` must not be `outputs.hitDistance`).
+   */
+  outputs?: ScreenSpaceReflectionsOutputTargets;
+}
+
+/** W128 (T46): caller-allocated output textures (`ScreenSpaceReflectionsOptions.outputs`). */
+export interface ScreenSpaceReflectionsOutputTargets {
+  radiance?: GPUTexture;
+  hitDistance?: GPUTexture;
+  confidence?: GPUTexture;
+}
+
+/**
+ * W128 (T46): throws unless `t` can stand in for the output `name`: size, one mip, one sample, format, usage. `who` starts
+ * the message ('ssr', 'rt').
+ */
+export function checkOutputTarget(who: string, name: string, t: GPUTexture, width: number, height: number, format: GPUTextureFormat, usage: number): void {
+  const bad = t.width !== width || t.height !== height ? `is ${t.width}x${t.height}, the pass is ${width}x${height}`
+    : t.format !== format ? `is ${t.format}, the output is ${format}`
+      : t.mipLevelCount !== 1 || t.sampleCount !== 1 || t.depthOrArrayLayers !== 1 || t.dimension !== '2d' ? 'must be a single 2-D image (one mip, one sample, one layer)'
+        : (t.usage & usage) !== usage ? `lacks usage ${usageNames(usage & ~t.usage)} (needs ${usageNames(usage)})`
+          : '';
+  if (bad) throw new Error(`${who}: options.${name} ${bad}`);
+}
+
+const USAGE_NAMES: readonly [number, string][] = [[0x01, 'COPY_SRC'], [0x02, 'COPY_DST'], [0x04, 'TEXTURE_BINDING'], [0x08, 'STORAGE_BINDING'], [0x10, 'RENDER_ATTACHMENT']];
+function usageNames(u: number): string {
+  return USAGE_NAMES.filter(([b]) => u & b).map(([, n]) => n).join(' | ');
 }
 
 /**
@@ -789,9 +822,18 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     device.createBuffer({ label: `ssr ${label}`, size: Math.max(16, Math.ceil(size / 4) * 4), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST | extra });
   const depthHierarchy = createDepthPyramidTexture(device, W, H, 'ssr depth hierarchy');
   const pyramid = createDepthPyramidBuilder(device, { inverted });
-  const radiance = tex('radiance', 'rgba16float');
-  const hitDistance = tex('hit distance', 'r32float');
-  const confidence = tex('confidence', 'r32float');
+  // W128 (T46, D606): caller-allocated outputs are checked and used as they are (and not destroyed with the tracer)
+  const given = options.outputs ?? {};
+  const own = (name: keyof ScreenSpaceReflectionsOutputTargets, label: string, format: GPUTextureFormat) => {
+    const t = given[name];
+    if (!t) return tex(label, format);
+    checkOutputTarget('ssr', `outputs.${name}`, t, W, H, format, GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING);
+    return t;
+  };
+  const radiance = own('radiance', 'radiance', 'rgba16float');
+  const hitDistance = own('hitDistance', 'hit distance', 'r32float');
+  const confidence = own('confidence', 'confidence', 'r32float');
+  const owned = (t: GPUTexture) => !Object.values(given).includes(t);
   const extractedRoughness = tex('extracted roughness', 'r32float');
   const blueNoise = tex('blue noise', 'rgba8unorm', 128, 128);
   // W78 (D5140): cleared by a render pass each frame, so it is also a render attachment
@@ -1132,6 +1174,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     // W124 (T15, D6000): the recursion reads the history and last frame's hit distance (re-shaded hits only)
     const recursion = useRecursion && (settings.hitRecursion ?? 0) > 0 && (settings.hitShading ?? 'reshade') === 'reshade' && !!inputs.history && !!inputs.hitDistanceHistory;
     if (recursion && (inputs.hitDistanceHistory!.width !== W || inputs.hitDistanceHistory!.height !== H)) throw new Error(`ssr: hitDistanceHistory is ${inputs.hitDistanceHistory!.width}x${inputs.hitDistanceHistory!.height}, expected ${W}x${H}`);
+    if (recursion && inputs.hitDistanceHistory === hitDistance) throw new Error('ssr: inputs.hitDistanceHistory is outputs.hitDistance (this dispatch writes it); pass a copy of last frame\'s');
     const R = settings.rayReuse === 'ratio' ? ensureReuse() : null;
     // back on 'copy' (or 'ratio' not built yet): free the 16 B/px records; a later 'ratio' frame allocates a
     // fresh (zeroed) buffer, and the stamp keeps counting, so nothing stale matches
@@ -1265,7 +1308,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
       return timer.timings;
     },
     destroy() {
-      for (const t of [depthHierarchy, radiance, hitDistance, confidence, extractedRoughness, blueNoise, dummyVariance, dummyHistory, dummyMaterial, dummyBackDepth, hitColorPyramid, sampleDirection]) t?.destroy();
+      for (const t of [depthHierarchy, radiance, hitDistance, confidence, extractedRoughness, blueNoise, dummyVariance, dummyHistory, dummyMaterial, dummyBackDepth, hitColorPyramid, sampleDirection]) if (t && owned(t)) t.destroy();
       for (const b of [rayList, denoiserTileList, tileFlags, rayCounter, indirectArgs, missList, missCounter, missArgs, params, noiseTable, reuseRecords]) b?.destroy();
       destroyed = true;
       timer?.destroy();

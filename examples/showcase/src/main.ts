@@ -56,6 +56,7 @@ import { probeLayout, type ProbeLayout, type ProbeLayoutName } from '../../share
 import { geometryRoughnessFromQuery, setGeometryRoughness } from './geometryRoughness';
 import { SPEC_AA_DEFAULT, setSpecularAA, specAAFromQuery, specAAHitMaterial, specAAStrength } from './specAA';
 import { ssrSettingsFromQuery } from '../../shared/ssrQuery';
+import { adapterCopyTimes, stageTimes } from '../../shared/stageTimes';
 import { mountShell } from '../../shell';
 
 mountShell('showcase');
@@ -103,7 +104,8 @@ async function main() {
   // an unknown ?preset= is passed on: the pass and the hybrid warn once and ignore it
   const presetName = (q.get('preset') as ReflectionsPresetName | null) ?? null;
   const ssr = new ScreenSpaceReflectionsPass(renderer, {
-    missList: true, timestamps: true, gbufferOptions: { width: RW, height: RH }, ...(presetName ? { preset: presetName } : {}),
+    // W128 (T46): `?coat=0` drops the G-buffer's clear coat target (the 8th attachment, D3541) to time it
+    missList: true, timestamps: true, gbufferOptions: { width: RW, height: RH, ...(q.get('coat') === '0' ? { clearcoat: false } : {}) }, ...(presetName ? { preset: presetName } : {}),
     ...(q.get('res') === 'half' || q.get('res') === 'mixed' ? { settings: { reflectionResolution: 'half' as const } } : {}),
     ...(q.get('res') === 'full' ? { settings: { reflectionResolution: 'full' as const } } : {}),
   });
@@ -751,6 +753,38 @@ async function main() {
         }
         v.sort((a, b) => a - b);
         return { frames: v.length, ms: v[v.length >> 1], p10: v[Math.floor(v.length * 0.1)], p90: v[Math.floor(v.length * 0.9)] };
+      },
+      /**
+       * W128 (T46): GPU ms per stage of a frame (`?gpuTime`, fixed `?w=&h=`), loop stopped, median of `n` frames
+       * (../../shared/stageTimes.ts): 'gbuffer' (three: shadow maps + the G-buffer), 'trace: <pass>' (core's passes, the
+       * adapter's output copies), 'signal' (three: the hybrid's signal pass), 'signal: denoise <pass>', 'composite' (three:
+       * the composite + display), 'composite: aa <pass>'. The same steps as `frame()`.
+       */
+      /** W128 (T46): the adapter's former per-frame copies timed alone (../../shared/stageTimes.ts `adapterCopyTimes`), after one frame. */
+      async copyTimes(n = 30) { stopLoop(); frame(); await idle(); return adapterCopyTimes(renderer, ssr, hybrid, n); },
+      async stageTimes(n = 30) {
+        stopLoop();
+        if (!kit) return null;
+        return stageTimes(renderer, device, [
+          { name: 'gbuffer', run: () => {
+            nextNodeFrame();
+            controls.update();
+            kit!.camera.aspect = W / H; kit!.camera.updateProjectionMatrix(); kit!.camera.updateMatrixWorld();
+            syncBrdf();
+            ssr.render(kit!.scene, kit!.camera, aa.begin(kit!.camera));
+            aa.end(kit!.camera);
+          }, timings: () => ssr.readTimings() },
+          { name: 'signal', run: () => hybrid.update(),
+            timings: async () => new Map([...(hybrid.denoise ? [...((denoiser as N)?.gpuTimings ?? [])].map(([k, v]): [string, number] => ['denoise ' + k, v]) : [])]) },
+          { name: 'composite', run: () => {
+            const prev = renderer.getRenderTarget();
+            renderer.setRenderTarget(aa.target);
+            pipeline.render();
+            renderer.setRenderTarget(prev);
+            aa.resolve(kit!.camera);
+            if (state.hit === 'final') { renderer.setRenderTarget(historyRT); historyQuad.render(renderer); renderer.setRenderTarget(prev); }
+          }, timings: () => new Map([...aa.timings].map(([k, v]) => ['aa ' + k, v])) },
+        ], n);
       },
       async info() {
         await idle();

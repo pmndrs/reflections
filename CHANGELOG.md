@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Core: the screen-space tracer and the ray-traced pass can write into textures the caller allocates
+  (`createScreenSpaceReflections(device, { outputs: { radiance, hitDistance, confidence } })`, type
+  `ScreenSpaceReflectionsOutputTargets`; `createTracedReflections(device, { source })`), checked for size, format and
+  usage and left alone by `destroy()`. The three adapter uses it: `ScreenSpaceReflectionsPass` no longer copies the
+  tracer's outputs into its `radiance` / `hitDistance` / `confidence` / `source` textures every frame (41.5 MB of copies
+  per 1080p frame with ray tracing, about 0.11 ms on an M5 Pro); core writes them in place. Pixels are unchanged.
+  `ScreenSpaceReflectionsPass.tracer.outputs.radiance` (and the others) are now the same GPUTextures as the pass's
+  three textures. With `hitRecursion` the hit distance is still copied (the tracer reads last frame's).
 - pixi: the `ReflectionsFilter` composite weights the reflection with pixi-3d's own roughness-aware Fresnel (its
   iblBit's `k_S`, and its 0.045 roughness floor), so it adds back exactly the environment term
   `REFLECTIONS_SCENE_COLOR_BIT` takes out. Before, glossy surfaces at grazing angles reflected darker than pixi-3d

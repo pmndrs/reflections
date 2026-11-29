@@ -4,7 +4,7 @@ export {
   createScreenSpaceReflections, screenSpaceInputsFromFrame, screenSpaceHitShadingWgsl, mirrorBiasSplit, resolveScreenSpaceSettings, DEFAULT_HIT_COLOR_FILTER, DEFAULT_MIRROR_BIAS_COMPENSATE, DEFAULT_COMPENSATED_MIRROR_BIAS, DEFAULT_HIT_COLOR_CONE_GRAZING, RT_THICKNESS_DEPTH_FACTOR, HIT_COLOR_PYRAMID_LEVELS, DEFAULT_HIT_COLOR_PYRAMID_ODD_SIZES, MAX_COMPENSATED_BIAS, DEFAULT_ROUGHNESS_THRESHOLD, DEFAULT_TRACED_HALF_RATE_MIN_ROUGHNESS, THICKNESS_HYBRID, THICKNESS_CONSTANT, constantRadianceFallback, environmentRadianceFallback,
   DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, type HitSourceReprojection, // W115 (T13, D5820)
   type ScreenSpaceReflections, type ScreenSpaceReflectionsOptions, type ScreenSpaceReflectionsSettings,
-  type ScreenSpaceReflectionsInputs, type ScreenSpaceReflectionsOutputs, type ScreenSpaceCamera,
+  type ScreenSpaceReflectionsInputs, type ScreenSpaceReflectionsOutputs, type ScreenSpaceReflectionsOutputTargets, type ScreenSpaceCamera, // W128 (T46): caller-allocated outputs
   type ScreenSpaceVariant, type RadianceFallback, type ScreenSpaceHitShading,
 } from './sssr';
 export {
