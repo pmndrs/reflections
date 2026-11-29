@@ -426,6 +426,10 @@ export const SETTINGS: Setting[] = [
     apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentTracedOnly.value (composite missEnvironmentTracedOnly)',
     tradeoff: 'W130 (T82): 1 = h.missEnvRoughness only on traced misses (the ray-traced pass traced the ray and it left the scene); other misses keep the probes.',
   }),
+  num('h.missEnvEdge', 'hybrid', 'Near-mirror misses: edge fade (px)', 0, 16, 1, 0, {
+    apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentEdge (composite missEnvironmentEdge)',
+    tradeoff: 'W130 (T82): the environment share x the traced-miss share of 3x3 taps this many px apart, so a miss beside hits fades to the probe.',
+  }),
   num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
     appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',
     tradeoff: 'W118 (T32, D5880), with specOcc only: below this perceptual roughness Lagarde\'s term fades toward 1 on pixels no ray answered (RT off, capped). Lifts the dark rims where a near-mirror floor meets a lit object (0.447, the tracer\'s threshold); also lifts the floor under a car, where dark was right. 0 = off.',
