@@ -276,11 +276,13 @@ function probeAtlasTable(probes: ReflectionProbes) {
  * Checks the set's table once per render (`renderId`, -1: always) and, when the set's
  * {@link ReflectionProbes.updateVersion} moved (T43: a probe or the set changed, a bake, a capture
  * starting or ending), packs it (core packProbeTable) and uploads it with queue.writeBuffer; copies the
- * bake's L1 SH into the irradiance rows when it changed.
+ * bake's L1 SH into the irradiance rows when it changed. Returns three's buffer (null: not made yet).
  */
-function writeTable(probes: ReflectionProbes, t: SetTable, renderer: THREE.WebGPURenderer, renderId: number) {
-  if (renderId !== -1 && t.renderId === renderId) return;
-  t.renderId = renderId;
+function writeTable(probes: ReflectionProbes, t: SetTable, renderer: THREE.WebGPURenderer, renderId: number): GPUBuffer | null {
+  if (renderId !== -1) {
+    if (t.renderId === renderId) return t.buffer;
+    t.renderId = renderId;
+  }
   probeTableStats.checks++;
   const count = probes.bakedProbes.length;
   const version = probes.updateVersion();
@@ -297,7 +299,7 @@ function writeTable(probes: ReflectionProbes, t: SetTable, renderer: THREE.WebGP
   if (buffer === undefined) {
     // not created yet: three uploads the array when it first binds the table
     (t.attribute.array as Float32Array).set(t.packed);
-    return;
+    return null;
   }
   const device: GPUDevice = backend.device;
   // a buffer three made (or remade) since the last upload holds the array: write it, and the irradiance rows, once
@@ -312,6 +314,18 @@ function writeTable(probes: ReflectionProbes, t: SetTable, renderer: THREE.WebGP
     device.queue.submit([encoder.finish()]);
     t.irradianceVersion = probes.irradianceVersion;
   }
+  return buffer;
+}
+
+/**
+ * The set's volume table as the probe nodes bind it (T79, W113), checked now and packed and uploaded
+ * only if the set moved, for a pass outside three's node graph that reads the same table (the RT hit
+ * shading): same rows and packing (every atlas, the irradiance rows included). Null until three has
+ * made the buffer (no lookup has bound the set yet); three remakes it when the probe count changes,
+ * so compare it with the one bound last. @internal
+ */
+export function reflectionProbesTableBuffer(probes: ReflectionProbes, renderer: THREE.WebGPURenderer): GPUBuffer | null {
+  return writeTable(probes, tableFor(probes), renderer, -1);
 }
 
 /** The atlas layout three's bake writes (`cube-hw` for a cube array; for a 2D array the seam fix picks the variant). */

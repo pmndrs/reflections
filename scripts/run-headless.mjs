@@ -4264,6 +4264,16 @@ async function main() {
         const c = r.cost, us = (ms) => (ms * 1000).toFixed(1);
         console.log(`  ${scene} ${layout} (${c.probes} probes, table ${c.bytes} B): per frame, version check: ${r.versioned.checks} checks, ${r.versioned.packs} packs, ${r.versioned.bytes} B; packing on every check: ${r.always.checks} checks, ${r.always.packs} packs, ${r.always.bytes} B`);
         console.log(`    CPU per call: check ${us(c.check)} us, pack ${us(c.pack)} us, upload (writeBuffer) ${us(c.upload)} us -> per frame ${us(r.versioned.checks * c.check)} us (version check) vs ${us(r.always.checks * (c.pack + c.upload))} us (pack + upload per check, before T43)`);
+        // W113 (T79): with RT on, the traced hits' probe table: the probe nodes' buffer (shared) vs the hit shading's own copy packed every frame (before T79)
+        const q = await p.T(`(async () => { const P = window.__p, S = P.tableStats, H = P.hitTableStats; P.setRT(true); await P.step(4);
+          const per = async (always) => { H.always = always; await P.step(2); const a = { ...S }, h = { ...H }; await P.step(30);
+            const d = (k, x, y) => (x[k] - y[k]) / 30; return { checks: d('checks', S, a), packs: d('packs', S, a), bytes: d('bytes', S, a), binds: d('binds', H, h), shared: d('shared', H, h), hitPacks: d('packs', H, h), hitBytes: d('bytes', H, h) }; };
+          const shared = await per(false), before = await per(true); H.always = false; P.setRT(false);
+          return { shared, before }; })()`);
+        const tot = (x) => x.packs + x.hitPacks, bytes = (x) => x.bytes + x.hitBytes;
+        console.log(`    rt on (probe-shaded hits): T79 shared table: ${q.shared.binds} hit binds (${q.shared.shared} shared), ${tot(q.shared)} packs, ${bytes(q.shared)} B, ${q.shared.checks} checks per frame -> ${us(q.shared.checks * c.check)} us;`
+          + ` before T79 (own copy every frame): ${tot(q.before)} packs, ${bytes(q.before)} B, ${q.before.checks} checks -> ${us(q.before.checks * c.check + q.before.hitPacks * (c.pack + c.upload))} us`);
+        check(`probe-table-cost ${scene} rt: traced hits bind the probe nodes' table, nothing packed or uploaded per frame at rest`, q.shared.binds >= 1 && q.shared.shared === q.shared.binds && tot(q.shared) === 0 && bytes(q.shared) === 0, JSON.stringify(q.shared));
         p.close(); pages.splice(pages.indexOf(p), 1);
       }
     }

@@ -60,7 +60,8 @@ origin offset, and whether on-screen hits are reused instead of re-traced.
   full material graph. Colours match three's on-screen look closely for standard materials. Hits read the base colour and
   roughness / metalness maps at their uv (emissive maps too with `textures: { emissive: true }` in the provider
   options), and alpha-tested materials (`alphaTest`) let rays through where three cuts them out. Normal maps, node
-  materials and maps with a uv transform are not read (their average is used).
+  materials and maps with a uv transform are not read (their average is used). Textures are stored at up to 1024
+  texels a side (`textures.maxSize`), roughness / metalness maps at up to 512 (`textures.dataMaxSize`).
 - **Bindings.** The pass adds its own storage buffers and textures to the provider's. The scene copy is bound packed
   (one buffer), so three's default setup uses 8 storage buffers per stage and fits a plain `WebGPURenderer`. If a
   configuration does not fit, the pass warns once, sets `pass.traceError`, and screen space and probes carry on. It

@@ -245,7 +245,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     // W82 (T70): ?rtShade=1 shades traced hits with the raytracer's rtShade instead of the probes
     const builder = (params.get('bvhBuilder') ?? 'auto') as N;
     // W110 (T18): ?rtAlpha=0 / ?rtRoughMetal=0 read those textures' means instead; ?rtEmissiveMap=1 reads emissive maps (default off: flicker)
-    const textures = { alphaTest: params.get('rtAlpha') !== '0', roughnessMetalness: params.get('rtRoughMetal') !== '0', emissive: params.get('rtEmissiveMap') === '1', ...(params.has('rtAlphaCone') ? { alphaCone: Number(params.get('rtAlphaCone')) } : {}), ...(params.has('rtCone') ? { cone: Number(params.get('rtCone')) } : {}) };
+    const textures = { alphaTest: params.get('rtAlpha') !== '0', roughnessMetalness: params.get('rtRoughMetal') !== '0', emissive: params.get('rtEmissiveMap') === '1', ...(params.has('rtAlphaCone') ? { alphaCone: Number(params.get('rtAlphaCone')) } : {}), ...(params.has('rtCone') ? { cone: Number(params.get('rtCone')) } : {}), ...(params.has('rtDataMax') ? { dataMaxSize: Number(params.get('rtDataMax')) } : {}) };
     const built = await createRaytracerTraceProviderFromObjects(device, traceMeshes, { ...(material ? { material } : {}), shadingNormals, textures, ...(builder !== 'auto' ? { builder } : {}) });
     provider = built.provider;
     const pi = built.provider.info;
@@ -440,7 +440,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     live[`aa.${f}`] = () => { if (aa) Object.assign(aa.upscaler.settings, upscalerSettings()); };
   }
   /** Keys read only at creation (a Rebuild applies them). */
-  const REBUILD = new Set(['bvhBuilder', 'rtShade', 'rtShadingNormals', 'rtAlpha', 'rtAlphaCone', 'rtCone', 'rtRoughMetal', 'rtEmissiveMap', 'specAAHits', 'h.denoiserMotion', 'h.denoiserRoughness', 'probes', 'probeRes', 'bounces', 'probeStorage',
+  const REBUILD = new Set(['bvhBuilder', 'rtShade', 'rtShadingNormals', 'rtAlpha', 'rtAlphaCone', 'rtCone', 'rtRoughMetal', 'rtDataMax', 'rtEmissiveMap', 'specAAHits', 'h.denoiserMotion', 'h.denoiserRoughness', 'probes', 'probeRes', 'bounces', 'probeStorage',
     'probeLayout', 'probeBlend', 'carProbes', 'carProbeRes', 'carProbeOrient', 'carProbeCapture', 'specOcc', 'seam', 'pr.distanceRoughness', 'pr.roughnessLerp', 'pr.lodMapping', 'pr.boxProjection', 'upscale', 'tone', 'keyLight', 'paintRoughness', 'geometryRoughness', 'specularAA', 'specularAAVariance', 'specularAATrace', 'bgBlur', 'bgIntensity', 'envLight', 'background', 'timestamps', 'shim',
     's.reflectionResolution', 'preset']);
 

@@ -10,6 +10,11 @@
   `emissive`); `BvhTraceMaterial` gains `alphaCutoff`, `opacity`,
   `roughnessMetalnessTexture` and `emissiveTexture`. `textures: false` now gives each material its textures' averages
   (before, the base colour factor alone).
+- Ray tracing (core provider): roughness / metalness maps at traced hits are stored at up to 512 texels a side by default
+  (new `textures.dataMaxSize`; base colour and emissive keep `maxSize`, 1024). Sponza's texture arrays drop from 180 to
+  121 MB with the same image; `dataMaxSize: 1024` restores the old size.
+- three: with ray tracing on, traced hits lit by reflection probes read the probe nodes' own volume table instead of
+  packing and uploading a copy of it every frame (one ~66 KB upload and ~40 us of CPU per frame saved; pixels unchanged).
 - Babylon and pixi: the probe sets now use distance-based roughness by default, as three's `ReflectionProbes` does.
   A glossy probe lookup on a box-projected volume sharpens where the reflected surface is close.
   `BabylonProbeSetOptions` / `PixiProbeSetOptions` take `distanceRoughness` (default true) and `roughnessLerp` (default

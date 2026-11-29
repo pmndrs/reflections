@@ -36,6 +36,7 @@ import * as THREE from 'three/webgpu';
 import { renderOutput, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { PROBE_LOOKUP_EXPERIMENT } from '@pmndrs/reflections-core/probes/lookup';
 import { packReflectionProbesTable, probeTableStats } from '@pmndrs/reflections-three/probes/ReflectionProbesNode';
+import { hitTableStats } from '@pmndrs/reflections-three/trace/hitShading';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   HybridReflections, ReflectionProbe, applyReflectionsPreset, defaultHitMaterial, type DenoiserHitSourceMode, type ReflectionsPresetName, ReflectionProbes, type BakeOptions, ScreenSpaceReflectionsPass, getGPUTexture, installCubeArraySupport, reflectionProbes, reflectionsRequiredLimits,
@@ -93,8 +94,10 @@ const rtShade = q.get('rtShade') === '1';
 const rtPacking = q.get('rtPacking') === 'split' ? 'split' as const : 'auto' as const;
 // W97: traced hits sample base colour textures. `?rtTextures=0`: the maps' averages (before W97); `?rtCone=0.012`: the LOD ray cone (default 0.05).
 // W110: `?rtAlpha=0` / `?rtRoughMetal=0` switch the alpha test / roughness-metalness maps off (their means); `?rtEmissiveMap=1` reads emissive maps (default off).
+// W113: `?rtDataMax=1024`: the roughness-metalness maps stored at up to 1024 (default 512).
 const rtTextures = q.get('rtTextures') === '0' ? false as const : {
   ...(q.get('rtCone') ? { cone: Number(q.get('rtCone')) } : {}),
+  ...(q.get('rtDataMax') ? { dataMaxSize: Number(q.get('rtDataMax')) } : {}),
   alphaTest: q.get('rtAlpha') !== '0', roughnessMetalness: q.get('rtRoughMetal') !== '0', emissive: q.get('rtEmissiveMap') === '1',
 };
 /** `&shadingNormals=0`: traced hits shaded with the flat geometric normal (D1700 A/B). */
@@ -914,6 +917,8 @@ async function main() {
       get probes() { return probes; },
       /** W109 (T43) bench: the probe nodes' table checks / packs / bytes uploaded (`always`: pack + upload on every check, as before T43). */
       tableStats: probeTableStats,
+      /** W113 (T79) bench: the RT hit shading's table binds, shared binds (the probe nodes' buffer), and its own copy's packs / bytes (`always`: own copy packed every bind, as before T79). */
+      hitTableStats,
       /** W109 (T43) bench: CPU ms per call, median of `rounds` x `n` calls: the version check vs a pack + 64 KB upload. */
       tableCost(n = 200, rounds = 9) {
         if (!probes) return null;
