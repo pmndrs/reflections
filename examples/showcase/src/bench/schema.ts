@@ -100,8 +100,8 @@ export const SETTINGS: Setting[] = [
     cost: 'the upscaler\'s own passes show under GPU time (its timer); not in HANDOFF',
   }),
   sel('upscale', 'aa', 'Upscale', [['native', 'native (ratio 1)'], ['quality', 'quality (1.5x)'], ['balanced', 'balanced (1.7x)'], ['performance', 'performance (2x)'], ['ultra', 'ultra performance (3x)']], null, {
-    pageDefault: 'native', apply: 'rebuild', appliesTo: OURS, api: 'examples DisplayAA (ratio)',
-    tradeoff: 'G-buffer, reflections and the denoiser run at the render size and the upscaler rebuilds the display size: every reflection pass scales with the pixel count; softer at higher ratios. Ours only: three\'s SSR side keeps ratio 1 (D3620).',
+    pageDefault: 'native', apply: 'rebuild', appliesTo: [...OURS, 'three-raw', 'three-ffx'], api: 'examples DisplayAA (ratio)',
+    tradeoff: 'G-buffer, reflections and the denoiser run at the render size and the upscaler rebuilds the display size: every reflection pass scales with the pixel count; softer at higher ratios. three\'s SSR raw and + FFX scale too; three SSR + denoise keeps ratio 1 (its denoiser takes no scale, D3620).',
   }),
   num('reactive', 'aa', 'Reactive mask', 0, 1, 0.05, null, {
     pageDefault: 0, appliesTo: OURS, api: 'examples reflectionReactive (D4202)',

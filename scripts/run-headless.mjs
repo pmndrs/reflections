@@ -241,7 +241,12 @@ const IMAGE_STATS = `async (a, b) => {
   const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
   const A = await px(a); let lum = 0; for (let k = 0; k < A.length; k += 4) lum += (A[k] + A[k + 1] + A[k + 2]) / 3;
   const out = { lum: lum / (A.length / 4) };
-  if (b) { const B = await px(b); let s = 0, m = 0; for (let k = 0; k < A.length; k++) { if ((k & 3) === 3) continue; const d = Math.abs(A[k] - B[k]); s += d; if (d > m) m = d; } out.mean = s / (A.length * 0.75); out.max = m; }
+  if (b) {
+    const B = await px(b); let s = 0, m = 0, o = 0;
+    for (let k = 0; k < A.length; k += 4) { let p = 0; for (let c = 0; c < 3; c++) { const d = Math.abs(A[k + c] - B[k + c]); s += d; if (d > p) p = d; } if (p > m) m = p; if (p > 2) o++; }
+    // over: the share of pixels off by more than 2 / 255 in any channel
+    out.mean = s / (A.length * 0.75); out.max = m; out.over = o / (A.length / 4);
+  }
   return out;
 }`;
 
@@ -3535,6 +3540,24 @@ async function ptReferenceRun(pages) {
  * frame is far less speckled than the raw one. Skipped without assets.
  * Screenshots: out/showcase-compare-{split,pathtraced,pathtraced-raw}.png.
  */
+/**
+ * W119 (T56, D3620): three's SSR methods on the compare / bench pages at an upscale ratio (`?upscale=quality`): the
+ * scene pass, three's SSR and ffxReflections' signal copies at the render size; three's own denoiser stays at
+ * ratio 1. Each builds and renders without GPU errors. Skipped without assets.
+ */
+async function threeUpscaleChecks(pages) {
+  for (const id of ['three-ffx', 'three-raw', 'three-denoise']) {
+    const before = results.logs.length;
+    const p = await openPage(`http://127.0.0.1:${PORT}/showcase/compare.html?manual&scene=toyCar&left=${id}&right=ours-denoised&upscale=quality&aa=upscaler`); pages.push(p);
+    if (!(await p.T('window.__p.entries()')).length) { p.close(); pages.splice(pages.indexOf(p), 1); return; }
+    await p.T('window.__p.freeze(true)'); await p.T('window.__p.step(16)');
+    const shot = await p.T('window.__p.shot()'); savePng(`showcase-compare-${id}-upscale.png`, shot);
+    const lum = (await p.T(`(${IMAGE_STATS})(${JSON.stringify(shot)})`)).lum;
+    const errs = (await p.T('window.__p.gpuErrors()')).concat(results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|mismatch/i.test(l)));
+    check(`compare: ${id} at ?upscale=quality renders${id === 'three-denoise' ? ' (at ratio 1, its denoiser takes no scale)' : ' at the render size'}, no GPU errors (D3620)`, errs.length === 0 && lum > 8, `lum ${lum.toFixed(1)}${errs.length ? `; ${errs.slice(0, 2).join(' | ')}` : ''}`);
+    p.close(); pages.splice(pages.indexOf(p), 1);
+  }
+}
 async function showcaseCompareChecks(pages) {
   console.log('examples/showcase/compare.html:');
   const p = await openPage(`http://127.0.0.1:${PORT}/showcase/compare.html?manual&scene=toyCar&left=ours-denoised&right=three-ffx`);
@@ -4047,30 +4070,45 @@ async function main() {
       const seamDefaults = await p.T('[window.__p.probes.distanceRoughness, window.__p.probes.roughnessLerp]');
       const lodDefault = await p.T('window.__p.probes.lodMapping');
       await p.T("(window.__p.setSeamOptions(false), window.__p.setLodMapping('r187'), true)");
+      // T55: the lookup checks compare the probe term alone (probeShot: the room lights off for the shot, on in the
+      // bake), so point-light highlights (D1's flake on the instanced spheres under load) can't fail them; the bake
+      // checks compare atlas texels byte for byte (snapAtlas / atlasDiff). The lit frame is kept for 'image is lit'.
       const shots = {};
       for (const lookup of ['warp', 'none', 'hw', 'cube-array', 'auto']) {
         await p.T(`(window.__p.setLookup('${lookup}'), window.__p.capture(), true)`);
-        shots[lookup] = await p.T('window.__p.shot()');
+        if (lookup === 'warp') { const lit = await p.T('window.__p.shot()'); savePng('probes-warp-lit.png', lit); shots.lit = lit; }
+        shots[lookup] = await p.T('window.__p.probeShot()');
+        if (lookup !== 'hw') await p.T(`window.__p.snapAtlas('${lookup}')`);
         savePng(`probes-${lookup}.png`, shots[lookup]);
       }
+      // the texel comparison sees a bake change: 'none' and 'warp' are the same 2D array with another seam fix
+      const seamDiff = await p.T("window.__p.atlasDiff('none', 'warp')");
+      check("atlas texel diff sees a bake change ('none' vs 'warp' seam fix)", seamDiff.texels > 0 && seamDiff.differ > 0, `${seamDiff.differ} of ${seamDiff.texels} texels differ`);
+      const litStats = await p.T(`(${IMAGE_STATS})(${JSON.stringify(shots.lit)}, ${JSON.stringify(shots.warp)})`);
+      check('image is lit', litStats.lum > 10, `mean luminance ${litStats.lum.toFixed(1)}`);
       const stats = await p.T(`(${IMAGE_STATS})(${JSON.stringify(shots.warp)}, ${JSON.stringify(shots.hw)})`);
-      check('image is lit', stats.lum > 10, `mean luminance ${stats.lum.toFixed(1)}`);
-      check("'warp' lookup matches the hardware cube sampler", stats.mean < 1, `mean ${stats.mean.toFixed(3)}, max ${stats.max} / 255`);
+      check("'warp' lookup matches the hardware cube sampler (probe term)", stats.lum > 5 && stats.mean < 1, `mean ${stats.mean.toFixed(3)}, max ${stats.max} / 255, probe term lum ${stats.lum.toFixed(1)}`);
       // phase 2: the package's lookup is core WGSL; the pre-phase-2 TSL lookup lives in examples/probes/src/legacy.ts
       for (const seam of ['warp', 'none']) {
         await p.T(`(window.__p.setLookup('legacy-${seam}'), window.__p.capture(), true)`);
-        const legacy = await p.T('window.__p.shot()');
+        const legacy = await p.T('window.__p.probeShot()');
         const d = await p.T(`(${IMAGE_STATS})(${JSON.stringify(shots[seam])}, ${JSON.stringify(legacy)})`);
-        check(`core lookup matches the pre-phase-2 TSL node ('${seam}')`, d.max <= 1, `mean ${d.mean.toFixed(4)}, max ${d.max} / 255`);
+        check(`core lookup matches the pre-phase-2 TSL node ('${seam}', probe term)`, d.max <= 1, `mean ${d.mean.toFixed(4)}, max ${d.max} / 255`);
       }
       {
         // the probe grid (every sphere box-projected in its own volume) and the mirror sphere in the doorway
-        const scene = (lookup) => p.T(`(async () => { const P = window.__p; P.setLookup('${lookup}'); P.setGrid(true, 0.05); P.setObject('Sphere', [0, 1.4, 1.2], 0); P.capture();
-          for (let i = 0; i < 3; i++) await P.shot(); const s = await P.shot(); P.setGrid(false); P.setObject('None'); return s; })()`);
-        const core = await scene('warp'), legacy = await scene('legacy-warp');
-        savePng('probes-grid-core.png', core);
+        // (one bake for both lookups: the legacy node is swapped in over the core lookup's atlas, so only the lookup differs)
+        const scene = (lookup, rebake) => p.T(`(async () => { const P = window.__p; P.setGrid(true, 0.05); P.setObject('Sphere', [0, 1.4, 1.2], 0); P.setLookup('${lookup}', ${rebake});
+          for (let i = 0; i < 3; i++) await P.probeShot(); const s = await P.probeShot(); return s; })()`);
+        // D1 (W119): the instanced grid's load-dependent scatter is not the point lights' highlights. With the lights off
+        // and one bake for both lookups it still shows under GPU load: ~0.08 % of px, at the spheres' silhouettes, max
+        // 76 / 255, in ~1 of 4 runs. The two lookups agree to 0 / 255 otherwise; tolerate that scatter, nothing wider.
+        const d1Scatter = (x) => x.max <= 1 || (x.over < 0.0015 && x.mean < 0.02);
+        const core = await scene('warp', true), legacy = await scene('legacy-warp', false);
+        await p.T("(window.__p.setGrid(false), window.__p.setObject('None'), true)");
+        savePng('probes-grid-core.png', core); savePng('probes-grid-legacy.png', legacy);
         const d = await p.T(`(${IMAGE_STATS})(${JSON.stringify(core)}, ${JSON.stringify(legacy)})`);
-        check('core lookup matches the pre-phase-2 TSL node (grid + mirror sphere)', d.max <= 1, `mean ${d.mean.toFixed(4)}, max ${d.max} / 255`);
+        check('core lookup matches the pre-phase-2 TSL node (grid + mirror sphere, probe term; D1 scatter tolerated)', d1Scatter(d), `mean ${d.mean.toFixed(4)}, max ${d.max} / 255, ${(d.over * 100).toFixed(3)} % px > 2 / 255`);
       }
       // W20 checks after the 2D-array parity checks above, so those run in the same order as before W20
       {
@@ -4078,9 +4116,9 @@ async function main() {
         const cs = await p.T(`(${IMAGE_STATS})(${JSON.stringify(shots['cube-array'])}, ${JSON.stringify(shots.hw)})`);
         check("'cube-array' lookup matches the hardware cube sampler (closer than 'warp')", cs.max <= 1 && cs.mean <= stats.mean / 4,
           `mean ${cs.mean.toFixed(4)}, max ${cs.max} / 255 (warp: mean ${stats.mean.toFixed(4)}, max ${stats.max})`);
-        const au = await p.T(`(${IMAGE_STATS})(${JSON.stringify(shots.auto)}, ${JSON.stringify(shots['cube-array'])})`);
+        const au = await p.T("window.__p.atlasDiff('auto', 'cube-array')");
         const auLayout = await p.T("(window.__p.setLookup('auto'), window.__p.capture(), window.__p.cubeArray.bakedLayout)");
-        check("layout 'auto' bakes a cube array when the shim is active", auLayout === 'cube-array' && au.max === 0, `bakedLayout ${auLayout}, vs 'cube-array' max ${au.max} / 255`);
+        check("layout 'auto' bakes a cube array when the shim is active (atlas texels)", auLayout === 'cube-array' && au.texels > 0 && au.differ === 0, `bakedLayout ${auLayout}, vs 'cube-array' ${au.differ} of ${au.texels} texels differ`);
         // fallback: without the shim, 'auto' is today's 2D array ('warp'), 'cube-array' throws; reversible and idempotent
         const fb = await p.T(`(async () => {
           const P = window.__p, R = P.renderer, b = R.backend;
@@ -4092,16 +4130,16 @@ async function main() {
           const after = patched();
           P.setLookup('auto'); P.capture();
           const layout = P.cubeArray.bakedLayout;
-          const shot = await P.shot();
+          await P.snapAtlas('fallback');
           let forced = null;
           try { P.setLookup('cube-array'); } catch (e) { forced = String(e.message ?? e); }
           const a = P.installShim(), c = P.installShim();
           const ok = await a;
           P.setLookup('auto'); P.capture();
-          return { before, after, layout, shot, forced, same: a === c, ok, again: patched(), relayout: P.cubeArray.bakedLayout };
+          return { before, after, layout, forced, same: a === c, ok, again: patched(), relayout: P.cubeArray.bakedLayout };
         })()`);
-        const fd = await p.T(`(${IMAGE_STATS})(${JSON.stringify(fb.shot)}, ${JSON.stringify(shots.warp)})`);
-        check("without the shim, 'auto' falls back to the 2D array ('warp' image)", fb.layout === 'cube2d' && fd.max === 0, `bakedLayout ${fb.layout}, vs 'warp' max ${fd.max} / 255`);
+        const fd = await p.T("window.__p.atlasDiff('fallback', 'warp')");
+        check("without the shim, 'auto' falls back to the 2D array ('warp' atlas texels)", fb.layout === 'cube2d' && fd.texels > 0 && fd.differ === 0, `bakedLayout ${fb.layout}, vs 'warp' ${fd.differ} of ${fd.texels} texels differ`);
         check("without the shim, layout 'cube-array' throws", typeof fb.forced === 'string' && fb.forced.includes('installCubeArraySupport'), String(fb.forced).slice(0, 90));
         check('shim is reversible and idempotent', fb.before === 10 && fb.after === 0 && fb.same && fb.ok && fb.again === 10 && fb.relayout === 'cube-array',
           `patched methods ${fb.before} -> ${fb.after} -> ${fb.again}, same promise ${fb.same}, re-install ${fb.ok}, layout ${fb.relayout}`);
@@ -4163,13 +4201,14 @@ async function main() {
       check('re-fit with LightProbeGrid renders and changes the image', rs.lum > 10 && rs.mean > 0.5, `lum ${rs.lum.toFixed(1)}, mean diff ${rs.mean.toFixed(2)} / 255`);
       // W31 (D25): bake({ bounces: 2 }) re-captures with the first pass's probes visible: the rooms'
       // interreflection reaches the probes (brighter); 1 is the plain bake
-      const bo = await p.T(`(async () => { const P = window.__p; P.setGrid(true, 0.08); const one = await P.shot();
-        P.setBounces(2); const two = await P.shot(); P.setBounces(1); const back = await P.shot(); P.setGrid(false); return { one, two, back }; })()`);
+      // (T55: 'back to 1' is a bake claim, checked on the atlas texels; it was the lit frame with a tolerance for D1's scatter)
+      const bo = await p.T(`(async () => { const P = window.__p; P.capture(); P.setGrid(true, 0.08); const one = await P.shot(); await P.snapAtlas('bounces-1');
+        P.setBounces(2); const two = await P.shot(); P.setBounces(1); await P.snapAtlas('bounces-back'); P.setGrid(false); return { one, two, atlas: P.atlasDiff('bounces-back', 'bounces-1') }; })()`);
       savePng('probes-bounces-2.png', bo.two);
       const b2 = await p.T(`(${IMAGE_STATS})(${JSON.stringify(bo.two)}, ${JSON.stringify(bo.one)})`);
-      const b1 = await p.T(`(${IMAGE_STATS})(${JSON.stringify(bo.back)}, ${JSON.stringify(bo.one)})`);
-      check('bake bounces: 2 adds the probes\' interreflection; back to 1 restores the plain bake (D25)', b2.mean > 1 && b2.lum > b1.lum && b1.mean < 0.01, // (< 0.01: the grid's known highlight scatter, W7)
-        `bounce 2 vs 1: mean ${b2.mean.toFixed(2)} / 255, lum ${b1.lum.toFixed(1)} -> ${b2.lum.toFixed(1)}; back to 1: max ${b1.max} / 255`);
+      const b1 = await p.T(`(${IMAGE_STATS})(${JSON.stringify(bo.one)}, ${JSON.stringify(bo.two)})`);
+      check('bake bounces: 2 adds the probes\' interreflection; back to 1 restores the plain bake (D25; atlas texels)', b2.mean > 1 && b2.lum > b1.lum && bo.atlas.texels > 0 && bo.atlas.differ === 0,
+        `bounce 2 vs 1: mean ${b2.mean.toFixed(2)} / 255, lum ${b1.lum.toFixed(1)} -> ${b2.lum.toFixed(1)}; back to 1: ${bo.atlas.differ} of ${bo.atlas.texels} texels differ`);
       // W35 (D805): probe sets of different layouts in one shader, each as in its own shader
       const ml = await C('mixedLayouts');
       // (to float rounding: the shader compiler may fold a function differently next to another one)
@@ -4177,14 +4216,15 @@ async function main() {
         ml.sets.map((s) => `${s.layout} max ${s.q255} / 255 (float ${s.maxAbs.toExponential(1)}, tone-mapped ${s.max255.toExponential(1)} / 255, lum ${s.lum.toFixed(2)})`).join(', '));
       // W60 (D4700): per-probe resolution, one atlas per size; each probe's lookups (plain and re-fit)
       // equal a one-size set's at its size, bit for bit, on the cube array and both 2D-array fallbacks
-      for (const [storage, bounces] of [['cube-array', 1], ['warp', 1], ['none', 1], ['cube-array', 2]]) {
+      // (--probes-layout cube2d runs with the shim uninstalled: the cube-array storages can't bake there)
+      for (const [storage, bounces] of [['cube-array', 1], ['warp', 1], ['none', 1], ['cube-array', 2], ['warp', 2]].filter(([s, b]) => probesLayout === 'cube2d' ? s !== 'cube-array' : !(s === 'warp' && b === 2))) {
         const mr = await p.T(`window.__p.checks.mixedResolution('${storage}', ${bounces})`);
         const okInfo = mr.info.textures === 3 && mr.info.resolutions.join(',') === '128,64,256' && mr.info.atlases.join(',') === '0,2,1,2' && mr.info.slots.join(',') === '0,0,0,1' && mr.info.environmentSlot === 1
           && mr.info.layout === (storage === 'cube-array' ? 'cube-array' : 'cube2d');
         check(`mixed probe resolutions (${storage}${bounces > 1 ? `, ${bounces} bounces` : ''}): each probe samples its own atlas at its own size (D4700)`,
           okInfo && mr.probes.every((q) => q.own === 0 && q.ownRefit === 0 && q.other > 1e-3 && q.lum > 0.1),
           `${JSON.stringify(mr.info)}; ${mr.probes.map((q) => `${q.res} px (atlas ${q.atlas} slot ${q.slot}): vs own size ${q.own}, re-fit ${q.ownRefit}, vs other sizes >= ${q.other.toExponential(1)}, lum ${q.lum.toFixed(2)}`).join('; ')}`);
-        if (bounces === 1 && storage === 'cube-array') {
+        if (bounces === 1 && storage === (probesLayout === 'cube2d' ? 'warp' : 'cube-array')) {
           check('mixed probe resolutions: a time-sliced re-bake of one probe moves only its lookups (D4700)', mr.slice[3] > 0.05 && mr.slice.slice(0, 3).every((d) => d === 0), `max change per probe ${mr.slice.map((d) => d.toExponential(1)).join(', ')}`);
         }
       }
@@ -4207,10 +4247,13 @@ async function main() {
       // shadow map: 0.26 % in one compact patch, density 0.3 in its bounding box, against 0.003 for the
       // residual's scatter; the stress check below catches it).
       const pixels = 960 * 540;
-      const residual = (d) => d.max <= 1 || (d.over < 0.0015 && d.box && (d.over * pixels) / ((d.box[2] - d.box[0] + 1) * (d.box[3] - d.box[1] + 1)) < 0.05);
-      check('time-sliced bake over 3 calls = full bake', residual(ts.slicedVsFull), `max ${ts.slicedVsFull.max} / 255, ${(ts.slicedVsFull.over * 100).toFixed(3)} % px`);
-      if (ts.slicedVsFull.max > 1) { console.log(`  box ${ts.slicedVsFull.box}, ${(ts.slicedVsFull.over * 100).toFixed(3)} % px`); savePng('timeslice-sliced.png', ts.slicedVsFull.a); savePng('timeslice-full.png', ts.slicedVsFull.b); }
-      check('one slice alone differs from the full bake', ts.oneVsFull.max > 8, `max ${ts.oneVsFull.max} / 255`);
+      // (no pixel over 2 / 255: nothing to bound; W119 saw a max-2 slice fail for want of a box)
+      const residual = (d) => d.max <= 1 || d.over === 0 || (d.over < 0.0015 && d.box && (d.over * pixels) / ((d.box[2] - d.box[0] + 1) * (d.box[3] - d.box[1] + 1)) < 0.05);
+      // T55: the slicing claim is about the bake, so it is checked on the atlas texels (exact); the frame diff is logged
+      check('time-sliced bake over 3 calls = full bake (atlas texels)', ts.atlas.slicedVsFull.texels > 0 && ts.atlas.slicedVsFull.differ === 0,
+        `${ts.atlas.slicedVsFull.differ} of ${ts.atlas.slicedVsFull.texels} texels differ; frame max ${ts.slicedVsFull.max} / 255, ${(ts.slicedVsFull.over * 100).toFixed(3)} % px`);
+      if (ts.slicedVsFull.max > 1 && !residual(ts.slicedVsFull)) { console.log(`  box ${ts.slicedVsFull.box}, ${(ts.slicedVsFull.over * 100).toFixed(3)} % px`); savePng('timeslice-sliced.png', ts.slicedVsFull.a); savePng('timeslice-full.png', ts.slicedVsFull.b); }
+      check('one slice alone differs from the full bake (atlas texels and frame)', ts.atlas.oneVsFull.differ > 0 && ts.oneVsFull.max > 8, `${ts.atlas.oneVsFull.differ} texels, frame max ${ts.oneVsFull.max} / 255`);
       const tss = await C('timeSliceStress');
       check('bake slices between renders of one frame: the view keeps its own shadows', tss.failures.every(residual), `max per slice ${tss.max.join(' ')} / 255`);
       for (const f of tss.failures) { console.log(`  slice ${f.slice}: box ${f.box}, ${(f.over * 100).toFixed(3)} % px`); savePng(`slice-${f.slice}-same.png`, f.same); savePng(`slice-${f.slice}-fresh.png`, f.fresh); }
@@ -4218,19 +4261,23 @@ async function main() {
       const n = ev.counts;
       check('environment captured only when it changed', n.noEnvironment === 3 && n.added === 4 && n.unchanged === 3 && n.versionBumped === 4 && n.always === 4 && n.slicedUnchanged === 0 && n.removed === 3,
         JSON.stringify(n));
-      check('environment reaches the image, and removing it clears the slot', ev.litVsBefore.mean > 1 && ev.afterVsBefore.max <= 1,
-        `lit mean ${f(ev.litVsBefore.mean)}, removed max ${ev.afterVsBefore.max} / 255`);
+      // (rgb: clearing the slot writes alpha 1 where a new array's black has 0; the lookup reads rgb)
+      check('environment reaches the image, and removing it clears the slot (probe term, atlas rgb texels)', ev.litVsBefore.mean > 1 && ev.afterVsBefore.max <= 1 && ev.atlasRgb.texels > 0 && ev.atlasRgb.differ === 0,
+        `lit mean ${f(ev.litVsBefore.mean)}, removed max ${ev.afterVsBefore.max} / 255, ${ev.atlas.differ} of ${ev.atlas.texels} texels differ (rgb ${ev.atlasRgb.differ})`);
       const hp = await C('helper');
       check('helper draws world-space influence and projection boxes', hp.children === 9 && hp.boxes === 6 && hp.centreErr < 1e-6, JSON.stringify(hp));
       {
         // T23 (W108): the world turned 0.5 rad about y, camera along: oriented boxes keep the unturned image, axis-aligned ones don't
         const ro = await C('rotated');
-        for (const [k, d] of Object.entries(ro)) if (d && typeof d === 'object' && 'a' in d) { savePng(`probes-rotated-${k}.png`, d.a); delete d.a; delete d.b; }
+        for (const [k, d] of Object.entries(ro)) if (d && typeof d === 'object' && 'a' in d) { savePng(`probes-rotated-${k}.png`, d.a); if (k === 'identity') savePng('probes-rotated-reference.png', d.b); delete d.a; delete d.b; }
         const g = (d) => `mean ${f(d.mean, 4)}, max ${d.max}, ${f(d.over * 100, 3)} % px > 2/255`;
-        check('oriented boxes: `oriented` on unturned probes = the axis-aligned image (0 px)', ro.identity.max === 0, g(ro.identity));
+        const t = (a) => `${a.differ} of ${a.texels} texels differ`;
+        // (the probe term with the grid of the D1 scatter tolerance above; the atlas texels exact)
+        const scatter = (x) => x.max === 0 || (x.over < 0.0015 && x.mean < 0.02);
+        check('oriented boxes: `oriented` on unturned probes = the axis-aligned bake and probe term (0 texels; 0 px but D1 scatter)', scatter(ro.identity) && ro.atlas.identity.texels > 0 && ro.atlas.identity.differ === 0, `${g(ro.identity)}; ${t(ro.atlas.identity)}`);
         check('oriented boxes: the world turned 0.5 rad (rooms, lights, probes, camera) with oriented probes = the unturned image but for world-aligned texels',
           ro.oriented.mean < 0.5 && ro.oriented.over < 0.03 && ro.oriented.mean < ro.aabb.mean / 4, `${g(ro.oriented)}; world-axis-aligned boxes: ${g(ro.aabb)}`);
-        check('oriented boxes: turned back, the image returns (0 px)', ro.back.max === 0, g(ro.back));
+        check('oriented boxes: turned back, the bake and probe term return (0 texels; 0 px but D1 scatter)', scatter(ro.back) && ro.atlas.back.texels > 0 && ro.atlas.back.differ === 0, `${g(ro.back)}; ${t(ro.atlas.back)}`);
         check('oriented boxes: the helper draws each box with its probe\'s world rotation', ro.boxes === 6 && ro.helperErr < 1e-6, `${ro.boxes} boxes, err ${ro.helperErr.toExponential(1)}`);
       }
 
@@ -4441,7 +4488,7 @@ async function main() {
       await dropInChecks(pages, 'examples/r3f rt + preset performance', '/r3f/?manual&rt=1&preset=performance', { maxFlicker: 1.5 });
     }
     if (runs('showcase')) await showcaseChecks(pages);
-    if (runs('showcase-compare')) await showcaseCompareChecks(pages);
+    if (runs('showcase-compare')) { await showcaseCompareChecks(pages); await threeUpscaleChecks(pages); }
     if (runs('catalog')) await catalogChecks(); // W92 (E1): every page in examples/catalog.ts (--thumbs: card images)
     if (runs('engines')) await engineChecks(); // W96 (E4): three, Babylon and core on the same two rooms, side by side
     if (runs('bench')) await benchChecks(pages); // W51: the tuning bench
@@ -4537,6 +4584,7 @@ async function main() {
         Object.values(r.pair).every((rows) => rows[0].max === 0 && rows[1].max === 0), JSON.stringify(r.pair));
       check('probe core: the pair\'s coverage form (no environment) = its own lookups to float rounding (< 1e-6)', Object.values(r.pair).every((rows) => rows[2].max < 1e-6),
         Object.entries(r.pair).map(([k, rows]) => `${k} ${rows[2].max.toExponential(1)} (${rows[2].n} lanes)`).join(', '));
+      check("sssr probe fallback checks run at the package default (hitColorFilter 'cone'; each pass read on its cone frame; W119, D5301)", r.sssr.coneFrames.of > 0 && r.sssr.coneFrames.cone === r.sssr.coneFrames.of, `${r.sssr.coneFrames.cone} of ${r.sssr.coneFrames.of} passes`);
       check('sssr probe fallback: constant probes = constant fallback (to one f16 step)', r.sssr.constantVsProbes === 0, `${r.sssr.constantVsProbes} px differ`);
       check('sssr probe fallback: structured probes reach the fallback pixels', r.sssr.structuredVsConstant > r.sssr.pixels * 0.05, `${r.sssr.structuredVsConstant} of ${r.sssr.pixels} px`);
       const rt = r.sssr.rt;

@@ -27,6 +27,11 @@ export interface Page {
   probesHelper: THREE.Object3D;
   capture(live?: boolean): void;
   shot(): Promise<string>;
+  /** T55: the probe term alone (the room lights at intensity 0 for the shot). */
+  probeShot(): Promise<string>;
+  /** T55: keep / compare the baked atlases' texels (read back from the GPU). */
+  snapAtlas(name: string): Promise<object>;
+  atlasDiff(a: string, b: string, rgb?: boolean): { texels: number; differ: number };
   setGrid(on: boolean, roughness?: number): void;
   setRotation(angle: number, oriented?: boolean): void;
 }
@@ -642,12 +647,19 @@ export function makeChecks(p: Page) {
       const order = [...p.probes.bakedProbes];
       bake({ probes: [order[0]] }, true);
       const one = await p.shot();
+      await p.snapAtlas('slice-one');
       bake({ probes: [order[1]] }, true);
       bake({ probes: [order[2]] }, true);
       const sliced = await p.shot();
+      await p.snapAtlas('slice-all');
       bake({}, true);
       const fullShot = await p.shot();
-      const result = { slicedVsFull: await diff(sliced, fullShot), oneVsFull: await diff(one, fullShot) };
+      await p.snapAtlas('slice-full');
+      // T55: the bake's own claim is checked on the atlases' texels (exact); the frames are kept for the image view
+      const result = {
+        slicedVsFull: await diff(sliced, fullShot), oneVsFull: await diff(one, fullShot),
+        atlas: { slicedVsFull: p.atlasDiff('slice-all', 'slice-full'), oneVsFull: p.atlasDiff('slice-one', 'slice-full') },
+      };
       restore();
       return result;
     },
@@ -707,10 +719,12 @@ export function makeChecks(p: Page) {
       await settle();
       const counts: Record<string, number> = {};
       counts.noEnvironment = count();
-      const before = await p.shot();
+      // (T55: probe-term frames and the atlas texels, so D1's load-dependent scatter on the lit grid can't fail it)
+      const before = await p.probeShot();
+      await p.snapAtlas('env-before');
       scene.environment = env;
       counts.added = count();
-      const lit = await p.shot();
+      const lit = await p.probeShot();
       counts.unchanged = count();
       env.needsUpdate = true;
       counts.versionBumped = count();
@@ -718,10 +732,11 @@ export function makeChecks(p: Page) {
       counts.slicedUnchanged = count({ probes: [] });
       scene.environment = null;
       counts.removed = count();
-      const after = await p.shot();
+      const after = await p.probeShot();
+      await p.snapAtlas('env-after');
       cube.update = update;
       env.dispose();
-      const result = { counts, litVsBefore: await diff(lit, before), afterVsBefore: await diff(after, before) };
+      const result = { counts, litVsBefore: await diff(lit, before), afterVsBefore: await diff(after, before), atlas: p.atlasDiff('env-after', 'env-before'), atlasRgb: p.atlasDiff('env-after', 'env-before', true) };
       restore();
       return result;
     },
@@ -735,11 +750,13 @@ export function makeChecks(p: Page) {
      * branch compiled in), and the helper draws the turned boxes.
      */
     async rotated(angle = 0.5) {
-      const shot = async () => { p.setGrid(true, 0.05); p.dynamicObject.visible = true; p.dynamicObject.position.set(0, 1.4, 1.2); p.dynamicObject.rotation.set(0, 0, 0); p.dynamicMaterial.roughness = 0;
-        bake(); await settle(); return p.shot(); };
-      const reference = await shot();
+      // T55: the bit-for-bit claims (identity, back) are checked on the probe term and the atlas texels, so the
+      // lit frame's load-dependent scatter (D1) can't fail them; the turned images compare lit frames with a tolerance
+      const shot = async (name?: string) => { p.setGrid(true, 0.05); p.dynamicObject.visible = true; p.dynamicObject.position.set(0, 1.4, 1.2); p.dynamicObject.rotation.set(0, 0, 0); p.dynamicMaterial.roughness = 0;
+        bake(); await settle(); if (name) await p.snapAtlas(`rotated-${name}`); return { lit: await p.shot(), probe: await p.probeShot() }; };
+      const reference = await shot('reference');
       p.setRotation(0, true);
-      const identity = await shot();
+      const identity = await shot('identity');
       p.setRotation(angle, true);
       const oriented = await shot();
       // the helper's boxes carry the probes' world rotation
@@ -750,9 +767,12 @@ export function makeChecks(p: Page) {
       p.setRotation(angle, false);
       const aabb = await shot();
       p.setRotation(0, false);
-      const back = await shot();
+      const back = await shot('back');
       p.dynamicObject.visible = false; p.dynamicMaterial.roughness = 0;
-      const result = { identity: await diff(identity, reference), oriented: await diff(oriented, reference), aabb: await diff(aabb, reference), back: await diff(back, reference), helperErr, boxes: boxes.length };
+      const result = {
+        identity: await diff(identity.probe, reference.probe), oriented: await diff(oriented.lit, reference.lit), aabb: await diff(aabb.lit, reference.lit), back: await diff(back.probe, reference.probe),
+        atlas: { identity: p.atlasDiff('rotated-identity', 'rotated-reference'), back: p.atlasDiff('rotated-back', 'rotated-reference') }, helperErr, boxes: boxes.length,
+      };
       restore();
       return result;
     },
