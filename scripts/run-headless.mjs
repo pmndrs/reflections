@@ -2026,6 +2026,76 @@ async function haloOptionChecks(pages) {
 }
 
 /**
+ * `--only hit-recursion` (W124, T15, D6000): `settings.hitRecursion` on facingMirrors (hit colour 'final'). Per RT
+ * off / on: `n` frames at rest with the recursion at `w`, then the facing-mirror stat (the left mirror's px whose ray
+ * reaches the right mirror: SSR radiance luma) and a shot; `HITREC_SHOTS=1` saves them.
+ */
+const HITREC_FRAME = `async (w, n, pose) => {
+  const p = window.__p;
+  p.stop();
+  if (pose) p.setPose(pose);
+  p.setSettings({ hitRecursion: w });
+  p.ssr.resetHistory(); p.hybrid.resetHistory(); p.aa?.reset?.();
+  await p.step(n);
+  const facing = (await p.stats()).facing;
+  return { facing, shot: await p.shot() };
+}`;
+async function hitRecursionChecks(pages) {
+  const rows = [];
+  if (process.env.HITREC_DEBUG) {
+    const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&scene=facingMirrors&hit=final&rt=0&denoise=0&aa=off`);
+    pages.push(pg);
+    for (const d of [4, 1, 2]) {
+      await pg.T(`window.__p.setSettings({ hitRecursionDebug: ${d} })`);
+      await pg.T("window.__p.setView('ssr')"); const r = await pg.T(`(${HITREC_FRAME})(1, 6, 'default')`);
+      savePng(`hitrec-debug-${d}.png`, r.shot);
+    }
+    pg.close();
+    return;
+  }
+  for (const rt of [0, 1]) {
+    const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&scene=facingMirrors&hit=final&rt=${rt}`);
+    pages.push(pg);
+    for (const pose of ['default', 'left']) {
+      await pg.T(`(${HITREC_FRAME})(1, 4, '${pose}')`); // the tracer rebuilds with the hit-distance binding
+      const off = await pg.T(`(${HITREC_FRAME})(0, 40, '${pose}')`);
+      const on = await pg.T(`(${HITREC_FRAME})(1, 40, '${pose}')`);
+      if (process.env.HITREC_SHOTS) { savePng(`hitrec-${pose}-rt${rt}-off.png`, off.shot); savePng(`hitrec-${pose}-rt${rt}-on.png`, on.shot); }
+      const f = (r) => `lum ${r.facing.meanLum.toFixed(3)} black ${(r.facing.black * 100).toFixed(1)}% conf ${(r.facing.confident * 100).toFixed(0)}%`;
+      console.log(`  facingMirrors ${pose} rt ${rt}: ${off.facing.pixels} mirror-in-mirror px; off ${f(off)} -> on ${f(on)}`);
+      rows.push({ pose, rt, off: off.facing, on: on.facing });
+    }
+    pg.close();
+  }
+  check('hit recursion: facingMirrors mirror in mirror reads brighter with hitRecursion 1 (W124, D6000)', rows.every((r) => r.on.meanLum > r.off.meanLum), JSON.stringify(rows.map((r) => [r.pose, r.rt, r.off.meanLum.toFixed(3), r.on.meanLum.toFixed(3)])));
+}
+
+/**
+ * `--only hit-recursion-pt` (W124, T15, D6000): the bench's facingMirrors (poses hero / corridor) vs the path tracer
+ * (HITREC_SPP, default 64, OIDN), Measure with `s.hitRecursion` off and at 1 (HITREC_W), ours denoised and ours + RT.
+ * Side-by-side shots (ours | PT) per setting to $OUT. JSON to $OUT/hit-recursion-pt.json.
+ */
+async function hitRecursionPT(pages) {
+  const spp = Number(process.env.HITREC_SPP ?? 64), w = Number(process.env.HITREC_W ?? 1);
+  const rows = [];
+  for (const pose of (process.env.HITREC_POSES ?? 'hero,corridor').split(',')) {
+    const p = await openPage(`http://127.0.0.1:${PORT}/showcase/bench.html?manual&scene=facingMirrors&pose=${pose}&left=ours-denoised&right=pathtraced&mode=side`);
+    pages.push(p);
+    if (process.env.HITREC_VIEW) await p.T(`window.__p.setView(...${process.env.HITREC_VIEW})`);
+    for (const v of [null, w]) {
+      const m = await p.T(`(async () => { const P = window.__p; P.setSetting('s.hitRecursion', ${v}); await P.step(4);
+        return P.measure({ samples: ${spp}, warmup: 40, frames: 8, methods: ['ours-denoised', 'ours-rt'] }); })()`);
+      savePng(`hitrec-pt-${pose}-${v ?? 0}.png`, await p.T('(async () => { const P = window.__p; P.setSides("ours-denoised", "pathtraced"); await P.step(30); return P.shot(); })()'));
+      for (const r of m.rows) console.log(`  ${pose} recursion ${v ?? 0} ${r.region.padEnd(14)} px ${String(r.px).padStart(7)} PT ${r.refLuma.toFixed(1)}: ${Object.entries(r.methods).map(([k, x]) => `${k} MAD ${x.mad.toFixed(2)} luma ${x.luma.toFixed(1)}`).join(', ')}`);
+      rows.push({ pose, recursion: v ?? 0, spp: m.referenceSamples, rows: m.rows });
+    }
+    p.close();
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, 'hit-recursion-pt.json'), JSON.stringify(rows, null, 1));
+}
+
+/**
  * `--only lobe-mix-motion` (W115, T13, D5820): `hitLobeFilterMixed` reads last frame's hit source; in motion that is
  * one frame late unless it is reprojected (`hitLobeFilterMixedReproject`). RT on, denoiser and AA off, a fixed frame
  * index, so the only temporal input left is the hit source. Per scene (LAG_SCENES, examples/ssr scenes incl. the
@@ -4592,6 +4662,8 @@ async function main() {
     if (only === 'rt-deform') await rtDeformChecks(pages); // W120 (T20, D5921): traced skinned / morphed meshes alone (also part of ssr-rt)
     if (only === 'rt-cast-shadow') await rtCastShadowChecks(pages); // W120 (T20, D5920): castShadow at traced hits (--rt-cast-shadow-ab: the pixel / GPU ms A/B)
     if (only === 'halo-options') await haloOptionChecks(pages); // W52 (D3640-D3642)
+    if (only === 'hit-recursion') await hitRecursionChecks(pages); // W124 (T15, D6000)
+    if (only === 'hit-recursion-pt') await hitRecursionPT(pages); // W124: facingMirrors on the bench vs the path tracer
     if (only === 'lobe-mix-motion') await lobeMixMotionChecks(pages); // W115 (T13, D5820)
     if (only === 'ssr-exp-x1') await x1Checks(pages); // W71 (X1, D5000-D5003): defaults identical on examples/ssr
     if (only === 'ssr-exp-grazing') await grazingSweep(pages); // W71 (X1 #3): grazing sweep vs the path tracer (minutes), JSON to out/w71-grazing.json

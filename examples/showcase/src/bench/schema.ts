@@ -122,7 +122,7 @@ export const SETTINGS: Setting[] = [
   bool('aa.detectShadingChanges', 'aa', 'Detect shading changes', true, { appliesTo: RASTER, api: '@pmndrs/upscaler settings.detectShadingChanges', tradeoff: 'Ages the history where shading really changed (a light, a bake) so it re-converges instead of ghosting.' }),
 
   // ---- scene -----------------------------------------------------------------------------------------------
-  sel('scene', 'scene', 'Scene', [['carConcept', 'Car concept'], ['toyCar', 'Toy car'], ['chess', 'Chess set'], ['sponza', 'Sponza'], ['lineSpread', 'Line spread (X0: emissive strip over a glossy floor)'], ['lineSpreadThin', 'Line spread, thin strip (X0: SSR thickness case)'], ['grazing', 'Grazing sweep (X0: checker wall over a glossy floor)'], ['cubeFloor', 'Cube and slab on a glossy floor (T53)'], ['edgesFloor', 'Sharp-edged panel above a glossy floor (T53)'], ['plateFloor', 'Thin plate over a glossy floor (T53)'], ['fenceFloor', 'Alpha-tested slats above a glossy floor (W110)']], null, {
+  sel('scene', 'scene', 'Scene', [['carConcept', 'Car concept'], ['toyCar', 'Toy car'], ['chess', 'Chess set'], ['sponza', 'Sponza'], ['lineSpread', 'Line spread (X0: emissive strip over a glossy floor)'], ['lineSpreadThin', 'Line spread, thin strip (X0: SSR thickness case)'], ['grazing', 'Grazing sweep (X0: checker wall over a glossy floor)'], ['cubeFloor', 'Cube and slab on a glossy floor (T53)'], ['edgesFloor', 'Sharp-edged panel above a glossy floor (T53)'], ['plateFloor', 'Thin plate over a glossy floor (T53)'], ['fenceFloor', 'Alpha-tested slats above a glossy floor (W110)'], ['facingMirrors', 'Two facing mirrors (W124: mirror in mirror)']], null, {
     pageDefault: 'carConcept', apply: 'rebuild', appliesTo: 'page', tradeoff: 'Reloads every method on the new scene (downloaded assets; X0\'s lineSpread / grazing are procedural, W70).',
   }),
   sel('pose', 'scene', 'Camera', [['hero', 'hero'], ['low', 'low'], ['front', 'front'], ['close', 'close'], ['top', 'top'], ['w50', 'w50 (carConcept: W50\'s view, the Measure regions)'], ['e5', 'e5 (X0 scenes: 5 deg elevation)'], ['e15', 'e15 (X0: 15 deg, the line-spread gate)'], ['e30', 'e30 (X0: 30 deg)'], ['e60', 'e60 (X0: 60 deg)']], null, {
@@ -238,6 +238,10 @@ export const SETTINGS: Setting[] = [
     appliesTo: OURS_SSR, api: 'settings.hitShading',
     tradeoff: 'W44 (D3540): a hit keeps its screen diffuse and evaluates its specular along the ray. Fixes carConcept\'s reflected door (48 -> 100 vs PT 118, W50); with the lobe filter and the denoiser it is the halo under the door / skirt (lip 37 -> 80 vs PT 48, D3610).',
     cost: 'intersect +0.003..0.017 ms at 1280x720 (D3540)',
+  }),
+  num('s.hitRecursion', 'sssr', 'Mirror-in-mirror recursion', 0, 1, 0.05, 0, {
+    appliesTo: OURS_SSR, api: 'settings.hitRecursion (+ historySource: last frame\'s final image)',
+    tradeoff: 'W124 (T15, D6000): a re-shaded hit on a mirror seen in a mirror takes what the camera saw in that mirror last frame (the reflection\'s virtual image reprojected, its reflection distance from last frame), blended over the probe with this weight; one bounce deeper per frame. Needs Hit colour `final`. Above 0 the tracer is rebuilt once (one more sampled texture).',
   }),
   num('lobeFilter', 'sssr', 'Hit lobe filter', 0, 2, 0.05, 1, {
     appliesTo: OURS_SSR, api: 'settings.hitLobeFilter (DEFAULT_HIT_LOBE_FILTER)',

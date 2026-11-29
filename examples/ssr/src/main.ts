@@ -348,7 +348,9 @@ async function main() {
   const historyQuad = new THREE.QuadMesh(historyMaterial);
   const aa = new DisplayAA(renderer, ssr.gbuffer, { ...aaQuery, displayWidth: DW, displayHeight: DH, tone });
   await aa.init();
-  let hitMode: HitColorMode = (q.get('hit') as HitColorMode) ?? 'current';
+  // W124 (T15, D6000): ?recurse=<0..1> blends last frame's specular into re-shaded hits on mirrors seen in mirrors;
+  // it reads last frame's final image, so without an explicit ?hit= it turns hit colour 'final' on
+  let hitMode: HitColorMode = (q.get('hit') as HitColorMode) ?? (Number(q.get('recurse') ?? 0) > 0 ? 'final' : 'current');
   /** W39: Lagarde's specular occlusion from a screen-space AO (GTAO) on the composite's probe part (D66, D4510). */
   let specOcc = q.get('specOcc') === '1';
   let ssao: ScreenSpaceAO | null = null;
@@ -365,6 +367,7 @@ async function main() {
   setHitColor(hitMode);
   // W44 (D3540): ?reshade=reshade|off, how a screen-space hit accounts for the view direction (default the package's 'reshade')
   if (q.has('reshade')) ssr.settings.hitShading = q.get('reshade') as 'reshade' | 'off';
+  if (q.has('recurse')) ssr.settings.hitRecursion = Number(q.get('recurse'));
   // W117 (T14, D5700): ?lobeOcc=<rays> ?lobeOccLen=<x hit distance>, lobe occlusion at traced hits (the package default, 2 rays, without)
   if (q.has('lobeOcc')) ssr.traceSettings.hitLobeOcclusionRays = Number(q.get('lobeOcc'));
   if (q.has('lobeOccLen')) ssr.traceSettings.hitLobeOcclusionLength = Number(q.get('lobeOccLen'));
