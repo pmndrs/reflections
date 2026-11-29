@@ -196,10 +196,13 @@ export interface BakeOptions {
    * How the bounce passes (see {@link bounces}) look the first pass's probes up when `scene.environmentNode`
    * is null (W122, T26, D5960). The probe node needs a baked set, so a first bake always runs without it, and
    * apps clear it before a re-bake (examples, `Reflections.bake()`); with nothing to look the probes up, the
-   * extra passes saw three's PMREM of `scene.environment` again and repeated the first: `bounces` did nothing.
-   * `true` (default): the bounce passes install `reflectionProbes( this )` as `scene.environmentNode` and
-   * put null back after (the materials compile once more for it, on the first bake). `false`: the bake leaves
-   * `scene.environmentNode` alone (before W122); an environment node you installed yourself is always left alone.
+   * extra passes see three's PMREM of `scene.environment` again and repeat the first: `bounces` does nothing
+   * there. `true`: the bounce passes install `reflectionProbes( this )` as `scene.environmentNode` and put null
+   * back after (the materials compile once more for it, on the first bake). `false` (default): the bake leaves
+   * `scene.environmentNode` alone. An environment node you installed yourself is always left alone (a re-bake
+   * with your probe node installed gets the bounces either way). Off by default: it narrows the SSR-to-probe step
+   * on mirrorWall's r 0.3 floor 27.6 -> 6.9 / 255 and Sponza's frame error vs the path tracer 19.8 -> 15.5, but
+   * raises Sponza's orbit flicker 6.7 % (its glossy floor reads brighter); docs/DIVERGES.md D5960.
    */
   bounceLookup?: boolean;
 }
@@ -615,9 +618,9 @@ export class ReflectionProbes extends THREE.Object3D {
     const bounces = Math.max(1, Math.floor(options.bounces ?? DEFAULT_BOUNCES));
     if (!this.bouncePass && bounces > 1 && captured.length > 0) {
       this.bouncePass = true;
-      // W122 (T26, D5960): with no environment node the bounce passes would see three's PMREM again (a repeat of
-      // the first pass): look this set up for them, and put the scene back after
-      const install = options.bounceLookup !== false && scene.environmentNode == null && bounceLookupNode !== null;
+      // W122 (T26, D5960), opt-in: with no environment node the bounce passes see three's PMREM again (a repeat of
+      // the first pass); `bounceLookup` looks this set up for them, and puts the scene back after
+      const install = options.bounceLookup === true && scene.environmentNode == null && bounceLookupNode !== null;
       if (install) scene.environmentNode = (this.bounceNode ??= bounceLookupNode!(this)) as never;
       try {
         for (let pass = 1; pass < bounces; pass++) {
