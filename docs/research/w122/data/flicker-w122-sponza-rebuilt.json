@@ -1,0 +1,66 @@
+{
+ "date": "2026-11-29T13:41:08.114Z",
+ "label": "w122-sponza-rebuilt",
+ "results": [
+  {
+   "config": "base rebuilt",
+   "scene": "bench:sponza@hero",
+   "regions": {
+    "reflection": {
+     "px": 119966,
+     "drift": 0.2715,
+     "pct8": 0,
+     "rest": 0.0093,
+     "orbitStd": 0.5044,
+     "d2": 4.3964,
+     "quad": -0.0057,
+     "quadRaw": 0.4644,
+     "speckle": 0.3753,
+     "drift2": 0.2674,
+     "orbitStd2": 0.5054
+    },
+    "_pan": 6.2735
+   }
+  },
+  {
+   "config": "bounceLookup rebuilt",
+   "scene": "bench:sponza@hero",
+   "regions": {
+    "reflection": {
+     "px": 119966,
+     "drift": 0.2634,
+     "pct8": 0.0075,
+     "rest": 0.009,
+     "orbitStd": 0.5273,
+     "d2": 4.4786,
+     "quad": -0.0035,
+     "quadRaw": 0.5374,
+     "speckle": 0.58,
+     "drift2": 0.27,
+     "orbitStd2": 0.5273
+    },
+    "_pan": 6.7785
+   }
+  },
+  {
+   "config": "missEnv rebuilt",
+   "scene": "bench:sponza@hero",
+   "regions": {
+    "reflection": {
+     "px": 119966,
+     "drift": 0.3368,
+     "pct8": 0,
+     "rest": 0.0099,
+     "orbitStd": 0.5669,
+     "d2": 4.4041,
+     "quad": -0.0023,
+     "quadRaw": 0.1399,
+     "speckle": 1.2044,
+     "drift2": 0.321,
+     "orbitStd2": 0.5662
+    },
+    "_pan": 6.2912
+   }
+  }
+ ]
+}

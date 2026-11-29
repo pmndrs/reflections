@@ -1,0 +1,18 @@
+W122 (T25) on main 684e03b + W122, port 5446. missEnvironmentRoughness 0.1 (h.missEnvRoughness, ?missEnv=0.1).
+
+vs PT (bench Measure via scripts/t25-measure.js, hero, 32 spp + OIDN, 8 frames, a warm-up config first; floor = glossy px in
+the frame's lower 40 %; MAD 8-bit RGB, gradRatio = gradient energy of the mean / the PT's):
+  toyCar     ours-denoised floor off 12.95 (0.228) on 9.18 (0.227); glossy 12.13 -> 9.80; ours-rt floor 12.88 -> 9.38
+  carConcept ours-denoised floor off 20.41 (0.322) on 18.07 (0.320); glossy 16.25 -> 15.23; ours-rt floor 12.78 -> 10.89
+  chess      ours-denoised floor off 10.50 (0.311) on 7.44 (0.296); glossy 10.23 -> 8.39; ours-rt floor 10.44 -> 7.73
+  sponza     ours-denoised floor off 15.71 (0.595) on 16.97 (0.603); glossy 15.93 -> 17.05
+  first try with PMREMNode's own lod (three's shading roughness, r187 mapping): toyCar floor 12.95 -> 13.23, gradRatio 0.203
+  (blurrier); with the probes' 'alpha' mapping (the shipped code) as above. Images: data/t25*-toyCar-*.png.
+Flicker (data/flicker-w122-t25.json, FLICKER_REPEAT 2; reflection orbit std off / on): contact 0.454 / 0.419, mirrorWall
+  0.463 / 0.386, offscreen 0.178 / 0.206 (+15 %), cubeFloor 0.072 / 0.066, edgesFloor 0.207 / 0.155, plateFloor 0.056 / 0.051,
+  carConcept w50 0.3825 / 0.3810, sponza 0.538 / 0.605 (+12 %; rebuilt instance 0.504 / 0.567), toyCar 0.208 / 0.208,
+  chess 0.221 / 0.218.
+offscreen (examples/ssr, data/t25-offscreen-missEnv*.png): the misses lose the off-screen room, neon tubes and ring to the sky.
+Cost (scripts/t25-time.sh, examples/ssr contact 1080p, ?gpuTime render passes, median / p10 of 60, shared GPU):
+  off 5.79/4.63, 3.75/3.45, 3.94/3.46; on 3.68/3.41, 3.97/3.48, 3.97/3.39 ms: within noise.
+Verdict: off by default (offscreen / Sponza flicker, content loss).

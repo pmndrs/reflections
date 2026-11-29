@@ -32,7 +32,7 @@ Status values:
 
 ## Top 10, in order
 
-**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29. W117: T14 on by default (2 rays; W107's numbers hold on main), T17 built as `hitMaterialScale` (off, for the audit: D5860); both rows removed.
+**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29. W117: T14 on by default (2 rays; W107's numbers hold on main), T17 built as `hitMaterialScale` (off, for the audit: D5860); both rows removed. W122: T26's premise was wrong (the environment slot equals three's PMREM to the texel); the step was the default second bounce never running on a first bake, now `bake({ bounceLookup })` (off: Sponza flicker +4.5-6.7 %, D5960). T25 built as `missEnvironmentRoughness` (off: it drops off-screen content from misses, offscreen / Sponza flicker +12-15 %, D5961). Both rows removed; both on the audit list.
 
 **Status 2026-11-27 (0.1.0 published).** The Top 10 below is from 2026-11-13. Since then T1 and T53 are done (W85: `--only flicker`, the T53 scenes, baseline), T10 is settled: quadCopy stays off (2026-11-28, see the Settled list), and T58 is done (0.1.0 on npm as `latest`). 2026-11-28: the maintainer said to go with the lead's recommendations. Wave W102-W106: W102 (T22 done, T21 default off for flicker, T29 held), W103 (Babylon gap 50 -> 7/255, an example bug), W104 (T24 done, T55 mostly), W106 (T3 already built) merged 2026-11-29; W105 (T30) merged: option, off. W106 found T3 already built (W72) and the default (W76); row closed, the leftover is T76. W114 (T76) done 2026-11-29: the cone lost thin lights because its pyramid dropped rows at odd mip sizes; area-weighted now (D5801), row deleted. W107 (T14) merged 2026-11-29: lobe occlusion built, off by default (flicker +5 % on the wheel); T14 is a maintainer call. W108 (T23) done (oriented probe boxes; D5720-D5722). W109 (T41, T43) done: one probe walk for a lit material's radiance + irradiance (same pixels), the probe table packed and uploaded only on change (D5740, D5741); follow-ups T77 (the RT hit shading's copy) and T78 (the composite's two walks). Audit 2026-11-29: every row checked against main; T5 and T16 deleted (removed in W76), built-but-not-promoted options (T4, T12, T40, T42) are now `decide`, partly built rows trimmed (T7, T9, T11, T14, T18, T37), raytracer-era wording (T20, T45, T57).
 
@@ -56,7 +56,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **med** |  | T6, T11, T15, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
 | **low** | T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
@@ -86,8 +86,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T25 | Near-mirror floors show the HDRI blurred: misses take the probe, the PT and three's SSR show it sharp | med | M | experiment | W21, W30, D1806 | Try a full-resolution environment past the probes for misses below the mirror threshold (three's path, not core). |
-| T26 | SSR-to-probe step on glossy floors is radiance, not blur; our env-slot captures read ~8/255 darker than PMREM ones | med | M | experiment | W26, D3201, D903, D25 | Compare the two roughness-1 irradiances of mirrorWall's sky (env slot vs PMREM), then re-run --only seam. |
 | T28 | Probe research leftovers: r < 0.2 extra mip, BC6H split, SH9 vs L1, octa-hemi, prefilter, bake slices, 1024 px oddity | low | M | experiment | D3, D4, D57, D60, D63, D64, D101, D804, D806, D4300, W1, W37, W60 | Leave until a scene shows one; each is a run in examples/probe-bench or examples/probes. |
 
 ### Composite & materials
@@ -185,6 +183,8 @@ Findings and calls a new worker might otherwise redo. Each has a pointer.
 - **Probe lookup cost per volume** is fixed by W63's grid (32 volumes: 9.6 -> 0.85 ms at 1080p). D4950.
 - **Probe placement matters more than probe size** at equal memory. W61, W62, SPEC "Choosing probe sizes".
 - **Probe defaults:** the alpha lod mapping, 256 px and 2 bounces. W31, W37; D23, D101, D4300.
+- **The probes' environment slot is three's PMREM** of the same environment, to the texel (roughness-1 ratio 0.9992, every mip within 1e-4; W31's ~8 luma no longer reproduces). The SSR-to-probe radiance step on glossy floors is the missing second bounce: a first bake has no probe node, so `bounces: 2` repeats the first pass unless `bake({ bounceLookup: true })` (off by default: Sponza flicker, W122, D5960).
+- **Near-mirror misses from the full environment (was T25)** fix where the HDRI sits in the floor (studio stages' floor MAD -12 to -29 % vs the PT) but not its sharpness at these 1k HDRIs (PMREM 256 = the probes' 256), and they replace whatever the probe held (offscreen's room and neon, Sponza's arcade): `missEnvironmentRoughness`, off. W122, D5961.
 - **Lagarde's distance-based roughness** is on in three's lookup. The roughness lerp is off because it made scenes worse. W26, D53.
 - **The facingMirrors translucent wedge** is a real shadow from the right mirror's frame. D4302.
 - **@pmndrs/raytracer** (over `@pmndrs/bvh`) is the only RT provider since W89 (D5452). Decision 9, D3623.

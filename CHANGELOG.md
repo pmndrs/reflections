@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- three: `ReflectionProbes.bake()` option `bounceLookup` (default false). `bounces` (default 2) needs the scene to look
+  the probes up during the extra passes, but the probe node can only be built after a bake, so a first bake (and any
+  re-bake that clears `scene.environmentNode` first, as `Reflections.bake()` does) repeated its first pass: the
+  second bounce did nothing. With `bounceLookup: true` the bounce passes install `reflectionProbes(probes)` while they
+  run when the scene has no environment node. It narrows the SSR-to-probe step on a glossy floor about four-fold
+  (examples/ssr mirrorWall, floor roughness 0.3: 27.6 to 6.9 / 255) but raises Sponza's flicker 6.7 %, so it is off.
+  No change by default.
+- three: `HybridReflections.missEnvironmentRoughness` (a uniform, and the constructor option; composite options
+  `missEnvironmentRoughness` / `missEnvironment`). Below this perceptual roughness, reflections no ray answered take
+  three's PMREM of `scene.environment` along the unprojected reflection instead of the probes, so a near-mirror floor
+  shows the environment where a path tracer does (studio stages: floor error 12-29 % lower). It also replaces whatever
+  the probes held there besides the environment (off-screen objects, a room), and raised flicker on two scenes, so it
+  is off (0). Set it before building the composites. No change by default.
+
 - three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
   option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual
   roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor

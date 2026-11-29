@@ -28,3 +28,10 @@ W122 (T26) on main 684e03b + W122, examples/ssr, headless Chrome WebGPU (M-serie
    carConcept frame 11.8 / 15.5 both; glossy 16.3 / 16.2; door (hero) on 21.6 off 20.5.
    Verdict: better probes nearly everywhere, but Sponza's orbit flicker rises 6.7 % (its glossy floor reads brighter):
    ships off (bounceLookup: false default); bench 'bounceLookup', ?bounceLookup=1.
+
+6. Correction (W122, later): the bench's first Measure on a fresh page reads off on Sponza (the first method instance:
+   frame luma 63.7 vs 51.1 rebuilt, MAD 30.9 vs 19.8; a re-bake inside that instance moves it to 46.9 / 16.0, so the
+   first bake runs before something Sponza needs has loaded). Section 5's "on" row was that first instance. With a
+   warm-up config first: sponza ours-denoised frame on 9.3 [36.3] off 19.8 [51.1]; glossy on 9.8 [65.7] off 15.9 [73.5];
+   probes on frame 9.7 glossy 11.9, off 20.3 / 18.1. Flicker on a rebuilt instance (data/flicker-w122-sponza-rebuilt.json):
+   sponza orbit std 0.5044 off, 0.5273 bounceLookup (+4.5 %), 0.5669 missEnv 0.1 (+12.4 %).
