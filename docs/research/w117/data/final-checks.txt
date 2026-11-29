@@ -1,0 +1,6 @@
+ssr-rt exit 0 : 31 PASS, 0 FAIL; sections (s): setup 0, ssr-rt 70; total 70 s
+ssr exit 0 : 33 PASS, 0 FAIL; sections (s): setup 0, ssr 114; total 114 s
+showcase exit 0 : 10 PASS, 0 FAIL; sections (s): setup 0, showcase 28; total 28 s
+bench exit 0 : 10 PASS, 0 FAIL; sections (s): setup 1, bench 66; total 66 s
+regressions exit 0 : 67 PASS, 0 FAIL; sections (s): setup 0, regressions 17; total 18 s
+hybrid exit 0 : 20 PASS, 0 FAIL; sections (s): setup 1, hybrid 69; total 69 s

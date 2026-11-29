@@ -39,6 +39,11 @@ Without a denoiser, mirrors show the raw trace and rough pixels show the probe t
 Pass `ao` to `HybridReflections` (a texture, or a function of the uv returning a float where 1 means open) to darken
 the probe or environment part with specular occlusion. Screen-space and traced hits carry their own occlusion.
 
+A material's own AO map and `envMapIntensity` scale only the probe or environment part too, as three scales its
+environment reflection. To dim the hits by them as well, set `hybrid.hitMaterialScale.value = 1` (default 0). A
+dark-AO crease, or a material whose own `envMap` has `envMapIntensity` 0, then darkens its screen-space and traced
+reflections the same way.
+
 ## The composite replaces three's specular term
 
 The G-buffer pass records the scene colour without its specular environment reflection. The composite adds the hybrid
