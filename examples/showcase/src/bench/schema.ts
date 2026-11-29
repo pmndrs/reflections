@@ -359,9 +359,9 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'W52 (D3640): D3513\'s visibility ray along R for on-screen re-shaded traced hits too. Wheel 43 -> 41 vs PT 26 (carConcept); mirrors seen in mirrors go black where blocked (facingMirrors, D3542). Needs Hit shadow rays on.',
     cost: 'rt trace +0.30 ms (W52)',
   }),
-  num('t.hitLobeOcclusionRays', 'rt', 'Lobe occlusion rays (traced hits)', 0, 16, 1, 0, {
-    defaultNote: 'off', appliesTo: RT, api: 'traceSettings.hitLobeOcclusionRays',
-    tradeoff: 'W107 (T14, D5700): short any-hit rays over a traced hit\'s own specular lobe (a fixed pattern: no noise); the lobe\'s probe light is scaled by the share left open. Where D3513\'s ray applies: off-screen hits, on-screen ones with the visibility ray on all. carConcept w50 (PT): floor under the car 22.3 -> 7.3 (3.4), floorWheel 47.5 -> 42.1 (30.1), hub 41.5 -> 39.6 (27.1), frame MAD 13.2 -> 12.5 with 2 rays; 4 = 8 within 0.5. Raises the car\'s wheel orbit flicker ~5 % (as any darkening there does), so off by default. 0 = off; 1 runs as 2.',
+  num('t.hitLobeOcclusionRays', 'rt', 'Lobe occlusion rays (traced hits)', 0, 16, 1, 2, {
+    defaultNote: 'on with RT (W117, decision 22); 0 = off', appliesTo: RT, api: 'traceSettings.hitLobeOcclusionRays (DEFAULT_HIT_LOBE_OCCLUSION_RAYS)',
+    tradeoff: 'W107 (T14, D5700): short any-hit rays over a traced hit\'s own specular lobe (a fixed pattern: no noise); the lobe\'s probe light is scaled by the share left open. Where D3513\'s ray applies: off-screen hits, on-screen ones with the visibility ray on all. carConcept w50 (PT): floor under the car 22.3 -> 7.3 (3.4), floorWheel 47.5 -> 42.1 (30.1), hub 41.5 -> 39.6 (27.1), frame MAD 13.2 -> 12.5 with 2 rays; 4 = 8 within 0.5. Raises the car\'s wheel orbit flicker ~5 % (as any darkening there does); the maintainer accepted that for the PT-like darkening (decision 22), so 2 is the default. 0 = off; 1 runs as 2.',
     cost: 'rt trace at 1080p: 2 rays +0.54 ms, 4 rays +0.86 (carConcept); 2 rays +0.32 (Sponza); with the visibility ray on all, 2 rays +1.32 (W107)',
   }),
   num('t.hitLobeOcclusionLength', 'rt', 'Lobe occlusion length', 0, 2, 0.01, 0.3, {

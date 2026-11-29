@@ -1981,7 +1981,8 @@ async function lobeMixMotionChecks(pages) {
 /**
  * W107 (T14, D5700): lobe occlusion at traced hits (`hitLobeOcclusionRays`) runs and only darkens: the offscreen
  * scene (its wall is reflected through traced off-screen hits), RT on, denoiser and AA off, a fixed frame index.
- * 4 rays against 0: darker only; back to 0 rays: the frame it started from, to the pixel. HALO_FRAME's comparison
+ * 4 rays against 0: darker only; back to 0 rays: the frame it started from, to the pixel. W117: the default (no
+ * setting) darkens as an explicit 2 rays does. HALO_FRAME's comparison
  * without its stats() call (which renders between the frames).
  */
 const LOBE_FRAME = `async (trace, keep) => {
@@ -2002,13 +2003,20 @@ const LOBE_FRAME = `async (trace, keep) => {
 async function lobeOcclusionChecks(pages) {
   const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&rt=1&denoise=0&aa=off&scene=offscreen`);
   pages.push(p);
-  await p.T(`(${LOBE_FRAME})({}, true)`); // warm-up
-  await p.T(`(${LOBE_FRAME})({}, true)`);
+  const off = { hitLobeOcclusionRays: 0 };
+  await p.T(`(${LOBE_FRAME})(${JSON.stringify(off)}, true)`); // warm-up
+  await p.T(`(${LOBE_FRAME})(${JSON.stringify(off)}, true)`);
   const d = await p.T(`(${LOBE_FRAME})({ hitLobeOcclusionRays: 4 }, false)`);
-  const back = await p.T(`(${LOBE_FRAME})({ hitLobeOcclusionRays: 0 }, false)`);
-  check('rt: lobe occlusion at traced hits only darkens, and 0 rays is the default frame (offscreen, D5700)',
+  // W117 (T14, decision 22): on by default (2 rays): the package default darkens as an explicit 2 does
+  const def = await p.T(`(${LOBE_FRAME})({}, false)`);
+  const two = await p.T(`(${LOBE_FRAME})({ hitLobeOcclusionRays: 2 }, false)`);
+  const back = await p.T(`(${LOBE_FRAME})(${JSON.stringify(off)}, false)`);
+  check('rt: lobe occlusion at traced hits only darkens, and 0 rays turns it off to the pixel (offscreen, D5700)',
     d.darker > 0.002 && d.brighter < 0.0005 && back.darker + back.brighter === 0,
     `4 rays: px > 2/255 darker ${(d.darker * 100).toFixed(2)}%, brighter ${(d.brighter * 100).toFixed(3)}%; back to 0 rays: ${((back.darker + back.brighter) * 100).toFixed(3)}% px moved`);
+  check('rt: lobe occlusion is on by default, as 2 rays (W117, decision 22)',
+    def.darker > 0.002 && def.brighter < 0.0005 && def.darker === two.darker && def.brighter === two.brighter,
+    `default vs 0 rays: darker ${(def.darker * 100).toFixed(2)}%, brighter ${(def.brighter * 100).toFixed(3)}%; explicit 2 rays: darker ${(two.darker * 100).toFixed(2)}%, brighter ${(two.brighter * 100).toFixed(3)}%`);
 }
 
 /**

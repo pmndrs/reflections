@@ -122,6 +122,12 @@ export const DEFAULT_HIT_LOBE_FILTER = 1;
 /** W107 (T14, D5700): the lobe occlusion rays' length, x the hit's camera distance (`hitLobeOcclusionLength`). */
 export const DEFAULT_HIT_LOBE_OCCLUSION_LENGTH = 0.3;
 
+/**
+ * W117 (T14, D5700, decision 22): lobe occlusion rays per traced hit by default (`hitLobeOcclusionRays`): 2, the
+ * least that tests the lobe (1 runs as 2). 0 turns it off.
+ */
+export const DEFAULT_HIT_LOBE_OCCLUSION_RAYS = 2;
+
 export const HIT_WGSL = /* wgsl */ `
 struct Hit {
   t: f32,

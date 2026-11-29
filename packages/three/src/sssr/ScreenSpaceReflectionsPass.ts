@@ -165,7 +165,10 @@ export class ScreenSpaceReflectionsPass {
   readonly source: THREE.StorageTexture;
   /** Trace rays for the misses (only does something with `options.trace`). */
   rayTracing: boolean;
-  /** Ray-traced pass settings, read every frame. */
+  /**
+   * Ray-traced pass settings, read every frame (core `TracedReflectionsSettings`; its defaults apply, e.g. lobe
+   * occlusion at traced hits, `hitLobeOcclusionRays` 2, on since W117: set 0 to turn it off).
+   */
   traceSettings: TracedReflectionsSettings;
   /** Camera of the last `render()`, for composites that rebuild world positions from depth. */
   readonly uniforms = {

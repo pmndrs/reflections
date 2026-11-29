@@ -14,7 +14,7 @@ import { dedupeWgslChunks } from '../probes/layouts';
 import { mat4Invert, mat4Mul } from '../sssr/math';
 import { PassTimer } from '../sssr/timer';
 import { checkStageLimits, countStageBindings } from '../limits';
-import { DEFAULT_HIT_LOBE_FILTER, DEFAULT_HIT_LOBE_OCCLUSION_LENGTH, DEFAULT_HIT_MATERIAL_WGSL, DEFAULT_HIT_SPECULAR_WGSL, DEFAULT_SHADING_NORMAL_WGSL, DEFAULT_TRACE_ANY_WGSL, fallbackHitShading, type HitShading, type TraceProvider } from './provider';
+import { DEFAULT_HIT_LOBE_FILTER, DEFAULT_HIT_LOBE_OCCLUSION_LENGTH, DEFAULT_HIT_LOBE_OCCLUSION_RAYS, DEFAULT_HIT_MATERIAL_WGSL, DEFAULT_HIT_SPECULAR_WGSL, DEFAULT_SHADING_NORMAL_WGSL, DEFAULT_TRACE_ANY_WGSL, fallbackHitShading, type HitShading, type TraceProvider } from './provider';
 import { RT_BEGIN_WGSL, RT_FILL_MARK_WGSL, RT_FILL_SCATTER_WGSL, RT_PARAMS_SIZE, RT_SOURCE_HISTORY_WGSL, RT_STATE, RT_STATE_HEADER, rtFillGatherWgsl, rtTraceWgsl } from './shaders';
 import { BILATERAL_FILL_WGSL, bilateralFillWeightWords, resolveBilateralFillWeights } from '../bilateral/fill';
 
@@ -110,7 +110,9 @@ export interface TracedReflectionsSettings {
    * where that ray does: hits shaded from the BVH's material, and on-screen re-shades with
    * `hitShadeVisibility` 'all'. For closed spaces the probes don't resolve: the floor under a car,
    * the inside of a wheel. Lobes narrower than perceptual roughness 0.25 keep the ray along R alone.
-   * Needs `hitShadows`. 0 = off (default); 1 runs as 2 (the least that tests the lobe); at most 16.
+   * Needs `hitShadows`. Default {@link DEFAULT_HIT_LOBE_OCCLUSION_RAYS} (2; on with RT since W117, decision 22: the
+   * floor under a car 22.3 -> 7.3 vs the path tracer's 3.4, about +0.5 ms at 1080p); 0 = off; 1 runs as 2 (the least
+   * that tests the lobe); at most 16.
    */
   hitLobeOcclusionRays?: number;
   /**
@@ -462,7 +464,7 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
     f[66] = (s.roughnessThreshold ?? 0.447) ** 2;
     // 67, 79: W107 (T14, D5700) lobe occlusion at hits (67 was W71's hitLobeFilterGrazing, removed by W76)
     f[67] = Math.max(0, s.hitLobeOcclusionLength ?? DEFAULT_HIT_LOBE_OCCLUSION_LENGTH);
-    const lobeRays = Math.min(16, Math.max(0, Math.floor(s.hitLobeOcclusionRays ?? 0)));
+    const lobeRays = Math.min(16, Math.max(0, Math.floor(s.hitLobeOcclusionRays ?? DEFAULT_HIT_LOBE_OCCLUSION_RAYS)));
     u[79] = lobeRays === 1 ? 2 : lobeRays; // one ray of the pattern lands on the lobe's grazing side (below the surface): 2 is the least that tests it
     u[80] = reprojectSource(s, frame.inputs); // W115 (T13, D5820)
     f.set(mat4Mul(cam.prevProjection ?? cam.projection, cam.prevView ?? cam.view), 84);
