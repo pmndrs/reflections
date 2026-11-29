@@ -1683,7 +1683,7 @@ async function rtDeformChecks(pages) {
       rows.push(r);
       const fmt = (o) => `${o.agree}/${o.rays} agree (${(o.share * 100).toFixed(1)} %; ${o.camera} camera + ${o.floor} floor rays, rel err p50 ${o.p50Rel.toExponential(1)} p90 ${o.p90Rel.toExponential(1)}; shading normal vs face normal ${o.normalMeanDeg.toFixed(1)} deg mean)`;
       check(`rt deforming (${bvh.builder}) t=${t}: traced skinned / morphed meshes match the drawn pose`,
-        r.live.rays > 200 && r.live.share > 0.99 && r.bindPose.share < 0.9 && r.refit?.posed === 2 && r.live.normalMeanDeg < 5 && r.bindNormals.normalMeanDeg > r.live.normalMeanDeg + 2,
+        r.live.rays > 200 && r.live.share > 0.99 && r.bindPose.share < 0.9 && r.refit?.posed === r.deforming.length && r.deforming.length === 2 && r.live.normalMeanDeg < 5 && r.bindNormals.normalMeanDeg > r.live.normalMeanDeg + 2,
         `posed: ${fmt(r.live)}; bind pose (before W120): ${fmt(r.bindPose)}; posed positions with the bind pose's normals: ${fmt(r.bindNormals)}; meshes ${r.deforming.join(', ')}; refit ${r.refit?.ms.toFixed(2)} ms (pose ${r.refit?.poseMs.toFixed(2)} ms, copy ${r.refit?.copy}${r.pose?.why ? ` (${r.pose.why})` : ''}, ${r.pose?.triangles} tris)`);
     }
     const cost = await p.T('window.__p.refitTime(30)');
@@ -1695,6 +1695,27 @@ async function rtDeformChecks(pages) {
     check(`rt deforming (${bvh.builder}): renders posed, finite, no validation errors`, errs.length === 0 && st.nonFinite === 0, errs.length ? errs.slice(0, 2).join(' | ') : `${st.misses} misses -> ${JSON.stringify(st.rt)}`);
     if (builder === 'auto') savePng('ssr-rt-deforming.png', await p.T('window.__p.shot()'));
   }
+  // Khronos' Fox (skinned, walking), when `pnpm assets` fetched it
+  const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&view=grid&rt=1&probeRes=128`);
+  pages.push(p);
+  if (!(await p.T('window.__p.assets()')).includes('fox')) { console.log('  (no Fox asset: `pnpm assets Fox` fetches it; skipped)'); return; }
+  const before = results.logs.length;
+  await p.T("window.__p.load('fox')");
+  for (const t of [0.3, 0.55]) {
+    const r = await p.T(`window.__p.rtDeformCheck(${t}, 4096)`);
+    const fmt = (o) => `${o.agree}/${o.rays} agree (${(o.share * 100).toFixed(1)} %; ${o.camera} camera + ${o.floor} floor rays, rel err p90 ${o.p90Rel.toExponential(1)}; shading vs face normal ${o.normalMeanDeg.toFixed(1)} deg)`;
+    check(`rt deforming Fox t=${t}: the traced skinned mesh matches the drawn pose`,
+      r.live.rays > 100 && r.live.share > 0.98 && r.bindPose.share < 0.9 && r.refit?.posed === r.deforming.length && r.deforming.length > 0,
+      `posed: ${fmt(r.live)}; bind pose: ${fmt(r.bindPose)}; meshes ${r.deforming.join(', ')}; refit ${r.refit?.ms.toFixed(2)} ms (pose ${r.refit?.poseMs.toFixed(2)} ms, copy ${r.refit?.copy}, ${r.pose?.triangles} tris)`);
+  }
+  const cost = await p.T('window.__p.refitTime(30)');
+  console.log(`  rt deforming Fox refit() CPU: median ${cost.refitMs.toFixed(2)} ms (min ${cost.refitMinMs.toFixed(2)}), setMeshPoses ${cost.poseMs.toFixed(2)} ms; scene copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}; ${cost.lastPose?.meshes} meshes, ${cost.lastPose?.triangles} tris`);
+  await p.T('window.__p.step(3)');
+  const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+  check('rt deforming Fox: renders posed, no validation errors', errs.length === 0, errs.slice(0, 2).join(' | '));
+  savePng('ssr-rt-fox.png', await p.T('window.__p.shot()'));
+  await p.T("window.__p.setView('final')");
+  savePng('ssr-rt-fox-final.png', await p.T('window.__p.shot()'));
 }
 
 /**
