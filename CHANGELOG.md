@@ -7,6 +7,19 @@
   roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor
   meets an object. Default 0, off: against a path tracer those rims are mostly right (a car's underside, a lit cube's
   contact line), and the fade gave back most of the occlusion's gain on every scene measured. No change by default.
+- Ray tracing follows skinned and morphed meshes (three adapter and core). `createRaytracerTraceProviderFromObjects`
+  (and `Reflections` with `rayTracing`) traces every SkinnedMesh and every mesh with morph influences in its current
+  pose, and `refit()` re-poses them: the CPU poses the vertices with three's own skinning and morph maths
+  (`deformedVertices`, exported with `isDeforming`), core's new `RaytracerTraceProvider.setMeshPoses` refits their
+  trees in place (@pmndrs/bvh's `refitLayoutToPose`) and patches the traced normals. About 0.5 ms of CPU per `refit()`
+  for a 576-triangle character, 1.3 ms for two meshes of 4320; options `deforming` (which meshes; `false` traces the
+  bind pose as before) and `poseEvery` (pose every n-th call). `refit()` now rebuilds the scene copy only when a world
+  matrix changed. Call `refit()` each frame after `scene.updateMatrixWorld()`, as for moving objects.
+- Traced hit shadows can follow three's `castShadow` (opt-in): `createRaytracerTraceProviderFromObjects(device, objects,
+  { castShadow: true })` lets hit shadow rays pass meshes with `castShadow = false` (core: `BvhTraceInstance.castShadow`,
+  `TRACE_SHADOW_CASTER_MASK`; providers may define `traceAnyShadow`, capability `anyHitShadow`). Off by default because it
+  changes the traced lighting a little on some scenes (floors that don't cast); costs up to ~0.01 ms at 1080p. Core's
+  `rayMasks` now defaults to on only when an instance doesn't cast.
 - Core denoise seam and three: `signalScale` (core `createReflectionDenoiseSeam` option and property,
   `DEFAULT_DENOISE_SIGNAL_SCALE` = 1) and `HybridReflections.denoiserSignalScale` (and the `denoiserSignalScale` option).
   The FFX reflection denoiser weighs samples by absolute radiance, so a sharp reflection of a bright emitter (a neon

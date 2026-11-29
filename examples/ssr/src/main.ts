@@ -41,7 +41,7 @@ import { hitTableStats } from '@pmndrs/reflections-three/trace/hitShading';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   HybridReflections, ReflectionProbe, applyReflectionsPreset, defaultHitMaterial, type DenoiserHitSourceMode, type ReflectionsPresetName, ReflectionProbes, type BakeOptions, ScreenSpaceReflectionsPass, getGPUTexture, installCubeArraySupport, reflectionProbes, reflectionsRequiredLimits,
-  type ThreeRaytracerTraceProvider, createRaytracerTraceProviderFromObjects, applySpecularAA, SPECULAR_AA_VARIANCE,
+  type ThreeRaytracerTraceProvider, createRaytracerTraceProviderFromObjects, applySpecularAA, SPECULAR_AA_VARIANCE, deformedVertices,
 } from '@pmndrs/reflections/three';
 import { DEFAULT_SHADING_NORMAL_WGSL, HIT_WGSL, type TraceProvider, type BvhBuilderPreference } from '@pmndrs/reflections/core';
 import {
@@ -87,8 +87,10 @@ const useRT = q.get('rt') === '1';
 // an unknown name is passed on: the pass and the hybrid warn once and ignore it
 const presetName = (q.get('preset') as ReflectionsPresetName | null) ?? null;
 const bvhBuilder = (q.get('bvhBuilder') ?? 'auto') as BvhBuilderPreference;
-/** `&bvhRayMasks=1`: @pmndrs/bvh's walk with its instance-mask test compiled in (W48; default off, D3591). */
+/** `&bvhRayMasks=1`: @pmndrs/bvh's walk with its instance-mask test compiled in (W48; default off, D3591; W120: on by itself with `&rtCastShadow=1` and a non-caster). */
 const bvhRayMasks = q.get('bvhRayMasks') === '1';
+/** W120 (T20, D5920): `&rtCastShadow=1`: meshes with `castShadow = false` let traced hit shadow rays through (the provider's `castShadow`). */
+let rtCastShadow = q.get('rtCastShadow') === '1';
 /** W82 (T70): `&rtShade=1` shades traced hits with @pmndrs/raytracer's rtShade instead of the probes. */
 const rtShade = q.get('rtShade') === '1';
 /** W89 (D5450): `&rtPacking=split` binds the scene copy as table + data (5 storage buffers) instead of packed (4). */
@@ -475,7 +477,7 @@ async function main() {
   };
   async function buildProvider(meshes: THREE.Mesh[]) {
     const t0 = performance.now();
-    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks, packing: rtPacking, textures: rtTextures });
+    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures });
     const i = built.provider.info;
     return { provider: built.provider as ExampleProvider, pmndrs: built, refit: built.refit, info: { kind: '@pmndrs/raytracer' as const, meshes: meshes.length, triangles: i.triangles, buildMs: performance.now() - t0, builder: i.builder, fallbackReason: i.fallbackReason, packing: i.packing } };
   }
@@ -916,6 +918,50 @@ async function main() {
       get bvh() { return bvhInfo && { ...bvhInfo, provider: provider?.name }; },
       tileCapCheck: () => tileCapCheck(),
       rtOracle: (n?: number, rays?: RayKind) => rtOracle(n, rays),
+      rtDeformCheck: (t?: number, n?: number) => rtDeformCheck(t, n),
+      rtShadowCasterOracle: (n?: number, rays?: RayKind) => rtShadowCasterOracle(n, rays),
+      /**
+       * W120: the traced pass's radiance and hit source for one frame at a pinned frame index (as rtShadowEffect), kept with
+       * `keep`, or compared with the kept one: over px traced in both (source 1), the share brighter / darker by > 1 %.
+       */
+      async rtRadianceAB(mode: 'keep' | 'diff') {
+        const rt = ssr.traced!, core = ssr.tracer!;
+        const keepFrame = (ssr.settings as N).frameIndex;
+        (ssr.settings as N).frameIndex = 7;
+        frame(); await idle();
+        const [src, rad] = await Promise.all([readTexture(device, rt.source), readTexture(device, core.outputs.radiance)]);
+        if (keepFrame === undefined) delete (ssr.settings as N).frameIndex; else (ssr.settings as N).frameIndex = keepFrame;
+        const w = window as N;
+        if (mode === 'keep') { w.__rtKept = { src, rad }; return { kept: true }; }
+        const a = w.__rtKept as { src: Float32Array; rad: Float32Array };
+        const lum = (r: Float32Array, i: number) => (r[i * 4] + r[i * 4 + 1] + r[i * 4 + 2]) / 3;
+        let n = 0, darker = 0, brighter = 0, s0 = 0, s1 = 0;
+        for (let i = 0; i < W * H; i++) {
+          if (Math.round(a.src[i]) !== 1 || Math.round(src[i]) !== 1) continue;
+          const x = lum(a.rad, i), y = lum(rad, i);
+          n++; s0 += x; s1 += y;
+          if (y < x * 0.99 - 1e-6) darker++;
+          if (y > x * 1.01 + 1e-6) brighter++;
+        }
+        return { pixels: n, darker: n ? darker / n : 0, brighter: n ? brighter / n : 0, meanA: n ? s0 / n : 0, meanB: n ? s1 / n : 0 };
+      },
+      /** W120: `&rtCastShadow` at run time; takes effect at the next `load()` (the provider is built there). */
+      setRtCastShadow(on: boolean) { rtCastShadow = on; },
+      get rtMasks() { return provider ? { rayMasks: (provider as N).rayMasks, shadowMasks: (provider as N).shadowMasks } : null; },
+      /** W120: CPU ms of `refit()` on the deforming scene over `n` poses (median, min; the pose part; the scene copy's path). */
+      refitTime(n = 30) {
+        const total: number[] = [], pose: number[] = [];
+        let copy: string | null = null;
+        for (let i = 0; i < n + 3; i++) {
+          kit!.update?.(1 + i * 0.07); kit!.scene.updateMatrixWorld(true); refitProvider();
+          const r = pmndrsBuild?.lastRefit;
+          if (i >= 3 && r) { total.push(r.ms); pose.push(r.poseMs); copy = r.copy; }
+        }
+        const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
+        return { n, refitMs: med(total), refitMinMs: Math.min(...total), poseMs: med(pose), copy, lastPose: (provider as unknown as { lastPose: unknown }).lastPose };
+      },
+      /** W120: what the last refit() did (CPU ms, meshes posed, matrices moved, the scene copy patched or rebuilt). */
+      get lastRefit() { return pmndrsBuild?.lastRefit ?? null; },
       rtMaterialCheck: (n?: number, rays?: RayKind) => rtMaterialCheck(n, rays),
       hitShadingError: (extra?: N, variants?: N[]) => hitShadingError(extra, variants),
       rtAnyHitOracle: (n?: number, rays?: RayKind) => rtAnyHitOracle(n, rays),
@@ -2046,6 +2092,120 @@ ${provider.code({ group: 1, firstBinding: 0 })}
   }
 
   const relErr = (a: number, b: number) => Math.abs(a - b) / Math.max(b, 1e-2);
+
+  /**
+   * W120 (T20, D5920): the provider's shadow walk (`traceAnyShadow`, what hit shadow rays use) against THREE.Raycaster over
+   * the meshes that cast shadows (`castShadow`), and its any-hit walk (`traceAny`) over all of them, on the same rays.
+   * With `&rtCastShadow=1` the shadow walk skips the non-casters; without, it is `traceAny`.
+   */
+  async function rtShadowCasterOracle(n = 4096, kind: RayKind = 'scene') {
+    if (!provider) throw new Error('rtShadowCasterOracle needs ?rt=1');
+    const meshes = traceMeshes(kit!.scene), casters = meshes.filter((m) => m.castShadow);
+    const { origins, dirs } = makeRays(n, kind);
+    const code = `${HIT_WGSL}
+@group(0) @binding(0) var<storage, read> rayO: array<vec4f>;
+@group(0) @binding(1) var<storage, read> rayD: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> outR: array<vec4f>;
+${provider.code({ group: 1, firstBinding: 0 })}
+${provider.capabilities.anyHitShadow ? '' : 'fn traceAnyShadow(o: vec3f, d: vec3f, t: f32) -> bool { return traceAny(o, d, t); }'}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= arrayLength(&rayO)) { return; }
+  let o = rayO[id.x].xyz;
+  let d = rayD[id.x].xyz;
+  outR[id.x] = vec4f(select(0.0, 1.0, traceAny(o, d, 1000.0)), select(0.0, 1.0, traceAnyShadow(o, d, 1000.0)), 0.0, 0.0);
+}`;
+    const f = await runRayKernel(provider, code, origins, dirs, n * 16);
+    const sides = new Map<THREE.Material, THREE.Side>();
+    for (const m of meshes) for (const mat of ([] as THREE.Material[]).concat(m.material)) { sides.set(mat, mat.side); mat.side = THREE.DoubleSide; }
+    const rc = new THREE.Raycaster();
+    rc.far = 1000;
+    let anyAgree = 0, shadowAgree = 0, shadowIsAny = 0, onlyNonCasters = 0, onlyNonCastersPass = 0;
+    for (let i = 0; i < n; i++) {
+      rc.set(new THREE.Vector3(origins[i * 4], origins[i * 4 + 1], origins[i * 4 + 2]), new THREE.Vector3(dirs[i * 4], dirs[i * 4 + 1], dirs[i * 4 + 2]));
+      const all = rc.intersectObjects(meshes, false).length > 0, cast = rc.intersectObjects(casters, false).length > 0;
+      const gAny = f[i * 4] > 0.5, gShadow = f[i * 4 + 1] > 0.5;
+      if (gAny === all) anyAgree++;
+      if (gShadow === cast) shadowAgree++;
+      if (gShadow === gAny) shadowIsAny++;
+      if (all && !cast) { onlyNonCasters++; if (!gShadow) onlyNonCastersPass++; }
+    }
+    for (const [mat, sd] of sides) mat.side = sd;
+    return { rays: n, kind, meshes: meshes.length, nonCasters: meshes.length - casters.length, anyAgree, shadowAgree, shadowIsAny, onlyNonCasters, onlyNonCastersPass };
+  }
+
+  /**
+   * W120 (T20, D5921): traced geometry follows skinned and morphed meshes. Poses the kit at time `t` (away from the pose the
+   * provider was built in), refits, and compares the provider's first hits with THREE.Raycaster (which skins and morphs on the
+   * CPU) on `n` camera rays and `n` rays reflected off the mirror floor, counted where either one hits a deforming mesh. The same
+   * against a provider built with `deforming: false` (the bind pose: what was traced before W120), which must disagree.
+   */
+  async function rtDeformCheck(t = 2.2, n = 4096) {
+    if (!provider || !pmndrsBuild) throw new Error('rtDeformCheck needs ?rt=1');
+    kit!.update?.(t);
+    kit!.scene.updateMatrixWorld(true);
+    refitProvider();
+    const refit = pmndrsBuild.lastRefit;
+    const meshes = traceMeshes(kit!.scene);
+    const deformingMeshes = new Set<THREE.Object3D>(pmndrsBuild.deforming.map((d) => d.mesh));
+    for (const m of deformingMeshes) {
+      const sk = m as THREE.SkinnedMesh;
+      if (sk.isSkinnedMesh) { sk.computeBoundingSphere(); sk.computeBoundingBox(); } else (m as THREE.Mesh).geometry.computeBoundingSphere();
+    }
+    // camera rays, and rays reflected off the floor plane (y = 0) toward the objects: the mirror floor's reflection rays
+    const cam = makeRays(n, 'camera');
+    const origins = new Float32Array(n * 8), dirs = new Float32Array(n * 8);
+    origins.set(cam.origins); dirs.set(cam.dirs);
+    for (let i = 0; i < n; i++) {
+      const o = cam.origins.subarray(i * 4, i * 4 + 3), d = cam.dirs.subarray(i * 4, i * 4 + 3);
+      const k = n + i;
+      if (d[1] < -1e-3) {
+        const tf = -o[1] / d[1];
+        origins.set([o[0] + d[0] * tf, 1e-4, o[2] + d[2] * tf, 0], k * 4); dirs.set([d[0], -d[1], d[2], 0], k * 4);
+      } else { origins.set([o[0], o[1], o[2], 0], k * 4); dirs.set([d[0], d[1], d[2], 0], k * 4); }
+    }
+    const sides = new Map<THREE.Material, THREE.Side>();
+    for (const m of meshes) for (const mat of ([] as THREE.Material[]).concat(m.material)) { sides.set(mat, mat.side); mat.side = THREE.DoubleSide; }
+    const rc = new THREE.Raycaster();
+    rc.far = 1000;
+    const cpu = Array.from({ length: 2 * n }, (_, i) => {
+      rc.set(new THREE.Vector3(origins[i * 4], origins[i * 4 + 1], origins[i * 4 + 2]), new THREE.Vector3(dirs[i * 4], dirs[i * 4 + 1], dirs[i * 4 + 2]));
+      return rc.intersectObjects(meshes, false)[0] ?? null;
+    });
+    for (const [mat, sd] of sides) mat.side = sd;
+    const compare = async (p: TraceProvider, sources: { mesh: THREE.Mesh }[]) => {
+      const { f, u, s: sn } = await traceRays(p, origins, dirs);
+      let rays = 0, agree = 0, camera = 0, floor = 0, normals = 0, normalDeg = 0;
+      const errs: number[] = [];
+      const nm = new THREE.Matrix3(), fn = new THREE.Vector3(), tn = new THREE.Vector3();
+      for (let i = 0; i < 2 * n; i++) {
+        const hit = cpu[i], tg = f[i * 8], gpuMesh = tg >= 0 ? sources[u[i * 8 + 3]]?.mesh : undefined;
+        if (!(hit && deformingMeshes.has(hit.object)) && !(gpuMesh && deformingMeshes.has(gpuMesh))) continue;
+        rays++;
+        if (i < n) camera++; else floor++;
+        if (hit && tg >= 0) errs.push(relErr(tg, hit.distance));
+        if (hit && tg >= 0 && gpuMesh === hit.object && relErr(tg, hit.distance) < 1e-3) {
+          agree++;
+          // the traced shading normal (the scene copy's posed vertex normals, interpolated) vs the posed triangle's face normal:
+          // a few degrees on these smooth meshes; tens where the copy kept the bind pose's normals
+          tn.set(sn[i * 4], sn[i * 4 + 1], sn[i * 4 + 2]);
+          if (hit.face && tn.lengthSq() > 0) {
+            fn.copy(hit.face.normal).applyMatrix3(nm.getNormalMatrix(hit.object.matrixWorld)).normalize();
+            normals++;
+            normalDeg += (Math.acos(Math.min(1, Math.abs(fn.dot(tn.normalize())))) * 180) / Math.PI;
+          }
+        }
+      }
+      return { rays, camera, floor, agree, share: rays ? agree / rays : 0, p50Rel: pct([...errs], 0.5), p90Rel: pct([...errs], 0.9), normals, normalMeanDeg: normals ? normalDeg / normals : 0 };
+    };
+    const live = await compare(provider, pmndrsBuild.sources);
+    const stale = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, deforming: false, packing: rtPacking, textures: rtTextures });
+    const bindPose = await compare(stale.provider, stale.sources);
+    // the bind pose's provider with the pose's positions only: the trees follow, the scene copy keeps the bind pose's normals
+    stale.provider.setMeshPoses(pmndrsBuild.deforming.map(({ mesh }) => ({ mesh: stale.scene.instances[stale.sources.findIndex((x) => x.mesh === mesh)].mesh, positions: deformedVertices(mesh).positions })));
+    const bindNormals = await compare(stale.provider, stale.sources);
+    stale.provider.destroy();
+    return { t, deforming: pmndrsBuild.deforming.map((d) => d.mesh.name || d.mesh.type), refit, pose: (provider as unknown as { lastPose: unknown }).lastPose, live, bindPose, bindNormals };
+  }
   const pct = (errs: number[], q: number) => (errs.length ? errs.sort((a, b) => a - b)[Math.min(errs.length - 1, Math.floor(errs.length * q))] : 0);
 
   /**

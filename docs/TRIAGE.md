@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** |  | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **low** | T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -81,7 +81,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
 | T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
-| T20 | RT scene coverage on @pmndrs/raytracer: skinned / morph meshes (`refit()` is top-level only, D5202), hit shadow casters ignore castShadow (`rayMasks` off by default) | low | M | ready | D5202, D5452, D2600, D3591, D2601 | Wire per-instance masks and a skinned-mesh rebuild path when a scene needs them. No kit scene does today. |
 
 ### Probes
 

@@ -27,6 +27,8 @@ export const ASSETS = [
   { dir: 'EnvironmentTest',   khronos: 'EnvironmentTest',   variant: 'glTF',        file: 'EnvironmentTest.gltf',   license: 'Adobe Stock (see its LICENSE.md)', devOnly: true },
   { dir: 'ToyCar',            khronos: 'ToyCar',            variant: 'glTF-Binary', file: 'ToyCar.glb',             license: 'CC0' },
   { dir: 'CarConcept',        khronos: 'CarConcept',        variant: 'glTF-Binary', file: 'CarConcept.glb',         license: 'CC-BY 4.0' },
+  // W120 (T20): a skinned, animated mesh for traced poses (model CC0 by PixelMannen; rigging and animation CC-BY 4.0 by @tomkranis)
+  { dir: 'Fox',               khronos: 'Fox',               variant: 'glTF-Binary', file: 'Fox.glb',                license: 'CC0 + CC-BY 4.0 (rig and animation: tomkranis)' },
   // HDR environments for examples/showcase (Poly Haven, CC0): a plain file at `url`
   { dir: 'hdri', url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr', file: 'studio_small_09_1k.hdr', license: 'CC0 (Poly Haven)' },
   { dir: 'hdri', url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr', file: 'kloofendal_48d_partly_cloudy_puresky_1k.hdr', license: 'CC0 (Poly Haven)' },

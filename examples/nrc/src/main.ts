@@ -41,6 +41,7 @@ struct CapU { origin: vec4f, info: vec4u } // info: size, seed, spp, bounces
 @group(0) @binding(0) var<uniform> cu: CapU;
 @group(0) @binding(1) var dst: texture_storage_2d_array<rgba16float, write>;
 fn traceLightVisible(P: vec3f, N: vec3f, L: vec3f, tMax: f32) -> bool { return !traceAny(rtOffsetOrigin(P, rtSideNormal(N, L)), L, tMax); }
+fn traceLightShadowVisible(P: vec3f, N: vec3f, L: vec3f, tMax: f32) -> bool { return traceLightVisible(P, N, L, tMax); }
 fn rtHitSpecularOn() -> bool { return true; }
 fn faceDirUV(face: u32, u: f32, v: f32) -> vec3f {
   switch face {

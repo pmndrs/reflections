@@ -86,6 +86,29 @@ export interface BvhTraceInstance {
   readonly matrixWorld: ArrayLike<number>;
   /** Index into `materials` (at most {@link BVH_MAX_MATERIAL}); omit for the default grey. */
   readonly material?: number;
+  /**
+   * W120 (T20, D5920): whether the instance blocks hit shadow rays (the hit shading's directional-light shadows and
+   * `traceHitShade`'s light sample). Default true. `false` gives the instance a mask the shadow rays skip (@pmndrs/bvh's
+   * instance mask); reflection rays and the specular visibility rays still see it. A scene with any `false` compiles the
+   * mask test into the walk (`rayMasks`, 1-6 % of the trace pass, D3591); one where every instance casts does not.
+   */
+  readonly castShadow?: boolean;
+}
+
+/** W120 (D5920): the instance-mask bit hit shadow rays test; an instance with `castShadow: false` has it clear. */
+export const TRACE_SHADOW_CASTER_MASK = 0x02;
+
+/** @pmndrs/bvh's instance mask for an instance: all bits, or all but the shadow bit for a non-caster. */
+const instanceMask = (instance: BvhTraceInstance) => (instance.castShadow === false ? 0xff & ~TRACE_SHADOW_CASTER_MASK : 0xff);
+
+/** W120 (D5921): a deformed mesh's vertices (object space, the mesh's own numbering) for {@link RaytracerTraceProvider.setMeshPoses}. */
+export interface BvhMeshPose {
+  /** Position in the scene's `meshes`. */
+  readonly mesh: number;
+  /** `x, y, z` per vertex: as many vertices as the mesh was built with (its indices and triangle order are kept). */
+  readonly positions: Float32Array;
+  /** `x, y, z` per vertex, the shading normals in the pose; omit to keep the mesh's (a mesh built without normals stays flat). */
+  readonly normals?: Float32Array | null;
 }
 
 /**
@@ -173,7 +196,10 @@ export interface RaytracerTraceProviderOptions {
   module?: unknown;
   /** The @pmndrs/bvh module (the same one @pmndrs/raytracer links). Default: `import('@pmndrs/bvh')`. */
   bvhModule?: unknown;
-  /** Compile the instance-mask test into the walk. Default false (W48: 1-6% of the trace pass, D3591). */
+  /**
+   * Compile the instance-mask test into the walk. Default: on only when some instance has `castShadow: false` (W120, D5920);
+   * off otherwise (W48: the test costs 1-6 % of the trace pass, D3591). `false` compiles it out (`castShadow` then ignored).
+   */
   rayMasks?: boolean;
   /**
    * `traceHitShade`'s `rtShade` options (`RtShadeOptions`: `envSampling`, `minAlpha`, `sunVisible`, ...). The indirect
@@ -215,12 +241,18 @@ export interface RaytracerTraceProviderOptions {
 
 // ---- the parts of @pmndrs/bvh and @pmndrs/raytracer this file uses ------------------------------------------------
 
-interface BvhMeshLayout { readonly bounds: Float32Array; readonly triangleCount: number }
+interface BvhMeshLayout { readonly bounds: Float32Array; readonly triangleCount: number; readonly nodeCount: number; readonly nodes: ArrayBuffer; readonly nodeFormat?: string }
 interface BvhTopLevel { readonly buffer: ArrayBuffer; readonly instanceCount: number; readonly skippedSingular: number }
 interface BvhSceneData {
   readonly topLevel: BvhTopLevel;
-  readonly meshes: readonly { readonly nodeOffset: number; readonly triangleOffset: number }[];
+  readonly meshes: readonly { readonly nodeOffset: number; readonly triangleOffset: number; readonly vertexBase?: number; readonly mergedInto?: number; readonly welded?: boolean }[];
+  readonly nodeFormat?: string;
+  readonly triangleLeaves?: string;
+  readonly positionLayout?: string;
 }
+/** W120: bvh's CPU refit of a mesh tree to a pose (`refitLayoutToPose`): f32 nodes, posed 48-byte records (null when indexed), the root box. */
+interface BvhPosedLayout { readonly nodes: ArrayBuffer; readonly triangles: ArrayBuffer | null; readonly bounds: Float32Array }
+type BvhInstanceInput = { meshIndex: number; instanceIndex: number; objectToWorld: ArrayLike<number>; material?: number; mask?: number };
 interface TraceSceneBuffers {
   readonly nodes: GPUBuffer; readonly triangles: GPUBuffer; readonly topLevel: GPUBuffer; readonly positions?: GPUBuffer | null;
   readonly triangleLeaves: string; readonly positionLayout: string; readonly nodeFormat: string;
@@ -233,16 +265,29 @@ interface BvhModule {
     readonly fallbackReason: string | null;
     buildLayouts(geometries: readonly (BvhMeshGeometry & { triangleFlags?: Uint32Array | null })[]): Promise<{ layout: BvhMeshLayout; builtBy: string; fallbackReason: string | null }[]>;
   }>;
-  assembleTraceScene(meshes: readonly BvhMeshLayout[], instances: readonly { meshIndex: number; instanceIndex: number; objectToWorld: ArrayLike<number>; material?: number }[]): BvhSceneData;
+  assembleTraceScene(meshes: readonly BvhMeshLayout[], instances: readonly BvhInstanceInput[]): BvhSceneData;
   uploadTraceScene(device: GPUDevice, scene: BvhSceneData, label?: string): TraceSceneBuffers;
   buildTopLevel(instances: readonly {
-    instanceIndex: number; nodeOffset: number; triangleOffset: number; meshBounds: ArrayLike<number>; objectToWorld: ArrayLike<number>; material?: number;
+    instanceIndex: number; nodeOffset: number; triangleOffset: number; meshBounds: ArrayLike<number>; objectToWorld: ArrayLike<number>; material?: number; mask?: number;
   }[]): BvhTopLevel;
+  /** W120: in @pmndrs/bvh 0.1.0 (refit-cpu.ts, quantized-nodes.ts, gpu-layout.ts). */
+  refitLayoutToPose(layout: BvhMeshLayout, positions: Float32Array, indices: Uint16Array | Uint32Array | null | undefined): BvhPosedLayout;
+  quantizeNodes<T extends { nodes: ArrayBuffer; nodeFormat?: string; nodeCount: number }>(layout: T): T;
+  readonly GPU_LAYOUT_NODE_BYTES: number;
+  readonly GPU_LAYOUT_QUANTIZED_NODE_BYTES: number;
+  readonly GPU_LAYOUT_TRIANGLE_BYTES: number;
+  positionStrideFloats(layout: string): number;
 }
 type SceneCopyPacking = 'split' | 'packed';
 interface SceneCopy {
-  readonly layout: unknown; readonly byteLength: number; readonly lights: readonly unknown[]; readonly triangleLightCount: number;
+  readonly layout: unknown; readonly byteLength: number; readonly lights: readonly { readonly kind: string; readonly instance?: number }[]; readonly triangleLightCount: number;
   readonly table: Uint32Array<ArrayBuffer>; readonly data: Uint32Array<ArrayBuffer>;
+  /** The surface section as views over `table` / `data` (no copy): W120 patches a posed mesh's vertices through it. */
+  readonly surface: {
+    readonly layout: { readonly normals: boolean; readonly uvs: boolean; readonly positions: boolean; readonly tangents?: boolean };
+    readonly vertexStride: number; readonly offsets: { readonly normal: number; readonly position: number };
+    readonly vertices: Float32Array;
+  };
   readonly textureLayout: object | null;
   readonly textures: {
     readonly buckets: readonly { width: number; height: number; colorSpace: 'srgb' | 'linear'; wrap: 'repeat' | 'clamp' | 'mirror'; mips: Uint8Array[] }[];
@@ -267,6 +312,8 @@ interface RaytracerModule {
   /** Rewrites a rebuilt copy into earlier buffers when it fits (false: upload again). */
   writeSceneCopy(device: GPUDevice, buffers: SceneCopyBuffers, copy: SceneCopy): boolean;
   packedSceneCopyBytes(copy: Pick<SceneCopy, 'table' | 'data'>): number;
+  /** W120: the packed buffer's regions (`dataBase`: the data region's first vec4). */
+  packSceneCopy(copy: Pick<SceneCopy, 'table' | 'data'>): { readonly dataBase: number };
   /** The stored size of one texture axis (a power of two near `n`, at most `maxSize`), as the scene copy's buckets size it. */
   bucketSize(n: number, rounding: 'nearest' | 'up' | 'down', maxSize: number): number;
   /** RGBA8 resampled to `dw x dh` (tent filter; area-weighted down), as the scene copy resamples into its buckets. */
@@ -507,8 +554,15 @@ fn bvhTrianglePasses(candidate: BvhCandidate) -> bool {
 `;
 };
 
+// W120 (D5920): the instance mask hit shadow rays use; all ones without masks compiled in (every instance casts)
+const shadowMaskWgsl = (masks: boolean) => /* wgsl */ `
+const RTP_SHADOW_MASK: u32 = ${masks ? `${TRACE_SHADOW_CASTER_MASK}u` : 'RT_MASK_ALL'};
+`;
+
 const seamWgsl = /* wgsl */ `
 fn rtpRtHit(hit: Hit) -> RtHit { return RtHit(hit.t, hit.instance, hit.triangle, hit.frontFace, hit.barycentrics, hit.material, hit.normal, 0.0); }
+
+fn traceAnyShadow(origin: vec3f, dir: vec3f, tMax: f32) -> bool { return !rtVisible(RtRay(origin, 0.0, dir, tMax), RTP_SHADOW_MASK); }
 
 fn traceFirstHit(origin: vec3f, dir: vec3f, tMax: f32) -> Hit {
   let h = rtClosest(RtRay(origin, 0.0, dir, tMax), RT_MASK_ALL);
@@ -538,7 +592,7 @@ fn traceHitSpecular(hit: Hit) -> HitSpecular {
 
 // emission + one light sample (u: light pick, point on the light) with its shadow ray, toward the ray origin
 fn traceHitShade(hit: Hit, origin: vec3f, dir: vec3f, u: vec3f) -> vec3f {
-  let s = rtShade(rtpRtHit(hit), RtRay(origin, 0.0, dir, hit.t), RT_SHADE_FULL, u, RT_MASK_ALL);
+  let s = rtShade(rtpRtHit(hit), RtRay(origin, 0.0, dir, hit.t), RT_SHADE_FULL, u, RTP_SHADOW_MASK);
   return s.emission + s.direct;
 }
 `;
@@ -596,7 +650,7 @@ const KIND_SPACE = { baseColor: 'srgb', roughnessMetalness: 'linear', emissive: 
  */
 export class RaytracerTraceProvider implements TraceProvider {
   readonly name = '@pmndrs/raytracer';
-  readonly capabilities = { hitNormal: true, hitMaterial: true, hitSpecular: true, anyHit: true, shadingNormal: true, hitShade: true } as const;
+  readonly capabilities = { hitNormal: true, hitMaterial: true, hitSpecular: true, anyHit: true, anyHitShadow: true, shadingNormal: true, hitShade: true } as const;
   readonly layoutVersion = RAYTRACER_BVH_LAYOUT_VERSION;
   readonly entries: readonly ModuleBindingEntry[];
   readonly storageBufferCount: number;
@@ -741,15 +795,22 @@ export class RaytracerTraceProvider implements TraceProvider {
     const module = this.rt.rtModuleWgsl(this.caps, {
       ...this.format,
       traceSlot: slot,
-      rayMasks: this.options.rayMasks ?? false,
+      rayMasks: this.rayMasks,
       scene: { slot: { group: slot.group, firstBinding: slot.firstBinding + walk }, layout: this.copy.layout, packing: this.packing, ...(textures ? { textures } : {}) },
       shade: this.options.shade ?? {},
       minify: this.options.minify ?? true,
       ...(alpha ? { triangleFilter: null } : {}),
     });
     const o = textureOptions(this.options);
-    return module + (textures ? texturedMaterialWgsl(o.cone) : materialWgsl) + (alpha ? alphaFilterWgsl(this.alphaPlan!, o.alphaCone) : '') + seamWgsl;
+    return module + (textures ? texturedMaterialWgsl(o.cone) : materialWgsl) + (alpha ? alphaFilterWgsl(this.alphaPlan!, o.alphaCone) : '') + shadowMaskWgsl(this.shadowMasks) + seamWgsl;
   }
+
+  /** W120 (D5920): some instance has `castShadow: false`. */
+  get hasNonCasters() { return this.scene.instances.some((i) => i.castShadow === false); }
+  /** Whether the walk is compiled with the instance-mask test (`options.rayMasks`, else only for non-casters). */
+  get rayMasks() { return this.options.rayMasks ?? this.hasNonCasters; }
+  /** Whether hit shadow rays skip the non-casters (masks compiled in and some instance doesn't cast). */
+  get shadowMasks() { return this.rayMasks && this.hasNonCasters; }
 
   resources(): readonly GPUBindingResource[] {
     const t = this.traceBuffers, c = this.copyBuffers;
@@ -768,17 +829,123 @@ export class RaytracerTraceProvider implements TraceProvider {
     if (matrices.length !== this.scene.instances.length) throw new RangeError(`setTransforms: ${matrices.length} matrices for ${this.scene.instances.length} instances`);
     const instances = this.scene.instances.map((instance, i) => ({ ...instance, matrixWorld: Array.from(matrices[i]) }));
     this.scene = { ...this.scene, instances };
-    const top = this.bvh.buildTopLevel(instances.map((instance, i) => ({
+    this.writeTopLevel('setTransforms');
+    this.replaceCopy();
+  }
+
+  /** W120: each mesh's object-space box as the top level holds it: the posed root box of a posed mesh, else its tree's. */
+  private readonly meshBounds: (Float32Array | null)[] = [];
+
+  private writeTopLevel(where: string) {
+    const top = this.bvh.buildTopLevel(this.scene.instances.map((instance, i) => ({
       instanceIndex: i,
       nodeOffset: this.sceneData.meshes[instance.mesh].nodeOffset,
       triangleOffset: this.sceneData.meshes[instance.mesh].triangleOffset,
-      meshBounds: this.layouts[instance.mesh].bounds,
+      meshBounds: this.meshBounds[instance.mesh] ?? this.layouts[instance.mesh].bounds,
       objectToWorld: instance.matrixWorld,
       material: instance.material,
+      mask: instanceMask(instance),
     })));
-    if (top.buffer.byteLength > this.traceBuffers.topLevel.size) throw new RangeError('setTransforms: the top level grew (an instance was singular at creation); build a new provider');
+    if (top.buffer.byteLength > this.traceBuffers.topLevel.size) throw new RangeError(`${where}: the top level grew (an instance was singular at creation); build a new provider`);
     this.device.queue.writeBuffer(this.traceBuffers.topLevel, 0, top.buffer);
-    this.replaceCopy();
+  }
+
+  /** W120: the CPU time of the last {@link setMeshPoses} (refits, uploads, top level, scene copy), and whether its copy was patched in place. */
+  lastPose: { ms: number; meshes: number; triangles: number; copy: 'patched' | 'rebuilt'; why?: string } | null = null;
+
+  /**
+   * W120 (T20, D5921): deformed meshes (skinned, morphed) in a new pose. Each mesh tree is refit on the CPU to the posed
+   * vertices (@pmndrs/bvh's `refitLayoutToPose`: the tree keeps the shape it was built in, its boxes and triangle corners
+   * follow the vertices) and its nodes and triangles are written into the trace buffers in place; the top level takes the
+   * posed root boxes; the scene copy's shading normals (and positions, with textures) of those meshes are patched in place,
+   * or the copy is rebuilt where it can't be (a posed mesh that holds emissive-triangle lights, whose areas change).
+   * CPU cost: a pass over each posed mesh's triangles and vertices, plus the top level over every instance. A refit tree
+   * gets slower to walk as the pose moves far from the one it was built in (never wrong); build a new provider then.
+   */
+  setMeshPoses(poses: readonly BvhMeshPose[]) {
+    if (!poses.length) return;
+    const t0 = performance.now();
+    const meshes = [...this.scene.meshes];
+    const bvh = this.bvh, data = this.sceneData;
+    let triangles = 0;
+    for (const pose of poses) {
+      const geometry = meshes[pose.mesh];
+      if (!geometry) throw new RangeError(`setMeshPoses: no mesh ${pose.mesh}; there are ${meshes.length}`);
+      const vertices = geometry.positions.length / 3;
+      if (pose.positions.length !== vertices * 3) throw new RangeError(`setMeshPoses: mesh ${pose.mesh} has ${vertices} vertices, the pose ${pose.positions.length / 3}`);
+      if (pose.normals && pose.normals.length !== vertices * 3) throw new RangeError(`setMeshPoses: mesh ${pose.mesh} has ${vertices} vertices, the pose's normals ${pose.normals.length / 3}`);
+      const placed = data.meshes[pose.mesh];
+      if (placed.mergedInto !== undefined) throw new RangeError(`setMeshPoses: mesh ${pose.mesh} was merged into a static group`);
+      const layout = this.layouts[pose.mesh];
+      const posed = bvh.refitLayoutToPose(layout, pose.positions, geometry.indices);
+      const nodeFormat = data.nodeFormat ?? 'f32';
+      if (nodeFormat === 'quantized') {
+        // the frame slot sits right before the mesh's root (bvh's `TraceSceneMeshPlacement.nodeOffset`)
+        const q = bvh.quantizeNodes({ ...layout, nodes: posed.nodes, nodeFormat: 'f32' });
+        this.device.queue.writeBuffer(this.traceBuffers.nodes, (placed.nodeOffset - 1) * bvh.GPU_LAYOUT_QUANTIZED_NODE_BYTES, q.nodes);
+      } else if (nodeFormat === 'f32') {
+        this.device.queue.writeBuffer(this.traceBuffers.nodes, placed.nodeOffset * bvh.GPU_LAYOUT_NODE_BYTES, posed.nodes);
+      } else {
+        throw new RangeError(`setMeshPoses: the trace scene's nodes are '${nodeFormat}'; only 'quantized' and 'f32' are refit here`);
+      }
+      if (posed.triangles) {
+        this.device.queue.writeBuffer(this.traceBuffers.triangles, placed.triangleOffset * bvh.GPU_LAYOUT_TRIANGLE_BYTES, posed.triangles);
+      } else if (this.traceBuffers.positions && placed.vertexBase !== undefined && !placed.welded) {
+        // indexed leaves: the triangles name vertices; the pose goes into the scene's positions buffer
+        const stride = bvh.positionStrideFloats(data.positionLayout ?? 'vec4');
+        const out = new Float32Array(vertices * stride);
+        for (let v = 0; v < vertices; v++) for (let k = 0; k < 3; k++) out[v * stride + k] = pose.positions[v * 3 + k];
+        this.device.queue.writeBuffer(this.traceBuffers.positions, placed.vertexBase * stride * 4, out);
+      } else {
+        throw new RangeError(`setMeshPoses: mesh ${pose.mesh}'s indexed triangles can't take a pose (welded vertices)`);
+      }
+      this.meshBounds[pose.mesh] = posed.bounds;
+      meshes[pose.mesh] = { ...geometry, positions: pose.positions, normals: pose.normals ?? geometry.normals };
+      triangles += layout.triangleCount;
+    }
+    this.scene = { ...this.scene, meshes };
+    this.writeTopLevel('setMeshPoses');
+    const why = this.patchCopyVertices(poses);
+    if (why) this.replaceCopy();
+    this.lastPose = { ms: performance.now() - t0, meshes: poses.length, triangles, copy: why ? 'rebuilt' : 'patched', ...(why ? { why } : {}) };
+  }
+
+  /**
+   * W120: writes posed meshes' normals (and positions, when the copy stores them) into the scene copy's vertex section and
+   * its GPU buffer, without rebuilding the copy. Null when done, else why it can't: a posed mesh with emissive-triangle lights (their
+   * areas and powers move), a mesh with tangents, or a copy whose surface section isn't a view of its data.
+   */
+  private patchCopyVertices(poses: readonly BvhMeshPose[]): string | null {
+    const copy = this.copy, surface = copy.surface;
+    if (!surface || surface.vertices.buffer !== copy.data.buffer) return 'the surface section is not a view of the data';
+    if (surface.layout.tangents) return 'tangents';
+    if (copy.triangleLightCount > 0) {
+      const lit = new Set<number>();
+      for (const l of copy.lights) if (l.kind === 'triangle' && l.instance !== undefined) lit.add(this.scene.instances[l.instance]?.mesh ?? -1);
+      if (poses.some((p) => lit.has(p.mesh))) return 'a posed mesh holds emissive-triangle lights';
+    }
+    const stride = surface.vertexStride, { normal, position } = surface.offsets;
+    const v = surface.vertices;
+    const dataWord0 = (v.byteOffset - copy.data.byteOffset) / 4;
+    // the packed buffer: [header | table | data]; the data region's first word
+    const dataBaseWord = this.copyBuffers.packing === 'packed' ? this.rt.packSceneCopy({ table: copy.table, data: new Uint32Array(4) }).dataBase * 4 : 0;
+    const target = this.copyBuffers.packing === 'packed' ? this.copyBuffers.packed! : this.copyBuffers.data!;
+    let base = 0;
+    const bases = this.scene.meshes.map((m) => { const b = base; base += m.positions.length / 3; return b; });
+    for (const pose of poses) {
+      const mesh = this.scene.meshes[pose.mesh];
+      const count = mesh.positions.length / 3, first = bases[pose.mesh];
+      const hasNormals = surface.layout.normals && !!mesh.normals;
+      if (!hasNormals && !surface.layout.positions) continue;
+      for (let i = 0; i < count; i++) {
+        const o = (first + i) * stride;
+        if (hasNormals) for (let k = 0; k < 3; k++) v[o + normal + k] = mesh.normals![i * 3 + k];
+        if (surface.layout.positions) for (let k = 0; k < 3; k++) v[o + position + k] = mesh.positions[i * 3 + k];
+      }
+      const word = dataWord0 + first * stride;
+      this.device.queue.writeBuffer(target, (dataBaseWord + word) * 4, copy.data.buffer, copy.data.byteOffset + word * 4, count * stride * 4);
+    }
+    return null;
   }
 
   /** Material colours changed (same indices). */
@@ -855,7 +1022,7 @@ export async function createRaytracerTraceProvider(
     }
   });
   const data = bvh.assembleTraceScene(layouts, scene.instances.map((instance, i) => ({
-    meshIndex: instance.mesh, instanceIndex: i, objectToWorld: instance.matrixWorld, material: instance.material,
+    meshIndex: instance.mesh, instanceIndex: i, objectToWorld: instance.matrixWorld, material: instance.material, mask: instanceMask(instance),
   })));
   const buffers = bvh.uploadTraceScene(device, data, 'reflections rt');
   const info: RaytracerBuildInfo = {

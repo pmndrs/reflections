@@ -4,7 +4,7 @@
 // light rig and a framing camera; ASSET_SCENES lists the scene factories by asset folder.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { type KitScene, type SceneOptions, type Vec3, floor, gradientEnvironment, makeCamera, mirror, newScene, std, studioLights, toVec3 } from './kit';
+import { type KitScene, type SceneOptions, type Vec3, floor, gradientEnvironment, makeCamera, mirror, newScene, noProbe, std, studioLights, toVec3 } from './kit';
 
 /**
  * The public site build serves the models from a CDN (tools/site-build.ts sets VITE_REMOTE_ASSETS to a JSON map
@@ -40,6 +40,8 @@ export async function loadGLTF(url: string): Promise<THREE.Group> {
     // the path tracer lets the key light through (W111, T33, D3682)
     if ((o as THREE.Mesh).isMesh) { o.castShadow = !transmissive(o as THREE.Mesh); o.receiveShadow = true; }
   });
+  // W120: the clips ride along on the root (Object3D.animations), for scenes that play them
+  gltf.scene.animations = gltf.animations;
   return gltf.scene;
 }
 
@@ -137,6 +139,20 @@ async function sponza(opts: SceneOptions = {}): Promise<KitScene> {
   };
 }
 
+/**
+ * W120 (T20, D5921): Khronos' Fox (a skinned mesh, 24 bones) walking on a mirror floor. `update(t)` sets the clip's time,
+ * so a frozen pose is reproducible; with ray tracing the traced reflection follows the pose (`refit()` refits its tree).
+ */
+async function fox(opts: SceneOptions = {}): Promise<KitScene> {
+  const model = noProbe(await loadGLTF(assetUrl('Fox', 'Fox.glb')));
+  const mixer = new THREE.AnimationMixer(model);
+  const clip = model.animations.find((c) => c.name === 'Walk') ?? model.animations[0];
+  if (clip) mixer.clipAction(clip).play();
+  mixer.setTime(0);
+  const kit = onMirrorFloor(model, { id: 'fox', title: 'Fox (skinned, walking) on a mirror floor', size: 1.6, rotateY: 2.2, roughness: 0.02, ...opts });
+  return { ...kit, update: (t: number) => { mixer.setTime(t); } };
+}
+
 const onFloor = (dir: string, file: string, o: MirrorFloorOptions) => async (opts: SceneOptions = {}) =>
   onMirrorFloor(await loadGLTF(assetUrl(dir, file)), { ...o, ...opts });
 
@@ -148,5 +164,6 @@ export const ASSET_SCENES: Record<string, { id: string; title: string; factory: 
   ABeautifulGame: { id: 'chess', title: 'Chess set on a mirror floor', factory: onFloor('ABeautifulGame', 'ABeautifulGame.glb', { id: 'chess', title: 'Chess set on a mirror floor', size: 1.2 }) },
   FlightHelmet: { id: 'helmet', title: 'Flight helmet on a glossy floor', factory: onFloor('FlightHelmet', 'FlightHelmet.gltf', { id: 'helmet', title: 'Flight helmet on a glossy floor', size: 0.8, metalness: 0, roughness: 0.05 }) },
   MetalRoughSpheres: { id: 'metalRough', title: 'MetalRoughSpheres', factory: onFloor('MetalRoughSpheres', 'MetalRoughSpheres.glb', { id: 'metalRough', title: 'MetalRoughSpheres', size: 3, metalness: 0, roughness: 0.3 }) },
+  Fox: { id: 'fox', title: 'Fox (skinned, walking) on a mirror floor', factory: fox },
   EnvironmentTest: { id: 'envTest', title: 'EnvironmentTest (dev only licence)', factory: onFloor('EnvironmentTest', 'EnvironmentTest.gltf', { id: 'envTest', title: 'EnvironmentTest (dev only)', size: 4, metalness: 0, roughness: 0.6 }) },
 };
