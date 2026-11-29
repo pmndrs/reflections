@@ -1,0 +1,9 @@
+{
+  "rounds": 3,
+  "job": "stages.js",
+  "prelude": "const N = 40, WARM = 30; const JS = 'P.setCamera([0.491, 2.302, 5.617], [0, 0.25, 0]);';",
+  "configs": [
+    { "name": "showcase carConcept w50 rt lobe 0", "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime&rt=1&lobeOcc=0" },
+    { "name": "showcase carConcept w50 rt lobe 2 (default)", "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime&rt=1" }
+  ]
+}

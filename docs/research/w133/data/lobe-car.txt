@@ -1,0 +1,8 @@
+round 0 showcase carConcept w50 rt lobe 0 [load 2.56 3.07 3.46]: gbuffer 1.1562, signal 0.2028, composite 0.6969
+round 0 showcase carConcept w50 rt lobe 2 (default) [load 2.35 3.01 3.44]: gbuffer 1.1559, signal 0.2051, composite 0.7031
+round 1 showcase carConcept w50 rt lobe 2 (default) [load 2.22 2.96 3.42]: gbuffer 1.1662, signal 0.2106, composite 0.7047
+round 1 showcase carConcept w50 rt lobe 0 [load 2.36 2.98 3.42]: gbuffer 1.1739, signal 0.2013, composite 0.698
+round 2 showcase carConcept w50 rt lobe 0 [load 2.89 3.08 3.45]: gbuffer 1.1746, signal 0.2075, composite 0.7102
+round 2 showcase carConcept w50 rt lobe 2 (default) [load 2.90 3.08 3.45]: gbuffer 1.1775, signal 0.2049, composite 0.7143
+showcase carConcept w50 rt lobe 0: gbuffer 1.174 [1.156..1.175], gbuffer: intersect 0.597 [0.595..0.599], gbuffer: rt trace 4.303 [4.271..4.358], signal 0.203 [0.201..0.207], signal: denoise total 2.07 [2.07..2.077], composite 0.698 [0.697..0.71]
+showcase carConcept w50 rt lobe 2 (default): gbuffer 1.166 [1.156..1.177], gbuffer: intersect 0.597 [0.592..0.599], gbuffer: rt trace 4.824 [4.806..4.859], signal 0.205 [0.205..0.211], signal: denoise total 2.059 [2.054..2.062], composite 0.705 [0.703..0.714]

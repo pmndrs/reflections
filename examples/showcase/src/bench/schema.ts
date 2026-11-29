@@ -344,11 +344,11 @@ export const SETTINGS: Setting[] = [
   bool('rtAlpha', 'rt', 'Alpha test at traced hits', true, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { alphaTest } })',
     tradeoff: 'W110 (T18, D5760): alphaTest materials (Sponza\'s plants and chains) let traced rays and hit shadow rays through where three discards the texel (base colour alpha x alphaMap below the cutoff), through @pmndrs/bvh\'s triangle filter on their triangles only. Off: the cards trace solid, as before W110.',
-    cost: 'only rays that reach a flagged triangle pay (a table lookup and one texture read); see D5760',
+    cost: 'only rays that reach a flagged triangle pay (a table lookup and one texture read): Sponza low rt trace +0.97 ms at 1080p with the default lobe occlusion (its any-hit rays pay too), +0.58 without (W133, quiet machine; D5760)',
   }),
   num('rtAlphaCone', 'rt', 'Alpha test texture cone (rad)', 0, 0.1, 0.001, 0, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { alphaCone } })',
-    tradeoff: 'W110 (D5760): the level-of-detail cone the alpha test reads the base colour alpha with (footprint t x cone). 0 (default) = the finest mip from the uv alone (Sponza +0.44 ms at 1080p for the alpha test; 0.005 adds the texture frame, +0.03 ms, same pixels at the bench views); larger averages the leaves\' alpha toward the cutoff, so cards turn solid or vanish whole.',
+    tradeoff: 'W110 (D5760): the level-of-detail cone the alpha test reads the base colour alpha with (footprint t x cone). 0 (default) = the finest mip from the uv alone (Sponza +0.44 ms at 1080p for the alpha test (W110; W133: +0.97 with today\'s lobe occlusion); 0.005 adds the texture frame, +0.03 ms, same pixels at the bench views); larger averages the leaves\' alpha toward the cutoff, so cards turn solid or vanish whole.',
   }),
   num('rtCone', 'rt', 'Hit texture cone (rad)', 0, 0.1, 0.001, 0.05, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { cone } })',
@@ -396,7 +396,7 @@ export const SETTINGS: Setting[] = [
   num('t.hitLobeOcclusionRays', 'rt', 'Lobe occlusion rays (traced hits)', 0, 16, 1, 2, {
     defaultNote: 'on with RT (W117, decision 22); 0 = off', appliesTo: RT, api: 'traceSettings.hitLobeOcclusionRays (DEFAULT_HIT_LOBE_OCCLUSION_RAYS)',
     tradeoff: 'W107 (T14, D5700): short any-hit rays over a traced hit\'s own specular lobe (a fixed pattern: no noise); the lobe\'s probe light is scaled by the share left open. Where D3513\'s ray applies: off-screen hits, on-screen ones with the visibility ray on all. carConcept w50 (PT): floor under the car 22.3 -> 7.3 (3.4), floorWheel 47.5 -> 42.1 (30.1), hub 41.5 -> 39.6 (27.1), frame MAD 13.2 -> 12.5 with 2 rays; 4 = 8 within 0.5. Raises the car\'s wheel orbit flicker ~5 % (as any darkening there does); the maintainer accepted that for the PT-like darkening (decision 22), so 2 is the default. 0 = off; 1 runs as 2.',
-    cost: 'rt trace at 1080p: 2 rays +0.54 ms, 4 rays +0.86 (carConcept); 2 rays +0.32 (Sponza); with the visibility ray on all, 2 rays +1.32 (W107)',
+    cost: 'rt trace at 1080p, W133 (quiet machine): 2 rays +0.52 ms (carConcept, W50 camera), +1.17 ms (Sponza low; +0.78 with rtAlpha off: the any-hit rays run the alpha filter). W107: 4 rays +0.86 (carConcept); with the visibility ray on all, 2 rays +1.32',
   }),
   num('t.hitLobeOcclusionLength', 'rt', 'Lobe occlusion length', 0, 2, 0.01, 0.3, {
     appliesTo: RT, api: 'traceSettings.hitLobeOcclusionLength',
