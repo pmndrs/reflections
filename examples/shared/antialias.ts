@@ -2,7 +2,7 @@
 // path by default, at ratio 1 (`QualityMode.NativeAA`, temporal AA at display resolution), or at a
 // quality preset's ratio, in which case the G-buffer and the reflections run at the render size and the
 // upscaler rebuilds the display size. The hand-written resolve of W40 (./taa.ts, D3500) stays selectable.
-// The upscaler is an examples-only dev dependency (npm 0.5.0); library code never imports it.
+// The upscaler is an examples-only dev dependency (npm 0.6.0 since W131); library code never imports it.
 //
 //   const aa = new DisplayAA(renderer, ssr.gbuffer, { mode, ratio, displayWidth, displayHeight, tone });
 //   await aa.init();
