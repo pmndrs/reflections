@@ -65,7 +65,13 @@ export interface ScreenSpaceReflectionsPassSettings extends ScreenSpaceReflectio
   backFaceDepth?: boolean;
 }
 
-/** W121 (T11, D5940): `settings.backFaceDepth` when unset and ray tracing is off (with ray tracing: off). */
+/**
+ * W121 (T11, D5940): `settings.backFaceDepth` when unset and ray tracing is off (with ray tracing: off). False: the
+ * layer sharpens silhouettes and contacts without RT (a sphere's fringe in a mirror 102 -> 24 px, carConcept's floor
+ * reflection MAD 32.0 -> 29.9 vs a path tracer) but raises orbit flicker where its hits come and go (plateFloor
+ * under the plate +93 %, carConcept's wheel +19 %), and costs a depth-only scene draw (+0.4-0.8 ms at 1080p) plus
+ * +0.2-0.4 ms of march.
+ */
 export const DEFAULT_BACK_FACE_DEPTH = false;
 
 export interface ScreenSpaceReflectionsPassOptions {

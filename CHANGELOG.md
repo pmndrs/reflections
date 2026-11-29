@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Screen-space reflections: a back-face depth layer (opt-in). `settings.backFaceDepth` on `ScreenSpaceReflectionsPass`
+  (default `DEFAULT_BACK_FACE_DEPTH`, false; off with ray tracing when unset) renders the scene's back faces into a
+  second depth target (`FrameGBuffer.backFaceDepth`, `FrameTextures.backDepth`; core option and setting
+  `backFaceDepth`, input `backDepth`), so the march knows each visible object's depth extent: a ray inside an object
+  is a hit, a ray behind it keeps marching. Without ray tracing it removes the fringe on a sphere's reflection in a
+  mirror, the hairy crescent where a sphere meets a mirror floor, and most misses behind thin posts, and brings a
+  car's floor reflection closer to a path tracer. Off by default because it raises flicker while the camera moves
+  on some scenes; costs one depth-only draw of the scene (about 0.4-0.8 ms at 1080p) plus 0.2-0.4 ms of march.
 - three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
   option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual
   roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor

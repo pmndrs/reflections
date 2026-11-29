@@ -175,10 +175,9 @@ export const SETTINGS: Setting[] = [
   }),
   bool('s.backFaceDepth', 'sssr', 'Back-face depth layer', false, {
     appliesTo: OURS_SSR, api: 'settings.backFaceDepth (three DEFAULT_BACK_FACE_DEPTH)',
-    rtDefault: false, defaultNote: 'unset: DEFAULT_BACK_FACE_DEPTH without RT, off with RT (W121)',
-    rtWhy: 'W121 (T11, D5940): with ray tracing the rays the layer would answer go to the traced pass, which finds the hidden surface; the extra scene draw buys nothing there.',
-    tradeoff: 'W121 (T11, D5940): the G-buffer also renders the scene\'s back faces\' depth (one more depth-only draw of the scene) and the march uses it: a ray inside an object is a hit, a ray behind it marches on, where the thickness test guesses. TBD.',
-    cost: 'TBD',
+    defaultNote: 'unset: DEFAULT_BACK_FACE_DEPTH (false) without RT, off with RT (W121)',
+    tradeoff: 'W121 (T11, D5940): the G-buffer also renders the scene\'s back faces\' depth (one more depth-only draw) and the march uses it: a ray inside an object is a hit (also from behind, with the visible side\'s colour), a ray behind it marches on, where the thickness test guesses. RT off, 960x540, MAD vs PT raw: carConcept w50 frame 13.8 -> 13.5, car 32.0 -> 29.9, wheel 50.9 -> 48.8 (the white gap under the car stays: band 158.6 -> 153.4, PT 3.9); plateFloor underPlate 24.6 -> 15.3; facingMirrors \'left\' sphere fringe 102 -> 24 px; lowSphere\'s contact crescent gone; thinPost misses -47 %. Off by default: orbit flicker rises (plateFloor underPlate +93 %, carConcept w50 wheel +19 %, car +15 %). Taken at the tracer\'s creation: a flip rebuilds it.',
+    cost: '1080p, RT off: the back-face draw +0.41 (mirrorWall) / +0.67 (carConcept) / +0.80 ms (Sponza); intersect +0.18-0.36 ms (facingMirrors +1.06: rays behind objects walk leaf cells) (W121, loaded machine)',
   }),
   sel('s.reflectionResolution', 'sssr', 'Reflection resolution', [['full', 'full'], ['half', 'half (trace + denoise at half res, joint bilateral upsample)']], 'full', {
     apply: 'rebuild', appliesTo: OURS_SSR, api: 'settings.reflectionResolution',
