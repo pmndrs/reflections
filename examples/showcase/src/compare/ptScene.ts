@@ -293,7 +293,7 @@ export function ptSceneFromThree(scene: THREE.Scene, options: PtSceneOptions = {
     notes.add(`${pointLights.length} point lights as emissive spheres (r ${r}; no distance cut-off)`);
   }
 
-  // the environment: an equirect HDR DataTexture (HDRLoader: rgba half floats, row 0 = +Y as in the file). three's equirect u
+  // the environment: an equirect HDR DataTexture (HDRLoader: rgba half floats, row 0 = +Y as in the file, flipY on). three's equirect u
   // is the raytracer's + 0.25 (three u = atan2(z, x) / 2pi + 0.5, the raytracer's atan2(x, -z) / 2pi): shift the columns
   let environment: PtSceneInput['environment'] = null;
   const env = scene.environment as THREE.DataTexture | null;
@@ -305,8 +305,10 @@ export function ptSceneFromThree(scene: THREE.Scene, options: PtSceneOptions = {
     const half = d instanceof Uint16Array;
     const rgb = new Float32Array(w * h * 3);
     const shift = Math.round(w / 4);
+    // W127: a DataTexture with flipY off (the kits' procedural sky) has row 0 at three's v = 0, straight down: flip it
+    const flip = !env.flipY;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const src = (y * w + ((x + shift) % w)) * ch, dst = (y * w + x) * 3;
+      const src = ((flip ? h - 1 - y : y) * w + ((x + shift) % w)) * ch, dst = (y * w + x) * 3;
       for (let c = 0; c < 3; c++) { const v = d[src + Math.min(c, ch - 1)]; rgb[dst + c] = half ? THREE.DataUtils.fromHalfFloat(v) : v; }
     }
     environment = { map: { width: w, height: h, channels: 3, data: rgb }, scale: envScale };

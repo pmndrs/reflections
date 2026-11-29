@@ -13,7 +13,7 @@
 // per-pass GPU timestamps; the compare page passes none, so it renders as before (no AA, no timing).
 // The ray-tracing provider: core's @pmndrs/raytracer (the only one since W89).
 import * as THREE from 'three/webgpu';
-import { renderOutput, uniform, vec3, vec4 } from 'three/tsl';
+import { float, renderOutput, uniform, vec3, vec4 } from 'three/tsl';
 import {
   HybridReflections, ReflectionProbe, ReflectionProbes, ScreenSpaceReflectionsPass, bvhTraceSceneFromObjects,
   createRaytracerTraceProviderFromObjects, installCubeArraySupport, reflectionProbes,
@@ -37,6 +37,8 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 const GLOSSY = 0.447;
+/** W127 (T54): Measure's 'reflective' px (perceptual roughness below this), over which the roughness cut-offs are swept. */
+const REFLECTIVE = 0.8;
 // W116 (T81): 'linear' = exposure x radiance clipped at 1 (no curve), for radiance ratios read off the 8-bit display
 export const TONES = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping, linear: THREE.LinearToneMapping } as const;
 export type ToneName = keyof typeof TONES;
@@ -299,7 +301,11 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   pipeline.outputNode = vec4(viewOut, 1);
   const maskPipeline = new THREE.RenderPipeline(renderer);
   maskPipeline.outputColorTransform = false;
-  maskPipeline.outputNode = vec4(c.geometry.and(c.roughness.lessThan(GLOSSY)).select(vec3(1), vec3(0)), 1);
+  // r: glossy (below the default tracer threshold); g (W127): reflective, roughness < REFLECTIVE (every threshold T54 sweeps)
+  const gOn = (r: N) => c.geometry.and(c.roughness.lessThan(r)).select(float(1), float(0));
+  // b: the cut-off band, 0.2 <= roughness < REFLECTIVE (where a roughness threshold sweep moves px between sources)
+  const band = c.geometry.and(c.roughness.greaterThanEqual(0.2)).and(c.roughness.lessThan(REFLECTIVE)).select(float(1), float(0));
+  maskPipeline.outputNode = vec4(gOn(GLOSSY), gOn(REFLECTIVE), band, 1);
 
   // hit colour from last frame's final image (the showcase default)
   const historyRT = new THREE.RenderTarget(RW, RH, { type: THREE.HalfFloatType, depthBuffer: false });

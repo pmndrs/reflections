@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T37, T54, T72, T81 | T7, T35, T52, T59, T74 |
+| **med** | T82 | T6, T37, T72, T81 | T7, T35, T52, T59, T74 |
 | **low** | T47, T60, T61, T62, T63, T64 | T50, T51 | T31, T39 |
 
 ## The full table
@@ -80,6 +80,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
+| T82 | With RT, traced misses from the environment: `h.missEnvRoughness` 0.447 lowers glossy error vs the PT on 13 of 14 kit views (mirrorWall 21.0 -> 5.9) and steadies floors -8..-36 %, but raises offscreen +15-17 % and Sponza +7 % orbit std (W127) | med | S | experiment | D6063, D5961, W122, W127 | Find what flickers on offscreen / Sponza with it (untraced or length-capped rays, sky noise into the denoiser); then the maintainer's call on it as the RT default. |
 
 ### Probes
 
@@ -119,7 +120,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T54 | Path-traced ground truth for the ssr kits (moving, mirrors), then retune the hybrid thresholds against it | med | M | ready | HANDOFF tracked fixes (Q2), D52, D4301, D4402, D4802, D4701, D3513, D901, W37, W38 | Reuse the compare page's WebGPU tracer (W21 / W23) on the ssr kits; then sweep D52's cut-offs. |
 | T72 | Drop-in follow-ups (W84; W123 built `antialias`, `autoRefit`, `rebake`, `hitColor`): a `/react` entry for `useReflections` once R3F v10 leaves alpha; two calls W123 measured and left at today's output: `antialias: 'auto'` as the default (rest flicker / 5, d2 / 1.8, but orbit std x2.5 and rest drift x4.8 from TAA's lag and settle, +0.5 ms; D5980) and the drop-in `bake()`'s second bounce (rest +2-3 %, raw speckle +12.5 %; D5981) | med | M | waiting | W84, W123, D5980, D5981 | The `/react` entry waits on R3F v10 stable and the maintainer; the two defaults are the maintainer's call (numbers in `docs/research/w123/`). |
 | T74 | NRC hit shading (W86): opt-in once pmndrs/pathtracer publishes its hash cache + strict-indirect transport as a package and a `HitShading` injection exists; historyFrames >= 128 and a freeze option for the flicker rule; measure drift at training stride 8-64 first | med | L | waiting | W86, docs/research/w86 | Waiting on pathtracer packaging; probes stay the default. |
 

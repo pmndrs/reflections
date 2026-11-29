@@ -27,6 +27,8 @@ import { appliesText } from './bench/settingsDoc';
 import { EXTRA_VIEWS, NAMED_REGIONS, decodeRegions, encodeRegions, regionPixels, type Region } from './bench/regions';
 // X0 (W70): the experiment plan's metrics (../../shared/metrics/README.md) and its two procedural scenes
 import { METRIC_SCENES } from '../../shared/metrics/scenes';
+// W127 (T54): examples/ssr's kit scenes (`kit-<id>`), procedural, no files
+import { KIT_SCENES } from '../../shared/metrics/kitScenes';
 import { createMetrics, type Metrics } from '../../shared/metrics/run';
 import { Accumulator, fullMask, lumaOfRGBA, quadEnergy, speckleCount, speckleFlags } from '../../shared/metrics/stats';
 import { benchPTMetrics, type BenchPTMetrics } from '../../shared/metrics/bench';
@@ -80,6 +82,7 @@ async function main() {
   const have = new Set((await availableAssets()).map((a) => `${a.dir}/${a.file}`));
   const entries = SHOWCASE.filter((e) => have.has(`${e.asset}/${e.asset === 'Sponza' ? 'Sponza.gltf' : e.asset + '.glb'}`) && have.has(`hdri/${e.hdri}`));
   entries.push(...METRIC_SCENES.filter((e) => have.has(`hdri/${e.hdri}`))); // X0 (W70): procedural, the HDRI file only
+  entries.push(...KIT_SCENES); // W127 (T54): no files at all
   if (!entries.length) {
     statusEl.textContent = 'No showcase assets found. Run `pnpm assets`, then reload.';
     Object.assign(window, { __p: { entries: () => [], ready: true } });
@@ -572,9 +575,11 @@ async function main() {
         ours.renderMask!(camera);
         const md = read(ours.canvas);
         await ours.idle();
-        const mask: number[] = [];
-        for (let i = 0; i < W * H; i++) if (md[i * 4] > 127) mask.push(i);
+        const mask: number[] = [], reflective: number[] = [], band: number[] = [];
+        for (let i = 0; i < W * H; i++) { if (md[i * 4] > 127) mask.push(i); if (md[i * 4 + 1] > 127) reflective.push(i); if (md[i * 4 + 2] > 127) band.push(i); }
         sets.push({ name: 'glossy', px: mask });
+        // W127 (T54): roughness < 0.8, and the band 0.2..0.8: the px a roughness cut-off sweep moves between sources
+        if (entry.id.startsWith('kit-')) sets.push({ name: 'reflective', px: reflective }, { name: 'band', px: band });
       }
       for (const r of allRegions()) {
         if (r.pose && r.pose !== pose) continue;
@@ -1004,6 +1009,15 @@ async function main() {
           const px = regionPixels(r, W, H, lastImages && lastMeasure?.scene === entry.id && lastMeasure.pose === pose ? lastImages.ref : null);
           if (!px.length) continue;
           const mk = new Uint8Array(W * H); for (const i of px) mk[i] = 1; out[r.name] = mk;
+        }
+        // W127 (T54): kit scenes also report Measure's 'reflective' (r < 0.8) and 'band' (0.2 <= r < 0.8) px, where a
+        // roughness cut-off moves px between sources (the 'reflection' mask stops at the default threshold)
+        const x = await m();
+        if (entry.id.startsWith('kit-') && x.renderMask) {
+          x.renderMask(camera); const d = read(x.canvas); await x.idle();
+          const refl = new Uint8Array(W * H), band = new Uint8Array(W * H);
+          for (let i = 0; i < W * H; i++) { refl[i] = d[i * 4 + 1] > 127 ? 1 : 0; band[i] = d[i * 4 + 2] > 127 ? 1 : 0; }
+          out.reflective = refl; out.band = band;
         }
         return out;
       },
