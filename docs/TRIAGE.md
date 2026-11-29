@@ -32,7 +32,7 @@ Status values:
 
 ## Top 10, in order
 
-**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29.
+**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29. W120 (T20) done 2026-11-29: traced skinned / morphed meshes follow their pose (CPU refit, D5921); castShadow at traced hits is an option, off (it moves pixels, D5920); row deleted.
 
 **Status 2026-11-27 (0.1.0 published).** The Top 10 below is from 2026-11-13. Since then T1 and T53 are done (W85: `--only flicker`, the T53 scenes, baseline), T10 is settled: quadCopy stays off (2026-11-28, see the Settled list), and T58 is done (0.1.0 on npm as `latest`). 2026-11-28: the maintainer said to go with the lead's recommendations. Wave W102-W106: W102 (T22 done, T21 default off for flicker, T29 held), W103 (Babylon gap 50 -> 7/255, an example bug), W104 (T24 done, T55 mostly), W106 (T3 already built) merged 2026-11-29; W105 (T30) merged: option, off. W106 found T3 already built (W72) and the default (W76); row closed, the leftover is T76. W114 (T76) done 2026-11-29: the cone lost thin lights because its pyramid dropped rows at odd mip sizes; area-weighted now (D5801), row deleted. W107 (T14) merged 2026-11-29: lobe occlusion built, off by default (flicker +5 % on the wheel); T14 is a maintainer call. W108 (T23) done (oriented probe boxes; D5720-D5722). W109 (T41, T43) done: one probe walk for a lit material's radiance + irradiance (same pixels), the probe table packed and uploaded only on change (D5740, D5741); follow-ups T77 (the RT hit shading's copy) and T78 (the composite's two walks). Audit 2026-11-29: every row checked against main; T5 and T16 deleted (removed in W76), built-but-not-promoted options (T4, T12, T40, T42) are now `decide`, partly built rows trimmed (T7, T9, T11, T14, T18, T37), raytracer-era wording (T20, T45, T57).
 
@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** | T14, T17 | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T19, T32, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **low** | T19, T32, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -84,7 +84,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
 | T17 | Hit weight ignores AO and envMapIntensity: dark-AO or env-0 materials still show SSR / traced hits at full Fresnel | med | S | decide | D2800, D4511 | Put it on the Decisions page: one multiply behind a setting, default today's output. |
 | T19 | Traced hits read 1.10x on-screen brightness at 256 px probes; ssr-rt checks pin probeRes=128 | low | S | experiment | W31, HANDOFF quality experiments | Compare the hits' roughness-1 lookup at 128 vs 256 px on contact; unpin the checks once explained. |
-| T20 | RT scene coverage on @pmndrs/raytracer: skinned / morph meshes (`refit()` is top-level only, D5202), hit shadow casters ignore castShadow (`rayMasks` off by default) | low | M | ready | D5202, D5452, D2600, D3591, D2601 | Wire per-instance masks and a skinned-mesh rebuild path when a scene needs them. No kit scene does today. |
 
 ### Probes
 

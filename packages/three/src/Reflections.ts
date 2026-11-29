@@ -40,7 +40,8 @@ export interface ReflectionsOptions {
   /**
    * Ray-traced fallback for rays the screen cannot answer, through `@pmndrs/raytracer` and `@pmndrs/bvh` (optional peers: install both).
    * `true`: every visible mesh of the scene, a BVH built once at `create()` (static meshes; for moving
-   * ones use `reflections.trace.refit()` each frame). An array: only these objects. Default false.
+   * ones, and skinned or morphed ones (W120), call `reflections.trace.refit()` each frame after `scene.updateMatrixWorld()`).
+   * An array: only these objects. Default false.
    * Ray tracing degrades, with one console warning, to screen space + probes when it can't run: the package isn't
    * installed, or the device has too few storage buffers per shader stage for the traced pass (W89, D5451).
    */
