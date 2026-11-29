@@ -147,6 +147,7 @@ export class ReflectionsUpscaler {
     const r = upscalerRenderSize(size.x, size.y, this.ratio);
     this.renderWidth = r.width; this.renderHeight = r.height;
     this.target.setSize(r.width, r.height);
+    this.renderer.initRenderTarget(this.target); // a GPU texture now: hitColor 'final' copies it before the next composite
     this.velocity.setSize(r.width, r.height);
     if (this.ratio > 1) this.gbuffer.setSize(r.width, r.height);
     this.upscaler.configure({ displayWidth: size.x, displayHeight: size.y, renderWidth: r.width, renderHeight: r.height, path: 'temporal' });

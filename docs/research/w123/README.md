@@ -79,3 +79,19 @@ one probe), with no history reset. The automatic probe re-fits its box to the sc
 
 **Default: off** (opt-in by the brief). With it off nothing changes: quickstart default image vs before 0.075 / 255
 (run-to-run).
+
+## 4. `hitColor: 'current' | 'final' | 'lit'`
+
+`'final'` renders the composite linear into a target of its own (the upscaler's input when `antialias` runs, so no
+extra target there) and presents it with the renderer's tone mapping; the tracer copies it as last frame's image
+(`historySource`). Targets follow the G-buffer's size before the trace (a resize stays valid: 700 / 1100 px checks).
+
+- With the default hit re-shade (`hitShading: 'reshade'`, W44) a hit's specular is re-shaded from the probes, so
+  `'final'` moves only the diffuse share: quickstart `'final'` vs `'current'` 0.17 / 255 (0.6 % px > 4), `'final'` vs
+  `'lit'` 0.01 / 255. With the re-shade off the chrome knot's reflection in the floor carries its own reflections:
+  `'final'` vs `'lit'` 1.91 / 255 (4.4 % px > 12; with the upscaler 1.86 / 4.3 %).
+- Flicker (`flicker-hit.md`, two runs each): base current / final drift 0.074-0.076 / 0.074-0.075, rest 0.0341 /
+  0.0335, orbit std 0.168 / 0.167, d2 0.820 / 0.821, quad 0.3945 / 0.3942; rt=1 the same: no rise, no fall.
+- Cost at 1080p (ABAB, loaded machine): current 5.3-6.5 ms, final 5.2-6.7 ms: within the noise.
+
+**Default: `'current'`** (the package's). `'final'` doesn't raise flicker but barely shows with the re-shade on.

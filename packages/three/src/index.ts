@@ -56,7 +56,7 @@ export { HybridReflections, HYBRID_SOURCE, type HybridReflectionsOptions } from 
 // One-object setup: the G-buffer, SSR, probes, optional RT fallback and denoiser, hybrid composite, in a RenderPipeline.
 export {
   Reflections, createReflectionsRenderer,
-  type ReflectionsOptions, type ReflectionsDenoiserInfo, type ReflectionsAntialias, type ReflectionsRebakeOptions,
+  type ReflectionsOptions, type ReflectionsDenoiserInfo, type ReflectionsAntialias, type ReflectionsRebakeOptions, type ReflectionsHitColor,
 } from './Reflections';
 export { ReflectionsUpscaler, REFLECTIONS_UPSCALER_DEFAULTS, type ReflectionsUpscalerOptions } from './aa/ReflectionsUpscaler';
 // Named presets (W77): core's bundles ('default', 'performance') applied to a running pass + resolve.

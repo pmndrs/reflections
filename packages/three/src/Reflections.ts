@@ -12,6 +12,7 @@
 // Without a denoiser glossy reflections are one noisy sample per 2x2 quad; pass one (the options) for
 // a steady image.
 import * as THREE from 'three/webgpu';
+import { texture, vec4 } from 'three/tsl';
 import { reflectionsRequiredLimits, type ReflectionsPresetName, type SpecularInputs, type TemporalDenoiser } from '@pmndrs/reflections-core';
 import { ReflectionProbe, ReflectionProbes, type BakeOptions } from './probes/ReflectionProbes';
 import { reflectionProbes } from './probes/ReflectionProbesNode';
@@ -31,6 +32,7 @@ import { ReflectionsUpscaler, upscalerRenderSize, type ReflectionsUpscalerOption
 export type ReflectionsAntialias = 'auto' | 'upscaler' | 'off' | ReflectionsUpscalerOptions;
 
 let upscalerWarned = false;
+const _size = new THREE.Vector2();
 
 /** The perceptual roughness above which a pixel skips the trace (the denoiser gates at the same value). */
 export interface ReflectionsDenoiserInfo { roughnessThreshold: number }
@@ -105,7 +107,18 @@ export interface ReflectionsOptions {
    * hand (a material edit the watch can't see). Default false: probes are baked once (`bake()` again after a change).
    */
   rebake?: boolean | ReflectionsRebakeOptions;
+  /**
+   * W123 (T72): what a screen-space hit reads as the reflected colour. `'current'` (default, FFX): this frame's scene colour
+   * without reflections, so a mirror seen in a mirror is black. `'final'`: last frame's final image (the composite, linear),
+   * reprojected (D69, D1002): reflections in reflections, one bounce deeper each frame, one frame late, can ghost; what
+   * the example pages use. `'lit'`: last frame's G-buffer lit image (three's lighting with its specular IBL, no SSR). Also a
+   * property (`reflections.hitColor`).
+   */
+  hitColor?: ReflectionsHitColor;
 }
+
+/** {@link ReflectionsOptions.hitColor}. */
+export type ReflectionsHitColor = 'current' | 'final' | 'lit';
 
 /** W123: {@link ReflectionsOptions.rebake} in object form. */
 export interface ReflectionsRebakeOptions {
@@ -241,6 +254,8 @@ export class Reflections {
     const antialias = aaModule ? await ReflectionsUpscaler.create(renderer, ssr.gbuffer, aaModule, aaOptions!) : null;
     const self = new Reflections(renderer, scene, ssr, hybrid, new THREE.RenderPipeline(renderer), probes, ownsProbes, probeResolution, bounds, trace, antialias);
     self.autoRefit = options.autoRefit ?? true;
+    self.gbufferFollows = gbufferOptions?.width === undefined || gbufferOptions?.height === undefined;
+    if (options.hitColor && options.hitColor !== 'current') self.hitColor = options.hitColor;
     if (options.rebake) {
       self.rebakeOptions = options.rebake === true ? {} : options.rebake;
       if (self.rebakeOptions.watch !== false) self.sceneChanged(); // the state the bake saw
@@ -384,7 +399,7 @@ export class Reflections {
     this.hybrid.rebuild();
     this.pipeline.outputNode = this.hybrid.composite().final;
     // with the upscaler the composite stays linear (its input); the present after it tone-maps
-    this.pipeline.outputColorTransform = !this.antialias;
+    this.pipeline.outputColorTransform = !this.antialias && !this.finalTarget;
     this.pipeline.needsUpdate = true;
     this.resetHistory();
   }
@@ -410,22 +425,63 @@ export class Reflections {
     if (refit) this.trace!.refit();
     if (probes) this.updateProbes();
     const aa = this.antialias;
-    if (!aa) {
+    // the composite renders linear into a target when something reads it after: the upscaler, or last frame's final
+    // image as the hit colour ('final'); else straight to the output with the renderer's tone mapping
+    const linear = aa ? aa.target : this.finalTarget;
+    if (!linear) {
       this.ssr.render(this.scene, camera, options);
       this.hybrid.update();
       this.pipeline.render();
       return;
     }
-    // the canvas (or target) size moved: the upscaler's targets follow (and the G-buffer above ratio 1)
-    if (aa.fit() && aa.ratio > 1) { this.ssr.resetHistory(); this.hybrid.resetHistory(); }
-    const jitter = aa.begin(camera);
-    try { this.ssr.render(this.scene, camera, jitter); } finally { aa.end(camera); }
+    // the canvas (or target) size moved: the upscaler's targets follow (and the G-buffer above ratio 1); the 'final'
+    // target takes the size the G-buffer is about to render at (the trace copies it before the G-buffer render)
+    if (aa?.fit() && aa.ratio > 1) { this.ssr.resetHistory(); this.hybrid.resetHistory(); }
+    if (!aa) {
+      const size = this.gbufferFollows ? this.renderer.getDrawingBufferSize(_size) : _size.set(this.ssr.gbuffer.width, this.ssr.gbuffer.height);
+      if (size.x !== linear.width || size.y !== linear.height) { linear.setSize(size.x, size.y); this.renderer.initRenderTarget(linear); }
+    }
+    const jitter = aa ? aa.begin(camera) : options;
+    try { this.ssr.render(this.scene, camera, jitter); } finally { aa?.end(camera); }
     this.hybrid.update();
     const output = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(aa.target);
+    this.renderer.setRenderTarget(linear);
     this.pipeline.render();
-    aa.resolve(camera, output);
+    if (aa) aa.resolve(camera, output);
+    else { this.renderer.setRenderTarget(output); this.present!.render(); }
     this.renderer.setRenderTarget(output);
+  }
+
+  // ---- W123 (T72): hit colour -----------------------------------------------------------------------------------------
+  /** The composite's linear image when `hitColor` is 'final' without the upscaler (last frame's, for the next trace). */
+  private finalTarget: THREE.RenderTarget | null = null;
+  /** `finalTarget` -> the output, with the renderer's tone mapping and output colour space. */
+  private present: THREE.RenderPipeline | null = null;
+  private hitColorMode: ReflectionsHitColor = 'current';
+  /** The G-buffer follows the drawing buffer's size (no fixed `gbufferOptions` size). */
+  private gbufferFollows = true;
+
+  /** What a screen-space hit reads (option `hitColor`); see {@link ReflectionsHitColor}. Resets the history. */
+  get hitColor(): ReflectionsHitColor { return this.hitColorMode; }
+  set hitColor(mode: ReflectionsHitColor) {
+    this.hitColorMode = mode;
+    this.ssr.settings.hitColor = mode === 'current' ? 'current' : 'history';
+    const own = mode === 'final' && !this.antialias;
+    if (own && !this.finalTarget) {
+      this.finalTarget = new THREE.RenderTarget(this.ssr.gbuffer.width, this.ssr.gbuffer.height, { type: THREE.HalfFloatType, depthBuffer: false });
+      this.finalTarget.texture.name = 'Reflections final (hit colour)';
+      this.renderer.initRenderTarget(this.finalTarget);
+      this.present = new THREE.RenderPipeline(this.renderer);
+      this.present.outputNode = vec4((texture(this.finalTarget.texture) as unknown as { rgb: unknown }).rgb as never, 1);
+    } else if (!own && this.finalTarget) {
+      this.finalTarget.dispose(); this.finalTarget = null;
+      this.present!.dispose(); this.present = null;
+    }
+    // 'final': last frame's linear composite (the upscaler's input when it runs, else finalTarget); 'lit': the G-buffer's
+    this.ssr.historySource = mode !== 'final' ? null : (this.antialias?.target ?? this.finalTarget)!.texture;
+    this.pipeline.outputColorTransform = !this.antialias && !this.finalTarget;
+    this.pipeline.needsUpdate = true;
+    this.resetHistory();
   }
 
   dispose() {
@@ -434,6 +490,8 @@ export class Reflections {
     this.ssr.dispose();
     this.trace?.provider.destroy();
     this.antialias?.dispose();
+    this.finalTarget?.dispose();
+    this.present?.dispose();
     if (this.probes) {
       this.scene.environmentNode = null;
       if (this.ownsProbes) { this.scene.remove(this.probes); this.probes.dispose(); }

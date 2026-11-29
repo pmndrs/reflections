@@ -4268,6 +4268,33 @@ async function quickstartRebakeChecks(pages) {
   console.log(`  (info) one probe capture (256 px, one bounce): ${s3.lastMs.toFixed(2)} ms CPU; the watch at rest ${s2.watchMs.toFixed(3)} ms`);
 }
 
+/**
+ * W123 (T72): `Reflections` `hitColor`. 'lit' and 'final' (last frame's composite: a target of its own, or the upscaler's
+ * input with `antialias`) render with no GPU errors and keep the rest-flicker bound; a canvas resize with 'final' stays valid.
+ * 'final' really reads the composite: with the hits' re-shade off (`hitShading: 'off'`, so a hit shows its source colour
+ * whole) the chrome knot's reflection in the floor carries its own reflections, which 'lit' (three's lighting) lacks. With
+ * the default re-shade a hit's specular is re-shaded from the probes and 'final' moves only the diffuse share (tiny here).
+ */
+async function quickstartHitColorChecks(pages) {
+  const NO_RESHADE = "(async () => { const P = window.__p; P.reflections.ssr.settings.hitShading = 'off'; P.reflections.resetHistory(); return P.shot(40); })()";
+  for (const [aa, label] of [['', ''], ['&aa=upscaler', ' + antialias upscaler']]) {
+    const lit = await dropInChecks(pages, `examples/quickstart hitColor lit${label}`, `/quickstart/?manual&hit=lit${aa}`);
+    const L = await lit.p.T(NO_RESHADE);
+    const fin = await dropInChecks(pages, `examples/quickstart hitColor final${label}`, `/quickstart/?manual&hit=final${aa}`);
+    const info = await fin.p.T('window.__p.info()');
+    const before = results.logs.length;
+    await fin.p.T("(async () => { const c = document.querySelector('#view'); c.style.maxWidth = 'none'; c.style.width = '700px'; await window.__p.shot(3); c.style.width = '1100px'; await window.__p.shot(3); c.style.width = ''; c.style.maxWidth = ''; return window.__p.shot(3); })()");
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    check(`examples/quickstart hitColor final${label}: canvas resizes (700 / 1100 px wide) render with no GPU errors`, errs.length === 0, errs.slice(0, 2).join(' | '));
+    const F = await fin.p.T(NO_RESHADE);
+    savePng(`examples-quickstart-hitColor-final${aa ? '-aa' : ''}-noreshade.png`, F);
+    const d = await fin.p.T(`(${DROP_IN_DIFF})(${JSON.stringify(F)}, ${JSON.stringify(L)})`);
+    check(`examples/quickstart hitColor final${label}: hits read last frame's composite (re-shade off: reflections in reflections, unlike 'lit')`,
+      info.hitColor === 'final' && d.regionMean > 0.4 && d.regionOver > 0.005,
+      `hitColor ${info.hitColor}; |final - lit| ${d.regionMean.toFixed(3)} / 255 (${(d.regionOver * 100).toFixed(2)} % px over 12)`);
+  }
+}
+
 async function dropInChecks(pages, name, url, { frames = 30, maxFlicker = 0.5 } = {}) {
   console.log(`${name}:`);
   const slug = name.replace(/[^a-z0-9]+/gi, '-');
@@ -4708,6 +4735,7 @@ async function main() {
       await quickstartAAChecks(pages); // W123 (T72): the drop-in's antialias option
       await quickstartRefitChecks(pages); // W123 (T72): the drop-in refits the BVH to moving meshes (autoRefit)
       await quickstartRebakeChecks(pages); // W123 (T72): the drop-in re-captures its probe when the scene changes (rebake)
+      await quickstartHitColorChecks(pages); // W123 (T72): the drop-in's hitColor ('final': reflections in reflections)
       // W89 (D5450 / D5451): ray tracing on a renderer built without reflectionsRequiredLimits (WebGPU's default 8 storage buffers per
       // stage). The default provider (packed scene copy) fits: RT runs. A provider that binds one more (split) does not: RT turns
       // itself off with one console warning, SSR + probes go on (no validation error, no black frame).
