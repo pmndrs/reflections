@@ -27,6 +27,11 @@
 //  - sample direction (W78, optional, D5140): denoiser-core's `SpecularInputs.direction` with each
 //    sample's pdf in .a, for denoisers that weight samples by BRDF / pdf (FFX: `brdfWeights`). The
 //    tracer writes it (core `options.sampleDirection`); the seam passes `signal.direction` as is.
+//  - signal compression (W116, T81, D5840): FFX's prefilter weighs neighbours by exp(-0.6 |avg -
+//    radiance|) in absolute radiance, so a reflection several units bright is filtered toward its
+//    dark 8x8 average (a 16x brighter strip reflected x1.2 brighter at r 0.05). With
+//    `signalCompression` k > 0 the seam hands the denoiser c / (1 + k max(c)) and inverts its output,
+//    c / (1 - k max(c)), into its own target: every value the denoiser sees is below 1 / k.
 import type { FrameInputs } from '../frame/contract';
 import { RT_SOURCE } from '../trace/shaders';
 
@@ -103,7 +108,29 @@ export interface ReflectionDenoiseSeamOptions {
   roughness?: 'perceptual' | 'alpha';
   /** Also time the guides pass (needs 'timestamp-query'); see `readTimings()`. Default false. */
   timestamps?: boolean;
+  /**
+   * W116 (T81, D5840): range compression of the radiance the denoiser filters, c / (1 + k max(c)) in
+   * and its inverse out (0 = the signal as is). See {@link ReflectionDenoiseSeam.signalCompression}.
+   * Default {@link DEFAULT_DENOISE_SIGNAL_COMPRESSION}.
+   */
+  signalCompression?: number;
+  /**
+   * W116 (T81, D5840): the radiance the denoiser filters is scaled by this (before the compression)
+   * and its output divided by it. See {@link ReflectionDenoiseSeam.signalScale}. Default
+   * {@link DEFAULT_DENOISE_SIGNAL_SCALE}.
+   */
+  signalScale?: number;
 }
+
+/** W116 (T81, D5840): the seam's default `signalScale` (1: the signal as is). */
+export const DEFAULT_DENOISE_SIGNAL_SCALE = 1;
+
+/**
+ * W116 (T81, D5840): the seam's default `signalCompression`. FFX's denoiser weighs samples by
+ * absolute radiance differences, so a bright reflection read as an outlier and was filtered away
+ * (r 0.05: a 16x brighter strip reflected x1.2 brighter).
+ */
+export const DEFAULT_DENOISE_SIGNAL_COMPRESSION = 0;
 
 /**
  * Maps one frame of the contract onto the denoiser's guides and runs it. Call `dispatch` after the
@@ -123,6 +150,19 @@ export interface ReflectionDenoiseSeam {
    * caller is passed as is.
    */
   dispatch(frame: FrameInputs, signal: SpecularInputs, sources?: DenoiseHitSources | null): GPUTexture;
+  /**
+   * W116 (D5840): the denoiser filters c / (1 + k max(c)) and the seam inverts its output (k = this;
+   * 0 = the signal as is, no extra passes). Changing it resets the denoiser's history (it is kept in
+   * the compressed space).
+   */
+  signalCompression: number;
+  /**
+   * W116 (D5840): the denoiser filters the radiance times this (> 0; 1 = as is) and the seam divides
+   * its output by it. FFX's constants are absolute (a 0.5 floor in its temporal variance, exp(-0.6 x
+   * radiance difference) in its prefilter), so this sets what radiance its tuning treats as bright.
+   * Changing it resets the denoiser's history.
+   */
+  signalScale: number;
   resetHistory(): void;
   destroy(): void;
 }
@@ -171,6 +211,28 @@ const HIT_SOURCE_WGSL = /* wgsl */ `
   if (rt == ${RT_SOURCE.onScreenHit}u) { s = ${HIT_SOURCE.screen}.0; }
   if (rt == ${RT_SOURCE.tracedMiss}u) { s = ${HIT_SOURCE.miss}.0; }
   textureStore(oSource, id.xy, vec4f(s, 0.0, 0.0, 0.0));
+}
+`;
+
+// W116 (D5840): the signal transform around the denoiser. mode 0 (into the denoiser): x = s c, x / (1 + k max(x));
+// mode 1 (its output back): c / (s (1 - k max(c))), with k max(c) held below 1 - 2^-10 (rgba16float's step near 1).
+const COMPRESS_WGSL = /* wgsl */ `
+struct U { size: vec2u, mode: u32, k: f32, scale: f32, _p0: f32, _p1: f32, _p2: f32 };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var tIn: texture_2d<f32>;
+@group(0) @binding(2) var oOut: texture_storage_2d<rgba16float, write>;
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= u.size)) { return; }
+  let c = textureLoad(tIn, id.xy, 0);
+  var f: f32;
+  if (u.mode == 0u) {
+    let x = c.rgb * u.scale;
+    f = u.scale / (1.0 + u.k * max(max(max(x.r, x.g), x.b), 0.0));
+  } else {
+    let m = max(max(max(c.r, c.g), c.b), 0.0);
+    f = 1.0 / (u.scale * (1.0 - min(u.k * m, 1.0 - 1.0 / 1024.0)));
+  }
+  textureStore(oOut, id.xy, vec4f(c.rgb * f, c.a));
 }
 `;
 
@@ -247,6 +309,56 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
   };
   const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
 
+  // W116 (D5840): the compression passes, made on first use
+  let compression = Math.max(0, options.signalCompression ?? DEFAULT_DENOISE_SIGNAL_COMPRESSION);
+  let scale = options.signalScale ?? DEFAULT_DENOISE_SIGNAL_SCALE;
+  if (!(scale > 0)) scale = 1;
+  const transformed = () => compression > 0 || scale !== 1;
+  let comp: { pipeline: GPUComputePipeline; layout: GPUBindGroupLayout; uniforms: [GPUBuffer, GPUBuffer]; into: GPUTexture | null; back: GPUTexture | null } | null = null;
+  const compress = (enc: GPUCommandEncoder, mode: 0 | 1, input: GPUTexture): GPUTexture => {
+    if (!comp) {
+      const l = device.createBindGroupLayout({
+        label: 'denoise seam compression',
+        entries: [
+          { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+          { binding: 1, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+          { binding: 2, visibility: C, storageTexture: { access: 'write-only', format: 'rgba16float' } },
+        ],
+      });
+      const buf = () => device.createBuffer({ label: 'denoise seam compression', size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      comp = {
+        layout: l,
+        pipeline: device.createComputePipeline({
+          label: 'denoise seam compression', layout: device.createPipelineLayout({ bindGroupLayouts: [l] }),
+          compute: { module: device.createShaderModule({ label: 'denoise seam compression', code: COMPRESS_WGSL }), entryPoint: 'main' },
+        }),
+        uniforms: [buf(), buf()], into: null, back: null,
+      };
+    }
+    const key = mode === 0 ? 'into' : 'back';
+    let out = comp[key];
+    if (!out || out.width !== width || out.height !== height) {
+      out?.destroy();
+      out = comp[key] = device.createTexture({ label: `denoise seam ${mode === 0 ? 'compressed signal' : 'denoised (expanded)'}`, size: [width, height], format: 'rgba16float', usage });
+    }
+    const ub = new ArrayBuffer(32);
+    new Uint32Array(ub, 0, 3).set([width, height, mode]); new Float32Array(ub, 12, 2).set([compression, scale]);
+    device.queue.writeBuffer(comp.uniforms[mode], 0, ub);
+    const pass = enc.beginComputePass({ label: 'denoise seam compression' });
+    pass.setPipeline(comp.pipeline);
+    pass.setBindGroup(0, device.createBindGroup({
+      layout: comp.layout,
+      entries: [
+        { binding: 0, resource: { buffer: comp.uniforms[mode] } },
+        { binding: 1, resource: input.createView() },
+        { binding: 2, resource: out.createView() },
+      ],
+    }));
+    pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
+    pass.end();
+    return out;
+  };
+
   const ensure = (w: number, h: number) => {
     if (w === width && h === height && motion) return;
     for (const t of [motion, roughness, normal]) t?.destroy();
@@ -294,6 +406,7 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
       pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
       pass.end();
       lastSource = sources && !signal.hitSource ? buildHitSource(enc, sources) : null;
+      const radiance = transformed() ? compress(enc, 0, signal.radiance) : signal.radiance;
       device.queue.submit([enc.finish()]);
       guides = {
         depth: frame.textures.depth,
@@ -302,7 +415,27 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
         roughness: roughness!,
         albedo: frame.textures.albedo,
       };
-      return denoiser.dispatch(lastSource ? { ...signal, hitSource: lastSource } : signal, guides, frame.camera);
+      const inputs = { ...signal, radiance, ...(lastSource ? { hitSource: lastSource } : {}) };
+      const out = denoiser.dispatch(inputs, guides, frame.camera);
+      if (!transformed()) return out;
+      const back = device.createCommandEncoder({ label: 'denoise seam expand' });
+      const expanded = compress(back, 1, out);
+      device.queue.submit([back.finish()]);
+      return expanded;
+    },
+    get signalCompression() { return compression; },
+    set signalCompression(k: number) {
+      const v = Math.max(0, Number.isFinite(k) ? k : 0);
+      if (v === compression) return;
+      compression = v;
+      denoiser.resetHistory();
+    },
+    get signalScale() { return scale; },
+    set signalScale(s: number) {
+      const v = s > 0 && Number.isFinite(s) ? s : 1;
+      if (v === scale) return;
+      scale = v;
+      denoiser.resetHistory();
     },
     resetHistory() { denoiser.resetHistory(); },
     destroy() {
@@ -310,6 +443,7 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
       motion = roughness = normal = null;
       uniforms.destroy();
       if (source) { source.out?.destroy(); source.none.destroy(); source.uniforms.destroy(); source = null; }
+      if (comp) { comp.into?.destroy(); comp.back?.destroy(); for (const b of comp.uniforms) b.destroy(); comp = null; }
       lastSource = null;
     },
   };
