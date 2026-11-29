@@ -24,5 +24,5 @@ export { PixiProbeSet, type HemisphereColors, type PixiProbe, type PixiProbeSetO
 
 // Screen-space reflections, the composite Filter, and the all-in-one Sprite.
 export { ScreenSpaceReflections, type ScreenSpaceReflectionsOptions } from './ScreenSpaceReflections';
-export { ReflectionsFilter, REFLECTION_VIEWS, type ReflectionsFilterOptions, type ReflectionsFilterSources, type ReflectionViewName } from './ReflectionsFilter';
+export { ReflectionsFilter, REFLECTION_VIEWS, type ReflectionsFilterOptions, type ReflectionsFilterSources, type ReflectionsFresnel, type ReflectionViewName } from './ReflectionsFilter';
 export { ReflectionsView, type ReflectionsViewOptions } from './ReflectionsView';

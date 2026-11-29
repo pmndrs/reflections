@@ -4000,6 +4000,13 @@ async function pixi3dChecks(pages) {
         const c = ps.composite[k], aa = ps.composite[`${k}AA`];
         console.log(`  pixi3d probe sky, composite ${label} (${c.glossyPx} glossy px, 0-255): black sky -> sky mean ${c.mean.toFixed(2)} / p99 ${c.p99} / max ${c.max}; ${c.changedPx} px change >= 2 (mean ${c.changedMean.toFixed(2)}, p99 ${c.changedP99}); A/A mean ${aa.mean.toFixed(3)} / p99 ${aa.p99} / max ${aa.max}`);
       }
+      // W125 (T51, D6020): env-only composite vs pixi-3d rendering its own environment specular (Babylon's iblCompare)
+      const ic = await p.T('window.__p.iblCompare()');
+      const fmtIbl = (g) => `${g.pixels} px: before mean ${g.before.mean} p99 ${g.before.p99} signed ${g.before.signed} -> after mean ${g.after.mean} p99 ${g.after.p99} signed ${g.after.signed}`;
+      console.log(`  pixi3d env-only composite vs pixi-3d's own environment specular (/255, fresnel 'split-sum' -> 'pixi3d'): ${Object.entries(ic).map(([k, g]) => `${k} ${fmtIbl(g)}`).join('; ')}`);
+      check("pixi3d: env-only composite close to pixi-3d's own environment specular (iblCompare)",
+        ic.geometry.pixels > 10000 && ic.geometry.after.mean <= ic.geometry.before.mean && ic.geometry.after.mean < 2,
+        `geometry mean ${ic.geometry.before.mean} -> ${ic.geometry.after.mean}, p99 ${ic.geometry.before.p99} -> ${ic.geometry.after.p99} (/255)`);
       const mc = await p.T('window.__p.motionCheck()');
       const err = Object.fromEntries(mc.rows.map((r) => [r.scale, r.meanError]));
       check('pixi3d: motion reprojects with motionVectorScale [1, 1]', mc.best === '1,1' && err['1,1'] < 0.5 * err['0,0'],

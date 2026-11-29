@@ -2,11 +2,12 @@
 // display object that shows the view (a ReflectionsView does it for you, ./ReflectionsView.ts), and
 // pixi runs it like a blur or a colour matrix, alongside the user's other filters.
 //
-//   final = lit + amount * (F0 * A + B) * radiance        (geometry pixels; the sky passes through)
+//   final = lit + amount * (k_S * A + B) * radiance        (geometry pixels; the sky passes through)
 //
 // `lit` is the view's colour (pixi-3d with REFLECTIONS_SCENE_COLOR_BIT: no environment specular), `radiance` core's lerp(probes / environment,
-// SSR hit, confidence) (./ScreenSpaceReflections.ts), F0 = mix(0.04, albedo, metalness), and (A, B)
-// the split-sum environment BRDF. pixi-3d's BRDF table isn't reachable from a Filter, so the filter
+// SSR hit, confidence) (./ScreenSpaceReflections.ts), F0 = mix(0.04, albedo, metalness), k_S pixi-3d's
+// roughness-aware Fresnel F0 + (max(1 - roughness, F0) - F0) (1 - N.V)^5 (its iblBit; `fresnel:
+// 'split-sum'` takes F0, D6020), and (A, B) the split-sum environment BRDF. pixi-3d's BRDF table isn't reachable from a Filter, so the filter
 // uses core's `splitSumDFG` in pixi-3d's own form (separable Schlick-GGX, k = alpha / 2, what its
 // `generateBrdfLut` integrates and REFLECTIONS_SCENE_COLOR_BIT subtracts with), a WGSL const table on
 // a 32 x 32 grid (D2004). The result is exposed, tone-mapped (ACES fit) and
@@ -50,6 +51,7 @@ struct CompositeUniforms {
   uAmount: f32,
   uExposure: f32,
   uTonemap: f32,
+  uFresnel: f32,
 };
 @group(0) @binding(0) var<uniform> gfu: GlobalFilterUniforms;
 @group(0) @binding(1) var uTexture: texture_2d<f32>;
@@ -99,8 +101,14 @@ fn mainFragment(@location(0) uv: vec2<f32>, @location(1) local: vec2<f32>) -> @l
   let geometry = mo.w > 0.5;
   let roughness = nr.w;
   let F0 = mix(vec3f(0.04), mat.rgb, mat.a);
-  let ab = splitSumDFG(mo.z, roughness);
-  let weight = F0 * ab.x + ab.y;
+  // pixi-3d floors the shading roughness at 0.045 (pbrMaterialBit); the G-buffer holds the material's own
+  let rW = select(roughness, max(roughness, 0.045), compositeUniforms.uFresnel > 0.5);
+  let ab = splitSumDFG(mo.z, rW);
+  // pixi-3d's iblBit scales the table's x by a roughness-aware Fresnel, k_S = F0 + (max(1 - roughness, F0) - F0) * fc5
+  // (Fdez-Aguera 2019, its spherical-Gaussian Schlick), not by F0: 'pixi3d' (uFresnel 1) adds back what it would have
+  let fc5 = exp2((-5.55473 * mo.z - 6.98316) * mo.z);
+  let kS = select(F0, F0 + (max(vec3f(1.0 - rW), F0) - F0) * fc5, compositeUniforms.uFresnel > 0.5);
+  let weight = kS * ab.x + ab.y;
   let reflection = select(vec3f(0.0), weight * refl.rgb * compositeUniforms.uAmount, geometry);
   var c = lit + reflection;
   var hdr = true;
@@ -143,7 +151,16 @@ export interface ReflectionsFilterOptions {
   exposure?: number;
   /** ACES tone mapping (off: clamp). Default true. */
   toneMapping?: boolean;
+  /**
+   * The Fresnel the split-sum table's scale term takes (W125, D6020). 'pixi3d' (default): pixi-3d's own
+   * roughness-aware `k_S` (iblBit, Fdez-Aguera 2019), so the composite adds back the term
+   * REFLECTIONS_SCENE_COLOR_BIT took out. 'split-sum': plain `F0 * A + B` (the filter before W125).
+   */
+  fresnel?: ReflectionsFresnel;
 }
+
+/** The Fresnel of the composite's split-sum weight (see `ReflectionsFilterOptions.fresnel`). */
+export type ReflectionsFresnel = 'pixi3d' | 'split-sum';
 
 export class ReflectionsFilter extends Filter {
   constructor(sources: ReflectionsFilterSources, options: ReflectionsFilterOptions = {}) {
@@ -159,6 +176,7 @@ export class ReflectionsFilter extends Filter {
           uAmount: { value: options.amount ?? 1, type: 'f32' },
           uExposure: { value: options.exposure ?? 1, type: 'f32' },
           uTonemap: { value: options.toneMapping === false ? 0 : 1, type: 'f32' },
+          uFresnel: { value: options.fresnel === 'split-sum' ? 0 : 1, type: 'f32' },
         },
         ...ReflectionsFilter.textureResources(sources),
       },
@@ -182,7 +200,7 @@ export class ReflectionsFilter extends Filter {
     Object.assign(this.resources, ReflectionsFilter.textureResources(sources));
   }
 
-  private get u() { return this.resources.compositeUniforms.uniforms as { uView: number; uAmount: number; uExposure: number; uTonemap: number }; }
+  private get u() { return this.resources.compositeUniforms.uniforms as { uView: number; uAmount: number; uExposure: number; uTonemap: number; uFresnel: number }; }
 
   get view(): ReflectionViewName { return REFLECTION_VIEWS[Math.round(this.u.uView)] ?? 'final'; }
   set view(v: ReflectionViewName) {
@@ -196,4 +214,6 @@ export class ReflectionsFilter extends Filter {
   set exposure(v: number) { this.u.uExposure = v; }
   get toneMapping() { return this.u.uTonemap > 0.5; }
   set toneMapping(on: boolean) { this.u.uTonemap = on ? 1 : 0; }
+  get fresnel(): ReflectionsFresnel { return this.u.uFresnel > 0.5 ? 'pixi3d' : 'split-sum'; }
+  set fresnel(f: ReflectionsFresnel) { this.u.uFresnel = f === 'split-sum' ? 0 : 1; }
 }

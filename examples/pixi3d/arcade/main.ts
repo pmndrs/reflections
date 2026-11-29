@@ -153,8 +153,11 @@ async function main() {
   sun.lookAt({ x: 0, y: 0, z: -2 });
   view3d.root.addChild(sun);
 
+  // every mesh with its options, for `iblCompare` (the same material without the scene-colour bit)
+  const meshes: { mesh: Mesh3D; options: Material3DOptions }[] = [];
   const mesh = (geometry: Geometry3D, material: Material3DOptions, position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]) => {
     const m = new Mesh3D({ geometry, material: reflectiveMaterial(material) });
+    meshes.push({ mesh: m, options: material });
     m.position.set(...position);
     m.rotation.set(...rotation);
     view3d.root.addChild(m);
@@ -683,6 +686,67 @@ async function main() {
     return { pixels: n, best: best.scale, rows };
   }
 
+  /**
+   * W125 (T51, D2004, D6020): the composite against pixi-3d's own environment specular (Babylon's
+   * `iblCompare` analogue). SSR and probes off, so core's radiance is the environment slot (the view's
+   * Hemisphere, `captureHemisphere`), and
+   *   ours    = lit (REFLECTIONS_SCENE_COLOR_BIT) + weight x radiance (view 'final'), with the filter's
+   *             `fresnel` 'pixi3d' (after) and 'split-sum' (before);
+   *   theirs  = pixi-3d's own render (every mesh on the same Material3D options without the bit, view 'lit').
+   * Per-pixel max-channel abs difference of the shown image (8-bit, the inset and HUD hidden), mean / p99
+   * and the signed luminance mean (ours - theirs), over the geometry and per material group.
+   */
+  async function iblCompare() {
+    stopLoop();
+    const saved = { ssr: view.ssrEnabled, probes: probes.enabled, view: view.debugView, fresnel: view.composite.fresnel };
+    const overlays = [inset, insetBorder, insetLabel, hud];
+    for (const o of overlays) o.visible = false;
+    view.ssrEnabled = false; probes.enabled = false;
+    const grab = async () => {
+      frame(); await idle(); frame(); await idle();
+      const bmp = await createImageBitmap(app.canvas as HTMLCanvasElement);
+      const c2 = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c2.getContext('2d')!;
+      g.drawImage(bmp, 0, 0); bmp.close();
+      return g.getImageData(0, 0, c2.width, c2.height).data;
+    };
+    view.debugView = 'final';
+    view.composite.fresnel = 'pixi3d';
+    const after = await grab();
+    const nr = await readTexture(view.targets.normal.gpu), mat = await readTexture(view.targets.material.gpu), mo = await readTexture(view.targets.motion.gpu);
+    view.composite.fresnel = 'split-sum';
+    const before = await grab();
+    const reflective = meshes.map(({ mesh: m }) => m.material);
+    for (const { mesh: m, options } of meshes) m.material = new Material3D(options);
+    view.debugView = 'lit';
+    const theirs = await grab();
+    meshes.forEach(({ mesh: m }, i) => { const plain = m.material; m.material = reflective[i]; plain.destroy(); });
+    view.debugView = saved.view; view.composite.fresnel = saved.fresnel;
+    view.ssrEnabled = saved.ssr; probes.enabled = saved.probes;
+    for (const o of overlays) o.visible = true;
+    view.resetHistory();
+    frame(); await idle();
+    const w = view.pixelWidth, h = view.pixelHeight;
+    const groups = { geometry: [] as number[], glossyFloor: [] as number[], metal: [] as number[], dielectric: [] as number[] };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (mo.data[i * 4 + 3] < 0.5) continue;
+      const r = nr.data[i * 4 + 3], metal = mat.data[i * 4 + 3];
+      groups.geometry.push(i);
+      if (metal > 0.5) groups.metal.push(i); else if (r < 0.1) groups.glossyFloor.push(i); else groups.dielectric.push(i);
+    }
+    const stat = (img: Uint8ClampedArray, px: number[]) => {
+      if (!px.length) return { mean: NaN, p99: NaN, signed: NaN };
+      const d = px.map((i) => Math.max(Math.abs(img[i * 4] - theirs[i * 4]), Math.abs(img[i * 4 + 1] - theirs[i * 4 + 1]), Math.abs(img[i * 4 + 2] - theirs[i * 4 + 2])));
+      const sg = px.reduce((acc, i) => acc + 0.2126 * (img[i * 4] - theirs[i * 4]) + 0.7152 * (img[i * 4 + 1] - theirs[i * 4 + 1]) + 0.0722 * (img[i * 4 + 2] - theirs[i * 4 + 2]), 0);
+      const sorted = [...d].sort((a, b) => a - b);
+      return { mean: Number((d.reduce((a, b) => a + b, 0) / d.length).toFixed(3)), p99: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))], signed: Number((sg / px.length).toFixed(3)) };
+    };
+    const out: Record<string, unknown> = {};
+    for (const [k, px] of Object.entries(groups)) out[k] = { pixels: px.length, before: stat(before, px), after: stat(after, px) };
+    return out;
+  }
+
   Object.assign(window, {
     __p: {
       app, renderer, view3d, view, probes, camera, orbit, gpuErrors, views: REFLECTION_VIEWS, depthPass, motionPass, gbufferPass,
@@ -707,7 +771,7 @@ async function main() {
         const med = (arr: number[]) => { const s = [...arr].sort((x, y) => x - y); return s[s.length >> 1]; };
         return Object.fromEntries(Object.entries(per).map(([key, v]) => [key, Number(med(v).toFixed(4))]));
       },
-      stats, orientation, motionCheck, cameraCheck, sceneColorCheck, probeSkyCheck,
+      stats, orientation, motionCheck, cameraCheck, sceneColorCheck, probeSkyCheck, iblCompare,
     },
   });
 }
