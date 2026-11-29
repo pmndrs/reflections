@@ -219,10 +219,11 @@ function pmremMaxLod(env: THREE.Texture): number {
 }
 
 /**
- * W122 (T25): the roughness to hand PMREMNode (which maps it with r187's `maxLod r (2 - r)`) so it samples the mip
+ * W122 (T25), built on first use: the roughness to hand PMREMNode (which maps it with r187's `maxLod r (2 - r)`) so it samples the mip
  * core's 'alpha' lod mapping picks for `r` (pr_lodAlpha, D101): linear in r^2 between the two sharp mips below r 0.3.
  */
-const missEnvironmentLevel: N = wgslFn(`fn missEnvironmentLevel(r: f32, maxLod: f32) -> f32 {
+let missEnvironmentLevelFn: N = null;
+const missEnvironmentLevel = (args: N): N => (missEnvironmentLevelFn ??= wgslFn(`fn missEnvironmentLevel(r: f32, maxLod: f32) -> f32 {
   let m = max(maxLod, 1.0);
   let l = min(floor(m * r * (2.0 - r)), max(m - 1.0, 0.0));
   let rl = 1.0 - sqrt(1.0 - l / m);
@@ -230,7 +231,7 @@ const missEnvironmentLevel: N = wgslFn(`fn missEnvironmentLevel(r: f32, maxLod: 
   var lod = m * r * (2.0 - r);
   if (rh <= 0.3) { lod = l + clamp((r * r - rl * rl) / max(rh * rh - rl * rl, 1e-6), 0.0, 1.0); }
   return 1.0 - sqrt(max(1.0 - lod / m, 0.0));
-}`);
+}`))(args);
 
 /**
  * Build the hybrid composite for `ssr`'s G-buffer. Use `final` as a RenderPipeline's output (then
