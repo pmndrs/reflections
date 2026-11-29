@@ -100,8 +100,8 @@ export const SETTINGS: Setting[] = [
     cost: 'the upscaler\'s own passes show under GPU time (its timer); not in HANDOFF',
   }),
   sel('upscale', 'aa', 'Upscale', [['native', 'native (ratio 1)'], ['quality', 'quality (1.5x)'], ['balanced', 'balanced (1.7x)'], ['performance', 'performance (2x)'], ['ultra', 'ultra performance (3x)']], null, {
-    pageDefault: 'native', apply: 'rebuild', appliesTo: OURS, api: 'examples DisplayAA (ratio)',
-    tradeoff: 'G-buffer, reflections and the denoiser run at the render size and the upscaler rebuilds the display size: every reflection pass scales with the pixel count; softer at higher ratios. Ours only: three\'s SSR side keeps ratio 1 (D3620).',
+    pageDefault: 'native', apply: 'rebuild', appliesTo: [...OURS, 'three-raw', 'three-ffx'], api: 'examples DisplayAA (ratio)',
+    tradeoff: 'G-buffer, reflections and the denoiser run at the render size and the upscaler rebuilds the display size: every reflection pass scales with the pixel count; softer at higher ratios. three\'s SSR raw and + FFX scale too; three SSR + denoise keeps ratio 1 (its denoiser takes no scale, D3620).',
   }),
   num('reactive', 'aa', 'Reactive mask', 0, 1, 0.05, null, {
     pageDefault: 0, appliesTo: OURS, api: 'examples reflectionReactive (D4202)',
@@ -522,8 +522,8 @@ export const SETTINGS: Setting[] = [
     ['strength', 0.725, 0, 1], ['adapt', 0.5, 0, 1], ['flickerSuppression', 1, 0, 2], ['adaptiveTrust', 1, 0, 2]] as const).map(([k, d, lo, hi]) =>
     num(`th.dn.${k}`, 'three', `Denoise ${k}`, lo, hi, hi > 20 ? 1 : 0.05, d, { defaultNote: 'the example\'s', appliesTo: ['three-denoise'], api: `RecurrentDenoiseNode.${k}`, tradeoff: 'three\'s recurrent denoiser weight (edge-stopping phi / filter radius / blend).' })),
   bool('th.dn.smoothDisocclusions', 'three', 'Denoise smooth disocclusions', true, { defaultNote: 'the example\'s', appliesTo: ['three-denoise'], api: 'RecurrentDenoiseNode.smoothDisocclusions', tradeoff: 'Blurs freshly disoccluded px harder.' }),
-  num('th.ffx.tsf', 'three', 'FFX temporal stability (three side)', 0, 1, 0.01, 0.7, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { temporalStabilityFactor } })', tradeoff: 'As ours\', on three\'s SSR + FFX.' }),
-  num('th.ffx.roughnessThreshold', 'three', 'FFX roughness gate (three side)', 0, 1, 0.01, 1, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { roughnessThreshold } })', tradeoff: 'As ours\' (alpha); ffxReflections denoises every px by default.' }),
+  num('th.ffx.tsf', 'three', 'Denoiser temporal stability (three side)', 0, 1, 0.01, 0.7, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { temporalStabilityFactor } })', tradeoff: 'As ours\', on three\'s SSR + FFX.' }),
+  num('th.ffx.roughnessThreshold', 'three', 'Denoiser roughness gate (three side)', 0, 1, 0.01, 1, { apply: 'rebuild', appliesTo: ['three-ffx'], api: 'ffxReflections(..., { denoiser: { roughnessThreshold } })', tradeoff: 'As ours\' (alpha); ffxReflections denoises every px by default.' }),
 
   // ---- path tracer ---------------------------------------------------------------------------------------------
   num('ptMax', 'pathtracer', 'Max samples', 1, 512, 1, 8, { appliesTo: ['pathtraced'], api: 'WebGPUPathTracer.maxSamples', tradeoff: 'Traces to this many spp, then denoises once with OIDN and idles. Measure sets its own (Reference samples). OIDN biases sub-8-bit differences: raise it or show raw for those (D2305).' }),

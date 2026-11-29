@@ -102,7 +102,17 @@ export async function createThreeSSR(id: Extract<MethodId, 'three-raw' | 'three-
   // roughness from normal variance, ?specAA=1), else three's material roughness (scalar x map)
   const roughnessOut: N = (Fn((builder: N) => (builder.material?.roughnessNode != null ? float(builder.material.roughnessNode) : materialRoughness)) as N)();
 
+  // W119 (T56, D3620): `?upscale=` on this side too: the scene pass, three's SSR and the FFX denoiser's signal copies
+  // (ffxReflections' resolutionScale) at the render size, the AA rebuilding the display size, as ours does. W51 kept
+  // this side at ratio 1: its FFX copies were drawing-buffer sized (radiance 960x540 vs guides 640x360). three's own
+  // denoiser ('three-denoise': TemporalReproject + RecurrentDenoise) copies depth at the drawing-buffer size and
+  // takes no scale, so that method stays at ratio 1 (D3620).
+  const q0 = aaFromQuery(params, 'off');
+  const aaQ = { ...q0, ratio: id === 'three-denoise' ? 1 : q0.ratio };
+  const { width: RW, height: RH } = renderSize(W, H, aaQ.ratio);
+  const passScale = RW / W;
   const scenePass: N = pass(scene, camera);
+  if (passScale < 1) scenePass.setResolutionScale(passScale);
   scenePass.setMRT(mrt({
     output, diffuseColor: vec4(diffuseColor.rgb, materialMetalness),
     normal: vec4(packNormalToRGB(normalView).rgb, roughnessOut), velocity,
@@ -124,7 +134,7 @@ export async function createThreeSSR(id: Extract<MethodId, 'three-raw' | 'three-
   const maxDistance = Number(params.get('ssrMaxDistance') ?? maxDistance0);
   const thickness = Number(params.get('ssrThickness') ?? thickness0);
   const mirrorBias = Number(params.get('mirrorBias') ?? EXAMPLE.mirrorBias);
-  node.resolutionScale = Number(params.get('th.resolutionScale') ?? 1); node.quality.value = EXAMPLE.quality; node.mirrorBias.value = mirrorBias;
+  node.resolutionScale = Number(params.get('th.resolutionScale') ?? 1) * passScale; node.quality.value = EXAMPLE.quality; node.mirrorBias.value = mirrorBias;
   node.stepExponent = Number(params.get('th.stepExponent') ?? EXAMPLE.stepExponent);
   node.binaryRefine = params.get('th.binaryRefine') === '1'; node.maxDistance.value = maxDistance; node.intensity.value = EXAMPLE.intensity; node.thickness.value = thickness;
   node.maxLuminance.value = EXAMPLE.maxLuminance; node.screenEdgeFade.value = EXAMPLE.screenEdgeFade; node.screenEdgeFadeBlack = params.get('th.screenEdgeFadeBlack') === '1';
@@ -150,7 +160,7 @@ export async function createThreeSSR(id: Extract<MethodId, 'three-raw' | 'three-
     if (params.has('th.ffx.tsf')) ffxOpts.temporalStabilityFactor = Number(params.get('th.ffx.tsf'));
     if (params.has('th.ffx.roughnessThreshold')) ffxOpts.roughnessThreshold = Number(params.get('th.ffx.roughnessThreshold'));
     ffx = ffxReflections!(node, {
-      camera, depth, velocity: vel, roughness: nrm.a,
+      camera, depth, velocity: vel, roughness: nrm.a, resolutionScale: passScale,
       normal: nrm, normalSpace: 'view', normalEncoding: 'packed',
       ...(Object.keys(ffxOpts).length ? { denoiser: ffxOpts } : {}),
     });
@@ -168,10 +178,6 @@ export async function createThreeSSR(id: Extract<MethodId, 'three-raw' | 'three-
   pipeline.outputNode = vec4((linear as N).equal(1).select(lit, toned(lit)), 1);
   const nextNodeFrame = () => (renderer as N)._nodes.nodeFrame.update();
 
-  // W51: AA at ratio 1 only on this side: `?upscale=` (a render size below the display) is ours' (three's SSR + FFX at a
-  // scaled pass size disagreed with its own radiance size; the AA choice itself is the same on both sides)
-  const aaQ = { ...aaFromQuery(params, 'off'), ratio: 1 };
-  const { width: RW, height: RH } = renderSize(W, H, aaQ.ratio);
   // the AA wants uv-space motion (current - previous, y down); three's velocity is the NDC delta (y up)
   const motionRT = new THREE.RenderTarget(RW, RH, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false });
   motionRT.texture.minFilter = motionRT.texture.magFilter = THREE.NearestFilter;

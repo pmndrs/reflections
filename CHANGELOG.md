@@ -20,6 +20,10 @@
   `TRACE_SHADOW_CASTER_MASK`; providers may define `traceAnyShadow`, capability `anyHitShadow`). Off by default because it
   changes the traced lighting a little on some scenes (floors that don't cast); costs up to ~0.01 ms at 1080p. Core's
   `rayMasks` now defaults to on only when an instance doesn't cast.
+- three: re-baking a probe set after `uninstallCubeArraySupport(renderer)` (which its docs ask for) no longer logs
+  invalid-WGSL pipeline errors. The re-bake's captures compiled the probe lookup for the old cube-array bake while
+  three, without the shim, declared the atlas as a 2D array; until the bake swaps the layout the lookup now adds
+  nothing, then recompiles for the 2D array as before.
 - Core denoise seam and three: `signalScale` (core `createReflectionDenoiseSeam` option and property,
   `DEFAULT_DENOISE_SIGNAL_SCALE` = 1) and `HybridReflections.denoiserSignalScale` (and the `denoiserSignalScale` option).
   The FFX reflection denoiser weighs samples by absolute radiance, so a sharp reflection of a bright emitter (a neon
