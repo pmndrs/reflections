@@ -47,10 +47,18 @@
   their diffuse probe light (same pixels; core's new `probeLookupPairFunctionWgsl`), and the probe table is re-packed
   and uploaded only when a probe or the set changed (`ReflectionProbes.version` / `updateVersion()`): about 0.12 ms of
   CPU and 130 KB of uploads less per frame.
-- Core and three (the traced pass; Babylon and pixi have no traced pass): `traceSettings.hitLobeOcclusionRays` (default 0, off) and
-  `hitLobeOcclusionLength` (default 0.3 x the hit's camera distance): short visibility rays over a traced hit's own
+- Core and three (the traced pass; Babylon and pixi have no traced pass): lobe occlusion at traced hits,
+  `traceSettings.hitLobeOcclusionRays` (default 2, on whenever ray tracing is; core `DEFAULT_HIT_LOBE_OCCLUSION_RAYS`)
+  and `hitLobeOcclusionLength` (default 0.3 x the hit's camera distance): short visibility rays over a traced hit's own
   specular lobe, on a fixed pattern (no noise), darken the lobe's probe light where nearby geometry blocks it (the floor
-  under a car, inside a wheel). 2 rays cost about +0.5 ms at 1080p on carConcept.
+  under a car, inside a wheel). **A default change for ray-traced frames:** the floor under carConcept's body reads
+  7.3 instead of 22.3 (path tracer 3.4); about +0.5-0.7 ms at 1080p on carConcept, a few % more orbit flicker on a
+  wheel's reflection (the darker contrast). Pass `hitLobeOcclusionRays: 0` for the previous frame.
+- three: `HybridReflections.hitMaterialScale` (a uniform, default 0; the composite's `hitMaterialScale` option). At 1,
+  screen-space and traced hits are scaled like three's own environment term: by Lagarde's specular occlusion from the
+  material's AO map (`aoMap` x `aoMapIntensity`, or `aoNode`) and, for a material with its own `envMap`, by
+  `envMapIntensity` (the G-buffer's `specular.a` over `scene.environmentIntensity`, at most 1). Off by default:
+  output unchanged.
 - Probes: oriented boxes. three: `ReflectionProbe.oriented` (default false) turns a probe's influence and projection
   boxes, its blend and both offsets with the probe's world rotation, so a probe fits a turned room or a part of a
   turned car; the captures stay world-aligned, and `ReflectionProbesHelper` draws the turned boxes. Babylon:

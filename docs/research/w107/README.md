@@ -4,9 +4,11 @@ T14, decision 20: a traced hit's own specular lobe took at most one visibility r
 
 **Result:** the lobe occlusion is built as an option, off by default. It moves every carConcept region toward the path tracer (PT), most of all the floor under the car (22.3 to 7.3, PT 3.4). It costs +0.54 ms at 1080p with 2 rays. It also raises the car's flicker metrics by about 5 %, and removing the hits' specular entirely raises them more, so the rise comes from the darkening itself. Under the flicker rule the default stays off. That is a call for the lead (below).
 
+**Since W117 (decision 22):** on by default with RT, 2 rays at 0.3 (`DEFAULT_HIT_LOBE_OCCLUSION_RAYS`); the maintainer accepted the wheel's flicker rise for the PT-like darkening. W117 re-measured on main: `docs/research/w117/`.
+
 ## The option
 
-`traceSettings.hitLobeOcclusionRays` (core `TracedReflectionsSettings`; three passes its `traceSettings` through; Babylon and pixi have no traced pass) takes 0 (off, the default) up to 16. A value of 1 runs as 2. `traceSettings.hitLobeOcclusionLength` is the ray length as a multiple of the hit's camera distance, default 0.3 (`DEFAULT_HIT_LOBE_OCCLUSION_LENGTH`).
+`traceSettings.hitLobeOcclusionRays` (core `TracedReflectionsSettings`; three passes its `traceSettings` through; Babylon and pixi have no traced pass) takes 0 (off; the default until W117, now 2) up to 16. A value of 1 runs as 2. `traceSettings.hitLobeOcclusionLength` is the ray length as a multiple of the hit's camera distance, default 0.3 (`DEFAULT_HIT_LOBE_OCCLUSION_LENGTH`).
 
 Ways to set it:
 

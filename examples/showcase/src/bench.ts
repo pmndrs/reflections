@@ -680,6 +680,7 @@ async function main() {
       else if (s.id === 'tsf') dn.push(`temporalStabilityFactor: ${v}`);
       else if (s.id.startsWith('dn.')) dn.push(`${field}: ${lit(v)}`);
       else if (s.id === 'h.depthAware') after.push(`hybrid.depthAware.value = ${v};`);
+      else if (s.id === 'h.hitMaterialScale') after.push(`hybrid.hitMaterialScale.value = ${v};`);
       else if (s.id === 'h.amount') after.push(`composite.amount.value = ${v};`);
       else if (s.id.startsWith('h.')) hybrid.push(`${field}: ${lit(v)}`);
       else if (s.id === 'denoise' && v === false) after.push('hybrid.denoise = false;');

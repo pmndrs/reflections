@@ -32,7 +32,7 @@ Status values:
 
 ## Top 10, in order
 
-**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29.
+**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29. W117: T14 on by default (2 rays; W107's numbers hold on main), T17 built as `hitMaterialScale` (off, for the audit: D5860); both rows removed.
 
 **Status 2026-11-27 (0.1.0 published).** The Top 10 below is from 2026-11-13. Since then T1 and T53 are done (W85: `--only flicker`, the T53 scenes, baseline), T10 is settled: quadCopy stays off (2026-11-28, see the Settled list), and T58 is done (0.1.0 on npm as `latest`). 2026-11-28: the maintainer said to go with the lead's recommendations. Wave W102-W106: W102 (T22 done, T21 default off for flicker, T29 held), W103 (Babylon gap 50 -> 7/255, an example bug), W104 (T24 done, T55 mostly), W106 (T3 already built) merged 2026-11-29; W105 (T30) merged: option, off. W106 found T3 already built (W72) and the default (W76); row closed, the leftover is T76. W114 (T76) done 2026-11-29: the cone lost thin lights because its pyramid dropped rows at odd mip sizes; area-weighted now (D5801), row deleted. W107 (T14) merged 2026-11-29: lobe occlusion built, off by default (flicker +5 % on the wheel); T14 is a maintainer call. W108 (T23) done (oriented probe boxes; D5720-D5722). W109 (T41, T43) done: one probe walk for a lit material's radiance + irradiance (same pixels), the probe table packed and uploaded only on change (D5740, D5741); follow-ups T77 (the RT hit shading's copy) and T78 (the composite's two walks). Audit 2026-11-29: every row checked against main; T5 and T16 deleted (removed in W76), built-but-not-promoted options (T4, T12, T40, T42) are now `decide`, partly built rows trimmed (T7, T9, T11, T14, T18, T37), raytracer-era wording (T20, T45, T57).
 
@@ -45,7 +45,7 @@ Status values:
 7. **T22: Sponza on oneSize128.** Accepted (decision 12), S. +3.5 dB vs the PT at a third of the memory (W62). First step: confirm that "fine" meant switch (DECISIONS asks this), then flip the layout.
 8. **T30: specular AA as a package option.** Curved glossy edges still alias (W46). A variance-form term would replace three's geometry roughness without its sparkle cost (W56), so it serves both flicker and the star. First step: a Tokuyoshi 2019 term next to specAA, measured with T1.
 9. **T3: cone-footprint hit colour + mirrorBias compensation (X2).** It goes after raw fireflies at the source and makes `mirrorBias` honest (D49, D3550). First step: `hitColorFilter: 'cone'` on a downsampler pyramid, gated on line spread.
-10. **T14: lobe occlusion for traced hits.** Built by W107 as an option, off (D5700): the floor under the car 22.3 -> 7.3 (PT 3.4) with 2 rays, +0.54 ms; wheel flicker +5 %. Now a `decide`: default or not.
+10. **T14: lobe occlusion for traced hits.** Done: on by default with RT since W117 (decision 22, D5700).
 
 Next in line: T4 (X3 ratio reuse: the biggest noise win on paper, but L, and it replaces the quad copy that T2 and T10 work on) T12 and T16 (X1, S each).
 
@@ -56,7 +56,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** | T14, T17 | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **med** |  | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
 | **low** | T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
@@ -80,9 +80,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T14 | Lobe occlusion for traced hits' specular: built by W107 as `traceSettings.hitLobeOcclusionRays` (off). 2 rays: floor under the car 22.3 -> 7.3 (PT 3.4), floorWheel 47.5 -> 42.1 (30.1), frame MAD 13.2 -> 12.5, +0.54 ms at 1080p; wheel orbit std +5 % (the darkening's contrast: `t.hitSpecular=0` raises it as much) | med | S | decide | D5700, D3681, decision 20, W107 | Lead / maintainer: accept the +5 % wheel flicker for PT-like darkening (2 rays at 0.3, examples or library default), or keep it an option. Left: the hub's screen-space half (no BVH; wheel probes cover it), shade the blocker (D3513). |
 | T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
-| T17 | Hit weight ignores AO and envMapIntensity: dark-AO or env-0 materials still show SSR / traced hits at full Fresnel | med | S | decide | D2800, D4511 | Put it on the Decisions page: one multiply behind a setting, default today's output. |
 | T20 | RT scene coverage on @pmndrs/raytracer: skinned / morph meshes (`refit()` is top-level only, D5202), hit shadow casters ignore castShadow (`rayMasks` off by default) | low | M | ready | D5202, D5452, D2600, D3591, D2601 | Wire per-instance masks and a skinned-mesh rebuild path when a scene needs them. No kit scene does today. |
 
 ### Probes
@@ -163,7 +161,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 Findings and calls a new worker might otherwise redo. Each has a pointer.
 
-- **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo).
+- **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo); hits x material AO / env intensity off (was T17, W117: `h.hitMaterialScale`, showcase `?hitMat=1`, D5860).
 - **The skirt halo** comes from three things together: the quad copy across the silhouette, the re-shade x the lobe filter, and the denoiser spreading bright floor hits over dark traced ones. At 1080p it is mostly gone. W50, W52, W53, W58; D3610, D3643. What's left is T10 and T38.
 - **The chrome star** comes from three's geometry roughness plus the denoiser's spatial spread; the lobe filter adds to it only through the star's neighbours. Normals, probe resolution and the re-shade are not the cause, and the floor-under-car lead is ruled out for the star (0.1 % of its rays). W56; D3720, D3721.
 - **The thin line in `view=off`** is three's clear-coat env reflection on the grazing bevel. It doesn't seed the halo. W58, D3741.

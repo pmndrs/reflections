@@ -67,8 +67,10 @@ origin offset, and whether on-screen hits are reused instead of re-traced.
   configuration does not fit, the pass warns once, sets `pass.traceError`, and screen space and probes carry on. It
   does not throw. See [Troubleshooting](/guides/troubleshooting).
 - **Hit shading.** By default a traced hit is lit from the probes (or the environment) plus the scene's directional
-  lights. `raytracerHitShading: true` in the `trace` options uses `@pmndrs/raytracer`'s own one-bounce shading
-  instead. It is noisy, so use it with a denoiser.
+  lights. Where nearby geometry blocks a hit's own reflection (the floor under a car, the inside of a wheel), two
+  short rays over the hit's specular lobe darken it (`hitLobeOcclusionRays` in `trace.settings`, default 2; 0 turns it
+  off). They cost about half a millisecond at 1080p on a car scene. `raytracerHitShading: true` in the `trace` options
+  uses `@pmndrs/raytracer`'s own one-bounce shading instead. It is noisy, so use it with a denoiser.
 
 ## Live examples
 

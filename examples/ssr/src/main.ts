@@ -11,7 +11,8 @@
 // the only provider since W89: the earlier stopgap and the @pmndrs/bvh wrapper are gone), rebuilt per scene and refitted
 // per frame for animated scenes. `&bvhBuilder=tinybvh|gpu-hploc|gpu-lbvh` (default auto = H-PLOC with subgroups, tinybvh
 // without), `&bvhRayMasks=1` compiles @pmndrs/bvh's instance-mask test in, `&rtPacking=split` binds the scene copy as two
-// buffers (D5450), `&rtShade=1` shades traced hits with the raytracer's rtShade.
+// buffers (D5450), `&rtShade=1` shades traced hits with the raytracer's rtShade. `&lobeOcc=<rays>` / `&lobeOccLen=<k>`
+// (W107 / W117, D5700): lobe occlusion at traced hits (`traceSettings.hitLobeOcclusionRays`, default 2; 0 = off).
 //
 // `?denoise=1|0` (default on): the hybrid resolve (HybridReflections) hands the specular signal to denoiser/ffx's
 // FfxReflectionDenoiser (the `denoiser` package) through the denoise seam.
@@ -362,6 +363,9 @@ async function main() {
   setHitColor(hitMode);
   // W44 (D3540): ?reshade=reshade|off, how a screen-space hit accounts for the view direction (default the package's 'reshade')
   if (q.has('reshade')) ssr.settings.hitShading = q.get('reshade') as 'reshade' | 'off';
+  // W117 (T14, D5700): ?lobeOcc=<rays> ?lobeOccLen=<x hit distance>, lobe occlusion at traced hits (the package default, 2 rays, without)
+  if (q.has('lobeOcc')) ssr.traceSettings.hitLobeOcclusionRays = Number(q.get('lobeOcc'));
+  if (q.has('lobeOccLen')) ssr.traceSettings.hitLobeOcclusionLength = Number(q.get('lobeOccLen'));
   function buildDisplay() {
     // one composite, sampled at the full-screen uv or at a grid cell's local uv
     const gridUV = uv().mul(3);

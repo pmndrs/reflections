@@ -1984,7 +1984,8 @@ async function lobeMixMotionChecks(pages) {
 /**
  * W107 (T14, D5700): lobe occlusion at traced hits (`hitLobeOcclusionRays`) runs and only darkens: the offscreen
  * scene (its wall is reflected through traced off-screen hits), RT on, denoiser and AA off, a fixed frame index.
- * 4 rays against 0: darker only; back to 0 rays: the frame it started from, to the pixel. HALO_FRAME's comparison
+ * 4 rays against 0: darker only; back to 0 rays: the frame it started from, to the pixel. W117: the default (no
+ * setting) darkens as an explicit 2 rays does. HALO_FRAME's comparison
  * without its stats() call (which renders between the frames).
  */
 const LOBE_FRAME = `async (trace, keep) => {
@@ -2005,13 +2006,20 @@ const LOBE_FRAME = `async (trace, keep) => {
 async function lobeOcclusionChecks(pages) {
   const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&rt=1&denoise=0&aa=off&scene=offscreen`);
   pages.push(p);
-  await p.T(`(${LOBE_FRAME})({}, true)`); // warm-up
-  await p.T(`(${LOBE_FRAME})({}, true)`);
+  const off = { hitLobeOcclusionRays: 0 };
+  await p.T(`(${LOBE_FRAME})(${JSON.stringify(off)}, true)`); // warm-up
+  await p.T(`(${LOBE_FRAME})(${JSON.stringify(off)}, true)`);
   const d = await p.T(`(${LOBE_FRAME})({ hitLobeOcclusionRays: 4 }, false)`);
-  const back = await p.T(`(${LOBE_FRAME})({ hitLobeOcclusionRays: 0 }, false)`);
-  check('rt: lobe occlusion at traced hits only darkens, and 0 rays is the default frame (offscreen, D5700)',
+  // W117 (T14, decision 22): on by default (2 rays): the package default darkens as an explicit 2 does
+  const def = await p.T(`(${LOBE_FRAME})({}, false)`);
+  const two = await p.T(`(${LOBE_FRAME})({ hitLobeOcclusionRays: 2 }, false)`);
+  const back = await p.T(`(${LOBE_FRAME})(${JSON.stringify(off)}, false)`);
+  check('rt: lobe occlusion at traced hits only darkens, and 0 rays turns it off to the pixel (offscreen, D5700)',
     d.darker > 0.002 && d.brighter < 0.0005 && back.darker + back.brighter === 0,
     `4 rays: px > 2/255 darker ${(d.darker * 100).toFixed(2)}%, brighter ${(d.brighter * 100).toFixed(3)}%; back to 0 rays: ${((back.darker + back.brighter) * 100).toFixed(3)}% px moved`);
+  check('rt: lobe occlusion is on by default, as 2 rays (W117, decision 22)',
+    def.darker > 0.002 && def.brighter < 0.0005 && def.darker === two.darker && def.brighter === two.brighter,
+    `default vs 0 rays: darker ${(def.darker * 100).toFixed(2)}%, brighter ${(def.brighter * 100).toFixed(3)}%; explicit 2 rays: darker ${(two.darker * 100).toFixed(2)}%, brighter ${(two.brighter * 100).toFixed(3)}%`);
 }
 
 /**
@@ -3285,6 +3293,35 @@ async function showcaseChecks(pages) {
     const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
     check(`showcase ${id}: renders on / off / rt, no GPU errors`, s.gpuErrors === 0 && errs.length === 0 && lum > 8 && !!s.bvh,
       `${info.probes} probes (${info.layout}, ${info.bakeMs.toFixed(0)} ms), denoiser ${s.denoiser ?? 'none'}, mean ${lum.toFixed(0)}/255, BVH ${s.bvh?.triangles} tris; reflections ${(s.timings.total ?? NaN).toFixed(2)} ms${errs.length ? '; ' + errs[0] : ''}`);
+  }
+  // W117 (T17, D5860): HybridReflections.hitMaterialScale (composite hitMaterialScale) scales SSR / traced hits by the
+  // material's specular occlusion (AO map) and env intensity. The chess set has AO maps on the board and every piece:
+  // RT on, AA and the denoiser off, a fixed frame index. 1 against 0: darker only, on some px; back to 0: the frame
+  // it started from (the default is today's composite).
+  if (ids.includes('chess')) {
+    const before = results.logs.length;
+    await p.T(`window.__p.load('chess')`);
+    const r = await p.T(`(async () => {
+      const P = window.__p;
+      const load = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = u; });
+      const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+      P.stop(); P.setAA('off'); P.setView('final'); await P.setSources({ rt: true });
+      const dn = P.hybrid.denoise; P.hybrid.denoise = false;
+      Object.assign(P.ssr.settings, { frameIndex: 5, minTraversalOccupancy: 0 });
+      await (${CONE_READY});
+      const frame = async (k) => { P.hybrid.hitMaterialScale.value = k; P.ssr.resetHistory(); P.hybrid.resetHistory(); await P.step(12); return px(await P.shot()); };
+      const A = await frame(0), B = await frame(1), C = await frame(0);
+      const lum = (a, k) => 0.2126 * a[k] + 0.7152 * a[k + 1] + 0.0722 * a[k + 2];
+      const cmp = (X) => { let darker = 0, brighter = 0, n = 0; for (let k = 0; k < A.length; k += 4) { n++; const d = lum(X, k) - lum(A, k); if (d < -2) darker++; else if (d > 2) brighter++; } return { darker: darker / n, brighter: brighter / n }; };
+      const on = cmp(B), back = cmp(C);
+      P.hybrid.hitMaterialScale.value = 0; P.hybrid.denoise = dn; delete P.ssr.settings.frameIndex;
+      await P.setSources({ rt: false });
+      return { on, back };
+    })()`);
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    check('showcase chess: hitMaterialScale 1 dims hits by the material AO only (darker px, none brighter), 0 is today\'s frame (W117, T17)',
+      errs.length === 0 && r.on.darker > 0.001 && r.on.brighter < 0.0005 && r.back.darker + r.back.brighter < 0.0005,
+      `1 vs 0: px > 2/255 darker ${(r.on.darker * 100).toFixed(2)}%, brighter ${(r.on.brighter * 100).toFixed(3)}%; back to 0: ${((r.back.darker + r.back.brighter) * 100).toFixed(3)}% px moved${errs.length ? '; ' + errs[0] : ''}`);
   }
   // W40 (D3500), W36 (D4201): reflections at rest stay still. Consecutive frames of a still camera, 8-bit
   // display luma: share of pixels whose mean |frame - previous| is over 1/255. Without anti-aliasing the

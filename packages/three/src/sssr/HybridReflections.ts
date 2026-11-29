@@ -30,7 +30,7 @@ import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade'> {
+export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale'> {
   /** W118 (T32, D5880): initial `HybridReflections.specularOcclusionFade.value`. Default 0 (off). */
   specularOcclusionFade?: number;
   /**
@@ -103,6 +103,12 @@ export class HybridReflections {
    * wrong beside a lit object). 0.447 (the tracer's threshold) lifts the dark rims.
    */
   readonly specularOcclusionFade = uniform(0);
+  /**
+   * W117 (T17, D2800, D5860; the composite's `hitMaterialScale`), shared by the signal pass and every composite:
+   * 1 scales screen-space and traced hits by the material's specular occlusion (AO map) and env intensity, as three
+   * scales its environment term (at most 1); 0 (default) keeps hits at the full Fresnel weight. Live.
+   */
+  readonly hitMaterialScale = uniform(0);
   /** The tracer's perceptual roughness threshold, for the source view. */
   readonly roughnessThreshold = uniform(0.447);
   /** Denoise when a denoiser is attached. Default true. */
@@ -349,7 +355,7 @@ export class HybridReflections {
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
-      specularOcclusionFade: this.specularOcclusionFade,
+      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });
   }

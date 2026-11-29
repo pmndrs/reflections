@@ -267,6 +267,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   hybrid.rebuild();
   let amount = id === 'probes' ? 0 : Number(params.get('h.amount') ?? 1);
   if (params.has('h.depthAware')) hybrid.depthAware.value = Number(params.get('h.depthAware'));
+  // W117 (T17, D5860): hits x the material's specular occlusion / env intensity (live)
+  if (params.has('h.hitMaterialScale')) hybrid.hitMaterialScale.value = Number(params.get('h.hitMaterialScale'));
   // W116 (T81, D5840): the denoise seam's signal scale (live)
   if (params.has('h.denoiserScale')) hybrid.denoiserSignalScale = Number(params.get('h.denoiserScale'));
   // W118 (T32, D5880): specular occlusion fades toward 1 below this roughness on untraced pixels (live; specOcc only)
@@ -408,6 +410,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     variance: (v) => { params.set('variance', v ?? '0'); resetAll(); },
     brdfMin: (v) => { brdfMin = v === null ? undefined : Number(v); resetAll(); },
     'h.depthAware': (v) => { hybrid.depthAware.value = v === null ? 1 : Number(v); },
+    'h.hitMaterialScale': (v) => { hybrid.hitMaterialScale.value = v === null ? 0 : Number(v); },
     'h.denoiserScale': (v) => { hybrid.denoiserSignalScale = v === null ? DEFAULT_DENOISE_SIGNAL_SCALE : Number(v); },
     'h.specOccFade': (v) => { hybrid.specularOcclusionFade.value = v === null ? 0 : Number(v); resetAll(); },
     'h.amount': (v) => { if (id === 'probes') return; amount = v === null ? 1 : Number(v); c.amount.value = h.amount.value = amount; },
