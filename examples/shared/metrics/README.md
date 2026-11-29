@@ -87,6 +87,14 @@ W45's metric: the `frames`-frame linear mean of the raw signal and of the denois
 - Returns `{ frames, size, regions: { <r>: { px, raw, denoised, loss } } }`, where `loss` = 1 − denoised / raw.
 - Null without a running denoiser (`?denoise=0`, `ours-raw`).
 
+### `motionLag({ warm = 8, deg = 0.5, frames = 16, repeats = 1, threshold = 2, heat, gain = 16, regions })`
+
+W115: how late last frame's signals are in motion. The camera orbits about the target, `deg` per frame, over `frames` poses. At each pose the frame rendered while moving (A) is compared with the same pose rendered again (B, its history caught up).
+
+- With `repeats` > 1 each pose is visited that many times (previous pose, A, B) and the means of A and B are compared, so per-frame noise averages out.
+- Returns `{ regions: { <r>: { px, mean, msd, pctOver } }, heat? }`: mean |mean A − mean B| (8-bit luma), its mean square, % px over `threshold`.
+- `msd` = noise variance + lag²: run `deg: 0` too and take the difference. Use it without the denoiser and AA (their own catch-up would count). With consecutive frame indices the SSSR's blue noise correlates frame to frame at a pixel, which motion alone breaks: fix the index (exact, but screen-locked noise) or randomise it.
+
 ### `all({ regions, restDrift, orbitFlicker, quadEnergy, edgePan, speckle, energy })`
 
 Every metric above. Pass options per metric, or `false` to skip one. Returns `{ host, size, restDrift, orbitFlicker, ... }`, where `host` describes the page (scene, AA mode and ratio, render size, denoiser, RT, hit colour / bench settings).

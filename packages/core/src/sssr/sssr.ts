@@ -345,6 +345,18 @@ export interface ScreenSpaceReflectionsSettings {
    */
   hitLobeFilterMixed?: number;
   /**
+   * W115 (T13, D5820): how `hitLobeFilterMixed` reads last frame's hit source in motion, each of
+   * its 3x3 samples at that sample's previous position. 'surface': through `inputs.motion` (where
+   * the reflecting surface was). 'reflection': where the reflection was, the virtual point behind
+   * the surface at last frame's hit distance, through the camera's previous view-projection
+   * (needs the traced pass's `sourceHistory` as `inputs.hitSource`; else 'surface'). 'off': the
+   * same pixel (W52). Where the history is invalid (off screen last frame; with the source history,
+   * a reflecting surface whose camera distance is more than 10 % off, a disocclusion) the same
+   * pixel's, as 'off'. At rest all three agree. Default {@link DEFAULT_HIT_SOURCE_REPROJECTION};
+   * no effect without `inputs.motion` or while `hitLobeFilterMixed` is 1.
+   */
+  hitLobeFilterMixedReproject?: HitSourceReprojection;
+  /**
    * Re-shade occlusion without a BVH (W52, D3642): 'screen' = a re-shaded hit's lobe marches 8
    * depth-buffer samples along R from the hit (out to 0.3 x its camera distance); blocked, its
    * specular goes dark as a blocked traced lobe (D3513: x smoothstep(0.3, 1, roughness)). A rim's
@@ -541,8 +553,10 @@ export interface ScreenSpaceReflectionsInputs {
   /**
    * Last frame's per-pixel hit source (W52, D3641): RT_SOURCE codes in r (0 = the screen-space
    * result, 1 traced hit, 2 traced miss, 3 capped, 4 traced hit shaded from the screen), render
-   * size, any float format; e.g. the traced pass's `source` before this frame's dispatch clears it.
-   * Read with the option `hitSource` for `settings.hitLobeFilterMixed`.
+   * size, any float format; e.g. the traced pass's `source` before this frame's dispatch clears it,
+   * or its `sourceHistory` (rgba16float, g = camera distance, b = hit distance; W115: lets the
+   * reprojection follow the reflection and detect disocclusions). Read with the option `hitSource`
+   * for `settings.hitLobeFilterMixed`.
    */
   hitSource?: GPUTexture;
   camera: ScreenSpaceCamera;
@@ -660,6 +674,24 @@ export function screenSpaceInputsFromFrame(
     camera: frame.camera,
     ...extra,
   };
+}
+
+/** W115 (T13, D5820): how the lobe filter where hits mix reads last frame's hit source in motion. */
+export type HitSourceReprojection = 'off' | 'surface' | 'reflection';
+/** W115: `hitLobeFilterMixedReproject`'s default. */
+export const DEFAULT_HIT_SOURCE_REPROJECTION: HitSourceReprojection = 'off';
+/** The traced pass's source history format (W115): r code, g camera distance, b hit distance. */
+export const HIT_SOURCE_HISTORY_FORMAT: GPUTextureFormat = 'rgba16float';
+/**
+ * W115 (T13, D5820): Params word 159. Bit 0: reproject the hit source (needs the texture and motion, and the lobe
+ * filter where hits mix below 1); bit 1: it is the traced pass's source history (camera and hit distance), so a
+ * disocclusion falls back; bit 2: through the reflection (virtual point; needs bit 1), else the surface's motion.
+ */
+function hitSourceReprojectFlags(s: ScreenSpaceReflectionsSettings, hitSource: GPUTexture | undefined, motion: GPUTexture | undefined): number {
+  const mode = s.hitLobeFilterMixedReproject ?? DEFAULT_HIT_SOURCE_REPROJECTION;
+  if (!hitSource || !motion || (s.hitLobeFilterMixed ?? 1) >= 1 || mode === 'off') return 0;
+  const history = hitSource.format === HIT_SOURCE_HISTORY_FORMAT;
+  return 1 | (history ? 2 : 0) | (history && mode === 'reflection' ? 4 : 0);
 }
 
 const C = 0x4; // GPUShaderStage.COMPUTE (a literal, so importing core never touches WebGPU globals)
@@ -1001,6 +1033,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     f[148] = split.sample;
     f[149] = split.filter;
     u[158] = Math.min(8, Math.max(1, Math.round(s.maxCandidates ?? 1))); // W80 (D5180)
+    // W115 (T13, D5820): bit 0 reproject the hit source through motion, bit 1 its g is the camera distance
+    u[159] = hitSourceReprojectFlags(s, useHitSource ? inputs.hitSource : undefined, inputs.motion);
     device.queue.writeBuffer(params, 0, data);
   }
 
@@ -1065,7 +1099,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
         { binding: 10, resource: confidence.createView() },
         ...(useMissList ? [{ binding: 11, resource: { buffer: missList! } }, { binding: 12, resource: { buffer: missCounter! } }] : []),
         { binding: 13, resource: (useHistory ? inputs.history! : dummyHistory).createView() },
-        { binding: 14, resource: (useHistory ? inputs.motion! : dummyHistory).createView() },
+        // motion: hitColor 'history', and (W115) the hit source's reprojection
+        { binding: 14, resource: (useHistory ? inputs.motion! : (useHitSource && hitSourceReprojectFlags(settings, inputs.hitSource, inputs.motion) ? inputs.motion! : dummyHistory)).createView() },
         { binding: 15, resource: (inputs.albedo ?? dummyMaterial).createView() },
         { binding: 16, resource: (inputs.metalness?.texture ?? dummyMaterial).createView() },
         { binding: 17, resource: (inputs.clearcoat ?? dummyMaterial).createView() },

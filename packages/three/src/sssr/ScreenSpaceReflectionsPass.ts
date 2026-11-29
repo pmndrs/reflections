@@ -355,8 +355,9 @@ export class ScreenSpaceReflectionsPass {
     // the re-shade's radiance along a hit's reflected ray (W44, D3540) and the traced hits' shading: one group 3
     const hitShadingBindGroup = this.hitShadingGroup();
     // W52 (D3641): last frame's hit source for the lobe filter where hits mix; the traced pass's own
-    // texture still holds it (its dispatch below clears it first)
-    const hitSource = this.coreHitSource && this.rt && this.rayTracing ? this.rt.source : undefined;
+    // texture still holds it (its dispatch below clears it first); W115 (T13, D5820): its source history once it
+    // has one (the code with each pixel's camera distance, for the reprojection's disocclusion test)
+    const hitSource = this.coreHitSource && this.rt && this.rayTracing ? this.rt.sourceHistory ?? this.rt.source : undefined;
     const inputs = screenSpaceInputsFromFrame(frame, core, { history: useHistory ? history : undefined, hitShadingBindGroup, hitSource, variance: this.variance ?? undefined });
     const hitShading = this.settings.hitShading ?? 'reshade';
     // W74 (X4, D5060): tracedMissRate 'half' needs the traced pass's fill this frame. traceSettings wins, then
@@ -379,6 +380,7 @@ export class ScreenSpaceReflectionsPass {
       if (this.rtShade) this.rtShade.setFrame(frame.frameIndex);
       this.rt.dispatch(cmd, { tracer: core, inputs, hitShadingBindGroup: this.rtShade?.bindGroup ?? hitShadingBindGroup }, { ...this.traceSettings, hitColor: useHistory ? 'history' : 'current', hitShading, hitLobeFilter: this.traceSettings.hitLobeFilter ?? this.settings.hitLobeFilter, hitShadeOcclusion: this.traceSettings.hitShadeOcclusion ?? this.settings.hitShadeOcclusion,
         hitLobeFilterMixed: this.traceSettings.hitLobeFilterMixed ?? this.settings.hitLobeFilterMixed,
+        hitLobeFilterMixedReproject: this.traceSettings.hitLobeFilterMixedReproject ?? this.settings.hitLobeFilterMixedReproject, // W115 (T13, D5820)
         roughnessThreshold: this.settings.roughnessThreshold, fallbackColor: [0, 0, 0],
         tracedMissRate: halfRate ? 'half' : 'full', tracedHalfRateMinRoughness: halfRateMin });
         // W72 (D5021) / W76: the traced lobe filter follows the lobe split the tracer ran (core takes it from `outputs.settings`)

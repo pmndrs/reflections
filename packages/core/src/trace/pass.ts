@@ -9,13 +9,13 @@
 //   rt.dispatch(cmd, { tracer: ssr, inputs });     // same encoder, after the tracer
 //
 // Bind groups: 0 the pass, 1 the radiance fallback (misses), 2 the provider, 3 the hit shading.
-import { constantRadianceFallback, mirrorBiasSplit, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
+import { constantRadianceFallback, DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, mirrorBiasSplit, type HitSourceReprojection, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
 import { dedupeWgslChunks } from '../probes/layouts';
 import { mat4Invert, mat4Mul } from '../sssr/math';
 import { PassTimer } from '../sssr/timer';
 import { checkStageLimits, countStageBindings } from '../limits';
 import { DEFAULT_HIT_LOBE_FILTER, DEFAULT_HIT_LOBE_OCCLUSION_LENGTH, DEFAULT_HIT_MATERIAL_WGSL, DEFAULT_HIT_SPECULAR_WGSL, DEFAULT_SHADING_NORMAL_WGSL, DEFAULT_TRACE_ANY_WGSL, fallbackHitShading, type HitShading, type TraceProvider } from './provider';
-import { RT_BEGIN_WGSL, RT_FILL_MARK_WGSL, RT_FILL_SCATTER_WGSL, RT_PARAMS_SIZE, RT_STATE, RT_STATE_HEADER, rtFillGatherWgsl, rtTraceWgsl } from './shaders';
+import { RT_BEGIN_WGSL, RT_FILL_MARK_WGSL, RT_FILL_SCATTER_WGSL, RT_PARAMS_SIZE, RT_SOURCE_HISTORY_WGSL, RT_STATE, RT_STATE_HEADER, rtFillGatherWgsl, rtTraceWgsl } from './shaders';
 import { BILATERAL_FILL_WGSL, bilateralFillWeightWords, resolveBilateralFillWeights } from '../bilateral/fill';
 
 export interface TracedReflectionsOptions {
@@ -123,9 +123,19 @@ export interface TracedReflectionsSettings {
    * The lobe filter where hits mix (W52, D3641), as the SSSR tracer's `hitLobeFilterMixed` (pass
    * the tracer's): a traced hit with a screen-space hit near it last frame (this pass's own `source`
    * 0 on a glossy pixel, among 3x3 samples 5 px apart) looks up with hitLobeFilter x this. Below 1,
-   * the pass keeps a copy of last frame's `source` (r32float, render size). Default 1 (no change).
+   * the pass keeps a copy of last frame's `source` (r32float, render size), or with
+   * `hitLobeFilterMixedReproject` its `sourceHistory`. Default 1 (no change).
    */
   hitLobeFilterMixed?: number;
+  /**
+   * W115 (T13, D5820), as the SSSR tracer's `hitLobeFilterMixedReproject` (pass the tracer's): that
+   * test reads last frame's source where each sample was last frame: 'surface' through
+   * `inputs.motion`, 'reflection' where its reflection was (the virtual point at last frame's hit
+   * distance, through the camera's previous view-projection), 'off' the same pixel. Off screen then
+   * or a reflecting surface more than 10 % nearer or farther (a disocclusion): the same pixel's.
+   * Default {@link DEFAULT_HIT_SOURCE_REPROJECTION}; no effect without `inputs.motion`.
+   */
+  hitLobeFilterMixedReproject?: HitSourceReprojection;
   // (W71's hitLobeFilterGrazing, X1 #3, was removed by W76: a no-op on the lobe filter, D5002)
   /**
    * W72 (X2 #6, D5021): the SSSR tracer's `mirrorBias`, `mirrorBiasCompensate` and `hitColorFilter`.
@@ -221,6 +231,14 @@ export interface TracedReflections {
    * 4 traced hit that reused the on-screen colour). Cleared each dispatch.
    */
   readonly source: GPUTexture;
+  /**
+   * W115 (T13, D5820): while the last dispatch reprojected the lobe filter where hits mix
+   * (`hitLobeFilterMixed` < 1, `hitLobeFilterMixedReproject` not 'off', `inputs.motion`), that
+   * frame's final `source` in r, each pixel's camera distance in g (0 = background) and hit distance
+   * in b, rgba16float, written at the end of `dispatch`; else null. Next frame's lobe filter reads it
+   * (this pass's own, and the SSSR tracer's as `inputs.hitSource`, which the three adapter passes).
+   */
+  readonly sourceHistory: GPUTexture | null;
   /** u32: RT_STATE header (16 words), then one counter per 8x8 tile (row-major): misses that tile asked for. */
   readonly state: GPUBuffer;
   readonly tilesX: number;
@@ -249,6 +267,12 @@ const C = 0x4; // GPUShaderStage.COMPUTE
 const tex = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: C, texture: { sampleType: 'unfilterable-float' } });
 const sto = (binding: number, format: GPUTextureFormat): GPUBindGroupLayoutEntry => ({ binding, visibility: C, storageTexture: { access: 'write-only', format } });
 const buf = (binding: number, type: GPUBufferBindingType): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type } });
+/** W115 (T13, D5820): RT word 80, how the lobe filter where hits mix reads last frame's source: 0 as is, 1 the surface's motion, 2 the reflection's. */
+const reprojectSource = (s: TracedReflectionsSettings, inputs: ScreenSpaceReflectionsInputs): number => {
+  const mode = s.hitLobeFilterMixedReproject ?? DEFAULT_HIT_SOURCE_REPROJECTION;
+  if ((s.hitLobeFilterMixed ?? 1) >= 1 || mode === 'off' || !inputs.motion) return 0;
+  return mode === 'reflection' ? 2 : 1;
+};
 
 /** The trace pass's own bindings in group 0 (binding 7 is read-write, 5 and 6 read-only; 8-11 write-only; 1-4, 12-14 sampled). */
 const OWN_STORAGE_BUFFERS = 3, OWN_STORAGE_TEXTURES = 4, OWN_SAMPLED_TEXTURES = 7;
@@ -310,9 +334,14 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
       sto(8, 'rgba16float'), sto(9, 'r32float'), sto(10, 'r32float'), sto(11, 'r32float'), tex(12), tex(13), tex(14)],
   });
   const noHistory = device.createTexture({ label: 'rt no history', size: [1, 1], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING });
-  // last frame's source for hitLobeFilterMixed (W52, D3641), made on first use
+  // last frame's source for hitLobeFilterMixed (W52, D3641), made on first use: a copy (r32float); W115 (T13, D5820):
+  // reprojecting, the source history instead (code, camera and hit distance), written by a pass at the frame's end
   let prevSource: GPUTexture | null = null;
-  const noSource = device.createTexture({ label: 'rt no previous source', size: [1, 1], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING });
+  let sourceHistory: GPUTexture | null = null;
+  let historyLive = false;
+  const noSource = device.createTexture({ label: 'rt no previous source', size: [1, 1], format: HIT_SOURCE_HISTORY_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING });
+  const packBgl = device.createBindGroupLayout({ label: 'rt source history', entries: [buf(0, 'uniform'), tex(1), tex(2), sto(3, HIT_SOURCE_HISTORY_FORMAT), tex(4)] });
+  let packPipe: GPUComputePipeline | null = null;
   const providerBgl = device.createBindGroupLayout({
     label: `rt provider ${provider.name}`,
     entries: provider.entries.map((e, i) => ({ ...e, binding: i } as GPUBindGroupLayoutEntry)),
@@ -435,6 +464,8 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
     f[67] = Math.max(0, s.hitLobeOcclusionLength ?? DEFAULT_HIT_LOBE_OCCLUSION_LENGTH);
     const lobeRays = Math.min(16, Math.max(0, Math.floor(s.hitLobeOcclusionRays ?? 0)));
     u[79] = lobeRays === 1 ? 2 : lobeRays; // one ray of the pattern lands on the lobe's grazing side (below the surface): 2 is the least that tests it
+    u[80] = reprojectSource(s, frame.inputs); // W115 (T13, D5820)
+    f.set(mat4Mul(cam.prevProjection ?? cam.projection, cam.prevView ?? cam.view), 84);
     // 68-75: W74 (X4) the half-rate fill
     bilateralFillWeightWords(resolveBilateralFillWeights({
       planeTolerance: s.fillPlaneTolerance, normalPower: s.fillNormalPower, roughnessTolerance: s.fillRoughnessTolerance,
@@ -473,7 +504,11 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
     const coneTexture = out.hitColorFilterActive && settings.hitColorFilter === 'cone' ? out.hitColorPyramid : undefined;
     writeParams(frame, settings, !!coneTexture);
     const mixed = (settings.hitLobeFilterMixed ?? 1) < 1;
-    if (mixed) prevSource ??= device.createTexture({ label: 'rt previous source', size: [W, H], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    const reproject = mixed && reprojectSource(settings, inputs) > 0;
+    // W115: reprojecting, the source history (a fresh one is zeroed: code 0, distance 0, every sample falls back);
+    // else W52's copy of last frame's source, taken before the clear (no extra pass)
+    if (reproject) sourceHistory ??= device.createTexture({ label: 'rt source history', size: [W, H], format: HIT_SOURCE_HISTORY_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
+    else if (mixed) prevSource ??= device.createTexture({ label: 'rt previous source', size: [W, H], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     const traceGroup = device.createBindGroup({
       label: 'rt trace', layout: traceBgl,
       entries: [
@@ -491,12 +526,12 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
         { binding: 11, resource: source.createView() },
         // last frame's colour with hitColor 'history' (D1002)
         { binding: 12, resource: (useHistory ? inputs.history! : noHistory).createView() },
-        { binding: 13, resource: (useHistory ? inputs.motion! : noHistory).createView() },
-        { binding: 14, resource: (mixed ? prevSource! : noSource).createView() },
+        { binding: 13, resource: (useHistory || reproject ? inputs.motion! : noHistory).createView() },
+        { binding: 14, resource: (reproject ? sourceHistory! : mixed ? prevSource! : noSource).createView() },
       ],
     });
     timer?.begin();
-    if (mixed) cmd.copyTextureToTexture({ texture: source }, { texture: prevSource! }, [W, H]);
+    if (mixed && !reproject) cmd.copyTextureToTexture({ texture: source }, { texture: prevSource! }, [W, H]);
     // source = 0 everywhere; the trace pass marks the pixels it touches
     cmd.beginRenderPass({ label: 'rt clear source', colorAttachments: [{ view: source.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
     cmd.clearBuffer(state, RT_STATE_HEADER * 4, tilesX * tilesY * 4);
@@ -552,6 +587,25 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
       p.setPipeline(f.scatter); p.setBindGroup(0, scatterGroup); p.dispatchWorkgroupsIndirect(out.missArgs, 12);
       p.end();
     }
+    historyLive = reproject;
+    if (reproject) {
+      // W115: this frame's final source (after the fill), each pixel's camera and hit distance, read next frame
+      packPipe ??= device.createComputePipeline({
+        label: 'rt source history', layout: device.createPipelineLayout({ bindGroupLayouts: [packBgl] }),
+        compute: { module: device.createShaderModule({ label: 'rt source history', code: RT_SOURCE_HISTORY_WGSL }), entryPoint: 'main' },
+      });
+      const packGroup = device.createBindGroup({
+        label: 'rt source history', layout: packBgl,
+        entries: [{ binding: 0, resource: { buffer: params } },
+          { binding: 1, resource: out.depthHierarchy.createView({ baseMipLevel: 0, mipLevelCount: 1 }) },
+          { binding: 2, resource: source.createView() },
+          { binding: 3, resource: sourceHistory!.createView() },
+          { binding: 4, resource: out.hitDistance.createView() }],
+      });
+      p = cmd.beginComputePass({ label: 'rt source history', timestampWrites: timer?.pass('rt source history') });
+      p.setPipeline(packPipe); p.setBindGroup(0, packGroup); p.dispatchWorkgroups(Math.ceil(W / 8), Math.ceil(H / 8));
+      p.end();
+    }
     dispatches++;
     let slot = statsSlots.find((x) => x.reading === null);
     if (!slot && statsSlots.length < MAX_STATS_SLOTS) {
@@ -569,6 +623,7 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
 
   return {
     device, width: W, height: H, provider, source, state, tilesX, tilesY, dispatch, prepareHalfRate,
+    get sourceHistory() { return historyLive ? sourceHistory : null; },
     get halfRateReady() { return fillPipes !== null; },
     readStats() {
       const slot = latestStats;
@@ -594,7 +649,7 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
       return timer.timings;
     },
     destroy() {
-      source.destroy(); state.destroy(); params.destroy(); fillScratch?.destroy(); for (const x of statsSlots) x.buffer.destroy(); noHistory.destroy(); noSource.destroy(); prevSource?.destroy();
+      source.destroy(); state.destroy(); params.destroy(); fillScratch?.destroy(); for (const x of statsSlots) x.buffer.destroy(); noHistory.destroy(); noSource.destroy(); sourceHistory?.destroy(); prevSource?.destroy();
       timer?.destroy();
     },
   };

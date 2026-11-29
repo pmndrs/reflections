@@ -1879,6 +1879,99 @@ async function haloOptionChecks(pages) {
 }
 
 /**
+ * `--only lobe-mix-motion` (W115, T13, D5820): `hitLobeFilterMixed` reads last frame's hit source; in motion that is
+ * one frame late unless it is reprojected (`hitLobeFilterMixedReproject`). RT on, denoiser and AA off, a fixed frame
+ * index, so the only temporal input left is the hit source. Per scene (LAG_SCENES, examples/ssr scenes incl. the
+ * asset ones) and orbit speed (LAG_DEGS, deg per frame): metrics.motionLag (each
+ * moving frame against the same pose rendered again) with the option off (the floor: nothing temporal left), on with
+ * last frame's source as is, reprojected through the surface's motion, and through the reflection's. Checks: no GPU
+ * errors; at rest both reprojections = as is to the pixel. The lags are printed (info). Output:
+ * $OUT/lobe-mix-motion.json; LAG_SHOTS=1 also saves each scene's rest frame (option off) as lobe-mix-rest-<scene>.png
+ * (LAG_REST_ONLY=1: those alone, a before / after base for the option-off pixels).
+ */
+const LAG_REST = `async (keep) => {
+  const p = window.__p;
+  const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+  const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+  await p.step(12); // a flip of hitLobeFilterMixed rebuilds the tracer: let it settle
+  const u = await p.shot();
+  const B = await px(u);
+  if (keep) { window.__lagRef = B; return { url: u }; }
+  const A = window.__lagRef;
+  let diff = 0, max = 0;
+  for (let k = 0; k < A.length; k += 4) { const d = Math.max(Math.abs(A[k] - B[k]), Math.abs(A[k + 1] - B[k + 1]), Math.abs(A[k + 2] - B[k + 2])); if (d > 0) diff++; if (d > max) max = d; }
+  return { diff, max, px: A.length / 4 };
+}`;
+async function lobeMixMotionChecks(pages) {
+  const scenes = (process.env.LAG_SCENES ?? 'contact,offscreen,carConcept').split(',');
+  // LAG_FIXED=1: a fixed frame index, one visit per pose (exact, but the codes' noise is then screen-locked, which
+  // favours reading the same pixel); default: a random frame index every frame (consecutive indices rotate each
+  // pixel's blue-noise sample by the golden ratio and the quad's traced corner by one: at rest last frame's codes at a
+  // pixel correlate with this frame's there, a screen-locked pattern any motion breaks, which would read as lag) and
+  // each pose visited LAG_REPEATS times; the lag is the RMS sqrt(msd(deg) - msd(0)) (deg 0: the noise alone)
+  const fixed = process.env.LAG_FIXED === '1';
+  const moving = (process.env.LAG_DEGS ?? '0.5,2').split(',').map(Number).filter((d) => d > 0);
+  const degs = fixed ? moving : [0, ...moving];
+  const frames = Number(process.env.LAG_FRAMES ?? (fixed ? 16 : 8));
+  const repeats = fixed ? 1 : Number(process.env.LAG_REPEATS ?? 16);
+  const fi = (v) => `Object.defineProperty(window.__p.ssr.settings, 'frameIndex', ${v === 'random' ? '{ get: () => (Math.random() * 4294967296) >>> 0' : `{ value: ${v}, writable: true`}, enumerable: true, configurable: true })`;
+  // [label, hitLobeFilterMixed, hitLobeFilterMixedReproject]; 'option off' is the floor (nothing temporal left)
+  const configs = [['option off', 1, 'off'], ['as is', 0, 'off'], ['surface', 0, 'surface'], ['reflection', 0, 'reflection']];
+  const out = { date: new Date().toISOString(), frames, repeats, fixed, results: [] };
+  const file = path.join(OUT, `lobe-mix-motion${fixed ? '-fixed' : ''}.json`);
+  fs.mkdirSync(OUT, { recursive: true });
+  const errors = [];
+  for (const spec of scenes) {
+    const scene = spec;
+    const before = results.logs.length;
+    const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&rt=1&denoise=0&aa=off&scene=${scene}`);
+    pages.push(p);
+    try {
+      if (process.env.LAG_SKIP_MISSING && !(await p.T('window.__p.kit'))) { console.log(`  (${scene}: not available, skipped)`); continue; }
+      const set = (mixed, mode, index = fixed ? 7 : 'random') => p.T(`(window.__p.stop(), ${fi(index)}, window.__p.setSettings({ hitLobeFilterMixed: ${mixed}, hitLobeFilterMixedReproject: '${mode}' }))`);
+      const lag = (deg) => p.T(`window.__p.metrics.motionLag({ deg: ${deg}, frames: ${frames}, repeats: ${repeats} })`);
+      const row = { scene: spec, lag: {} };
+      for (const [label, mixed, mode] of process.env.LAG_REST_ONLY ? [] : configs) { // LAG_REST_ONLY=1: the rest frames only (with LAG_SHOTS, a before / after base)
+        await set(mixed, mode);
+        for (const deg of degs) {
+          const r = await lag(deg);
+          const R = r.regions.reflection ?? r.regions.whole;
+          (row.lag[label] ??= {})[deg] = { mean: R.mean, msd: R.msd, pctOver: R.pctOver, px: R.px };
+        }
+        for (const deg of moving) { const x = row.lag[label][deg]; x.lag = fixed ? x.mean : Math.sqrt(Math.max(0, x.msd - row.lag[label][0].msd)); }
+      }
+      {
+        // at rest: a fixed frame index, so two runs trace the same rays
+        await set(1, 'off', 7);
+        const ref = await p.T(`(${LAG_REST})(true)`);
+        if (process.env.LAG_SHOTS) savePng(`lobe-mix-rest-${scene}.png`, ref.url);
+        await set(0, 'off', 7);
+        await p.T(`(${LAG_REST})(true)`); // the first frames after the flip still settle (the traced pass rebuilt)
+        row.restFloor = await p.T(`(${LAG_REST})(false)`); // as is against itself: 0 once settled
+        await p.T(`(${LAG_REST})(true)`);
+        row.rest = {};
+        for (const mode of ['surface', 'reflection']) { await set(0, mode, 7); row.rest[mode] = await p.T(`(${LAG_REST})(false)`); }
+      }
+      errors.push(...(await p.T('window.__p.gpuErrors')), ...results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
+      out.results.push(row);
+      fs.writeFileSync(file, JSON.stringify(out, null, 1));
+      if (!process.env.LAG_REST_ONLY) for (const deg of moving) console.log(`  ${spec} ${deg} deg/frame: reflection ${fixed ? 'mean |moving - caught up|' : 'RMS lag (msd moving / still)'}: ${configs.map(([l]) => { const x = row.lag[l][deg]; return `${l} ${x.lag.toFixed(4)}${fixed ? ` (${x.pctOver.toFixed(3)} % > 2)` : ` (${x.msd.toFixed(3)} / ${row.lag[l][0].msd.toFixed(3)})`}`; }).join(', ')}`);
+      if (row.rest) console.log(`  ${spec} at rest vs as is: ${Object.entries(row.rest).map(([m, r]) => `${m} ${r.diff} px differ (max ${r.max})`).join(', ')}`);
+    } finally {
+      p.close(); const k = pages.indexOf(p); if (k >= 0) pages.splice(k, 1);
+    }
+  }
+  check('lobe-mix-motion: every scene ran, no GPU errors', out.results.length > 0 && errors.length === 0, `${file}${errors.length ? '; ' + errors[0] : ''}`);
+  const rest = out.results.filter((r) => r.rest);
+  check('lobe-mix-motion: at rest the reprojected hit source (surface, reflection) = last frame\'s as is (0 px differ)', rest.length > 0 && rest.every((r) => Object.values(r.rest).every((x) => x.diff === 0)),
+    rest.map((r) => `${r.scene} ${Object.entries(r.rest).map(([m, x]) => `${m} ${x.diff} px`).join(' ')}`).join(', '));
+  if (process.env.LAG_REST_ONLY) return;
+  const cmp = out.results.flatMap((r) => moving.map((d) => ({ s: `${r.scene}@${d}`, off: r.lag['option off'][d].lag, as: r.lag['as is'][d].lag, su: r.lag.surface[d].lag, re: r.lag.reflection[d].lag })));
+  // a measurement, not a gate (W115: no reprojection lowered the lag beyond the signal's own noise; the default is 'off')
+  console.log(`  (info) lag per scene@deg/frame: ${cmp.map((c) => `${c.s}: option off ${c.off.toFixed(4)} as is ${c.as.toFixed(4)} surface ${c.su.toFixed(4)} reflection ${c.re.toFixed(4)}`).join('; ')}`);
+}
+
+/**
  * W107 (T14, D5700): lobe occlusion at traced hits (`hitLobeOcclusionRays`) runs and only darkens: the offscreen
  * scene (its wall is reflected through traced off-screen hits), RT on, denoiser and AA off, a fixed frame index.
  * 4 rays against 0: darker only; back to 0 rays: the frame it started from, to the pixel. HALO_FRAME's comparison
@@ -4228,6 +4321,7 @@ async function main() {
     }
     if (runs('ssr-rt')) { await ssrRtChecks(pages); await lobeOcclusionChecks(pages); } // W107 (T14, D5700)
     if (only === 'halo-options') await haloOptionChecks(pages); // W52 (D3640-D3642)
+    if (only === 'lobe-mix-motion') await lobeMixMotionChecks(pages); // W115 (T13, D5820)
     if (only === 'ssr-exp-x1') await x1Checks(pages); // W71 (X1, D5000-D5003): defaults identical on examples/ssr
     if (only === 'ssr-exp-grazing') await grazingSweep(pages); // W71 (X1 #3): grazing sweep vs the path tracer (minutes), JSON to out/w71-grazing.json
     if (only === 'hit-source') await hitSourceChecks(pages); // W53 (D3660-D3662)

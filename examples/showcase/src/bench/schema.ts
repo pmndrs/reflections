@@ -248,6 +248,11 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'W52 (D3641): the lobe filter x this where traced and screen-space hits mix (last frame\'s source around the pixel). W50\'s halo: lip 80 -> 56 at 0, but the skirt 50 -> 23 (PT 35), and it overshoots at 1080p (D3643: the halo is mostly a 960x540 effect). Below 1 the tracer is rebuilt once (one more sampled texture).',
     cost: '+0.07 ms (W52)',
   }),
+  sel('s.hitLobeFilterMixedReproject', 'sssr', 'Lobe filter where hits mix: reprojection', [['off', 'off (same pixel)'], ['reflection', 'reflection (virtual point)'], ['surface', 'surface (motion vectors)']], 'off', {
+    appliesTo: OURS_SSR, api: 'settings.hitLobeFilterMixedReproject (+ traceSettings)',
+    tradeoff: 'W115 (T13, D5820): with the lobe filter where hits mix below 1, last frame\'s hit source is read where each sample was last frame instead of at the same pixel. \'reflection\': where its reflection was (virtual point at the hit distance); \'surface\': where the surface was (motion vectors). A disocclusion or off screen falls back to the same pixel; same pixels at rest. Measured: no lag beyond the signal\'s own per-frame noise to remove (the hit source is a 1-spp ray outcome); \'reflection\' raised carConcept\'s orbit flicker 1.9 % (0.3746 -> 0.3818), \'surface\' changed nothing. Default off.',
+    cost: '\'reflection\' / \'surface\': a source-history pass (0.07 ms at 1080p) and the reprojected lookups, about +0.1-0.3 ms in all on carConcept (shared GPU, noisy)',
+  }),
   sel('s.hitShadeOcclusion', 'sssr', 'Re-shade occlusion', [['off', 'off'], ['screen', 'screen (8-sample depth march along R)']], 'off', {
     appliesTo: OURS_SSR, api: 'settings.hitShadeOcclusion (+ traceSettings)',
     tradeoff: 'W52 (D3642): a re-shaded hit marches the depth buffer along R and darkens where blocked (the re-shade had no occlusion, W44). Wheel 43 -> 37 (PT 26); works without RT. Untuned.',

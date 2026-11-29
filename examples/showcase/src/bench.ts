@@ -1033,6 +1033,7 @@ async function main() {
     of: metricsFor,
     restDrift: pageMetric('restDrift'), orbitFlicker: pageMetric('orbitFlicker'), quadEnergy: pageMetric('quadEnergy'),
     edgePan: pageMetric('edgePan'), speckle: pageMetric('speckle'), energy: pageMetric('energy'), all: pageMetric('all'),
+    motionLag: pageMetric('motionLag'), // W115 (T13)
     lineSpread: (o?: Parameters<BenchPTMetrics['lineSpread']>[0]) => ptMetrics.lineSpread(o),
     grazing: (o?: Parameters<BenchPTMetrics['grazing']>[0]) => ptMetrics.grazing(o),
     /** The last Measure's X0 images (PT reference, each method's mean). */

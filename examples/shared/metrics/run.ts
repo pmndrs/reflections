@@ -114,6 +114,8 @@ export interface Metrics {
   energy(o?: EnergyOptions): Promise<EnergyResult | null>;
   /** W85: per-stage (display / raw signal / denoised) consecutive-frame change at rest: where the flicker enters. */
   stageRest(o?: StageRestOptions): Promise<StageRestResult>;
+  /** W115 (T13): in an orbit, each moving frame against the same pose rendered again (history caught up). */
+  motionLag(o?: MotionLagOptions): Promise<MotionLagResult>;
   /** Every metric above with its defaults (or the options per metric), one result object. */
   all(o?: AllOptions): Promise<Record<string, unknown>>;
 }
@@ -140,6 +142,9 @@ export interface EnergyResult { frames: number; size: [number, number]; regions:
 export interface StageRestOptions extends RegionOptions { warm?: number; frames?: number }
 /** `stages.<display|signal|denoised>.<region>.mean`: the mean |frame - previous| (display 8-bit luma; signal / denoised linear luminance). */
 export interface StageRestResult { frames: number; stages: Record<string, PerRegion<{ px: number; mean: number }>> }
+export interface MotionLagOptions extends RegionOptions { warm?: number; deg?: number; frames?: number; repeats?: number; threshold?: number; heat?: boolean; gain?: number }
+/** `msd`: mean squared |mean A - mean B|; it adds (noise variance + lag^2), so lag^2 = msd at `deg` - msd at deg 0. */
+export interface MotionLagResult { deg: number; frames: number; repeats: number; threshold: number; regions: PerRegion<{ px: number; mean: number; msd: number; pctOver: number }>; heat?: string }
 export interface AllOptions { regions?: Record<string, Mask>; restDrift?: RestDriftOptions | false; orbitFlicker?: OrbitOptions | false; quadEnergy?: QuadOptions | false; edgePan?: EdgePanOptions | false; speckle?: SpeckleOptions | false; energy?: EnergyOptions | false }
 
 export function createMetrics(host: MetricsHost): Metrics {
@@ -387,5 +392,49 @@ export function createMetrics(host: MetricsHost): Metrics {
     return round({ frames, stages: out });
   }
 
-  return { regions, restDrift, orbitFlicker, quadEnergy: quad, edgePan, speckle: speck, energy, stageRest, all };
+  /**
+   * W115 (T13): one-frame lag of last frame's signals in motion. The camera orbits about the view's target, `deg`
+   * per frame, over `frames` poses; at each pose the frame rendered while moving (`A`: the frame before it at the
+   * previous pose) is compared with the same pose rendered once more (`B`: its history from this pose, what the
+   * frame would be had the history caught up). With `repeats` > 1 each pose is visited that many times (previous
+   * pose, A, B) and the means of A and of B are compared, so per-frame noise (an advancing frame index) averages out
+   * and what is left is the systematic lag (the floor: the same run with the signal off, ~ noise / sqrt(repeats)).
+   * Per region: mean |mean A - mean B| (8-bit luma), its mean square `msd` and % px > `threshold`; `heat` (when
+   * asked) a PNG of it x `gain`. With noise, `msd` = noise variance + lag^2: run `deg: 0` too (A and B at the same
+   * pose, the noise alone) and take the difference. Without the temporal passes (denoiser, AA), whose own catch-up
+   * it would otherwise measure.
+   */
+  async function motionLag(o: MotionLagOptions = {}): Promise<MotionLagResult> {
+    const deg = o.deg ?? 0.5, frames = o.frames ?? 16, t = o.threshold ?? 2, K = Math.max(1, o.repeats ?? 1);
+    return withView(async () => {
+      const R = await start(o, o.warm ?? 8);
+      const v0 = host.getView();
+      const off0 = sub(v0.pos, v0.target);
+      const at = (a: number) => host.setView(add(v0.target, yaw(off0, a)), v0.target);
+      const sum = new Float64Array(N), sq = new Float64Array(N), over = new Float64Array(N);
+      const sA = new Float64Array(N), sB = new Float64Array(N);
+      for (let f = 0; f < frames; f++) {
+        sA.fill(0); sB.fill(0);
+        for (let k = 0; k < K; k++) {
+          if (K > 1) { at(f * deg); await host.step(1); }
+          at((f + 1) * deg);
+          const A = await luma();
+          const B = await luma();
+          for (let i = 0; i < N; i++) { sA[i] += A[i]; sB[i] += B[i]; }
+        }
+        for (let i = 0; i < N; i++) { const d = Math.abs(sA[i] - sB[i]) / K; sum[i] += d / frames; sq[i] += (d * d) / frames; if (d > t) over[i] += 1 / frames; }
+      }
+      const out: MotionLagResult['regions'] = {};
+      for (const [k, m] of Object.entries(R)) {
+        let px = 0, s = 0, s2 = 0, ov = 0;
+        for (let i = 0; i < N; i++) if (m[i]) { px++; s += sum[i]; s2 += sq[i]; ov += over[i]; }
+        out[k] = { px, mean: px ? s / px : 0, msd: px ? s2 / px : 0, pctOver: px ? (100 * ov) / px : 0 };
+      }
+      const res: MotionLagResult = round({ deg, frames, repeats: K, threshold: t, regions: out });
+      if (o.heat) { const g = o.gain ?? 16; res.heat = await toPng(W, H, (i) => sum[i] * g); }
+      return res;
+    });
+  }
+
+  return { regions, restDrift, orbitFlicker, quadEnergy: quad, edgePan, speckle: speck, energy, stageRest, motionLag, all };
 }
