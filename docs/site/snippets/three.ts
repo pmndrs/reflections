@@ -52,6 +52,29 @@ export async function oneCall(canvas: HTMLCanvasElement, scene: THREE.Scene, cam
   return reflections;
 }
 
+export async function dropInOptions(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  // #region reflections-options
+  const reflections = await Reflections.create(renderer, scene, {
+    rayTracing: true,
+    antialias: 'upscaler', // temporal AA after the composite (needs @pmndrs/upscaler); { ratio: 1.5 } also upscales
+    autoRefit: true, // the default: the BVH follows moving, skinned and morphed meshes
+    rebake: { budgetMs: 4 }, // re-capture the probes when the scene changes, a few ms a frame
+    hitColor: 'final', // a reflected ray's hit shows last frame's image (reflections in reflections)
+  });
+
+  renderer.setAnimationLoop(() => {
+    // move things as usual: nothing else to call
+    reflections.render(camera);
+  });
+
+  // a change the watch can't see (a material edit): ask for a re-capture
+  reflections.requestBake();
+  // a camera cut: drop every history (reflections, denoiser, anti-aliasing)
+  reflections.resetHistory();
+  // #endregion
+  return reflections;
+}
+
 export async function firstFrame(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, denoiser: TemporalDenoiser<SpecularInputs> | null) {
   // #region first-frame
   // G-buffer + screen-space trace, on the renderer's own device.

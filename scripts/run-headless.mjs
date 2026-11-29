@@ -4731,7 +4731,7 @@ async function main() {
     if (runs('quickstart')) {
       await dropInChecks(pages, 'examples/quickstart', '/quickstart/?manual');
       await dropInChecks(pages, 'examples/quickstart probes only', '/quickstart/probes.html?manual');
-      await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier, no anti-aliasing in the quick start (backlog)
+      await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier; anti-aliasing is opt-in (W123, `?aa=upscaler`: 0.27 -> 0.01 % at full res)
       await quickstartAAChecks(pages); // W123 (T72): the drop-in's antialias option
       await quickstartRefitChecks(pages); // W123 (T72): the drop-in refits the BVH to moving meshes (autoRefit)
       await quickstartRebakeChecks(pages); // W123 (T72): the drop-in re-captures its probe when the scene changes (rebake)

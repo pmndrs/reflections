@@ -59,7 +59,8 @@ Reflections on an ordinary three.js scene: one `Reflections.create()` and `refle
 **Try this.**
 
 - Untick the reflections checkbox: three.js draws the scene alone, with the probe as its environment
-- Add `?rt=1` to the URL for the ray-traced fallback, or `?preset=performance` for half-resolution reflections
+- Add `?rt=1` for the ray-traced fallback, `?preset=performance` for half-resolution reflections, `?aa=upscaler` for temporal anti-aliasing (the last shimmer at rest goes)
+- Add `?move=1&rt=1`, then `&refit=0` (the ray-traced reflections stay where the meshes started), or `?move=1&rebake=1` (the probe follows the knot and the ball)
 
 [Open the live page](/examples/quickstart/) · [Source](https://github.com/pmndrs/reflections/blob/main/examples/quickstart/src/main.ts) · [Docs](/getting-started/quick-start)
 
@@ -207,11 +208,11 @@ Rays fill what screen space misses: reflections of things above the frame and be
 
 ### Ray tracing moving meshes
 
-`reflections.trace.refit()` each frame keeps the ray-traced reflections of moving meshes where the meshes are.
+The BVH follows moving meshes (`trace.refit()`, which `reflections.render()` calls each frame), so their ray-traced reflections stay where the meshes are.
 
-**What it shows.** Why moving meshes need `trace.refit()` each frame. Without it, rays still hit them where they stood at load, so their reflections lag or ghost.
+**What it shows.** Why the BVH is refitted each frame. Without it (`autoRefit: false`), rays still hit the meshes where they stood at load, so their reflections lag or ghost.
 
-**Compare.** Untick Refit. The BVH then keeps the pose it was built with, and the reflections go stale.
+**Compare.** Untick Refit (`reflections.autoRefit = false`). The BVH then keeps the pose it was built with, and the reflections go stale.
 
 **Try this.**
 

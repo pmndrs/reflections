@@ -44,7 +44,7 @@ renderer.setAnimationLoop(() => reflections.render(camera)); // where you called
 
 `denoiser/ffx` is the [`denoiser`](https://github.com/pmndrs/denoiser) package, version 2 or newer. Leave the option out and reflections still work, but glossy surfaces are noisier.
 
-`Reflections.create` takes `preset` (`'default'`, or `'performance'` for half-resolution reflections), `probes`, `rayTracing: true` (the ray-traced fallback; needs `@pmndrs/raytracer` and `@pmndrs/bvh`) and `settings`. A complete page: [`examples/quickstart`](examples/quickstart/). Every piece (`reflections.ssr`, `.hybrid`, `.probes`, `.pipeline`) stays public.
+`Reflections.create` takes `preset` (`'default'`, or `'performance'` for half-resolution reflections), `probes`, `rayTracing: true` (the ray-traced fallback; needs `@pmndrs/raytracer` and `@pmndrs/bvh`; the BVH follows moving, skinned and morphed meshes by itself, `autoRefit`), `antialias: 'upscaler'` (temporal anti-aliasing after the composite; needs `@pmndrs/upscaler`), `rebake: true` (re-capture the probes when the scene changes, a few ms a frame), `hitColor: 'final'` (reflections in reflections) and `settings`. A complete page: [`examples/quickstart`](examples/quickstart/). Every piece (`reflections.ssr`, `.hybrid`, `.probes`, `.pipeline`) stays public.
 
 ### Probes only
 

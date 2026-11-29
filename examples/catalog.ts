@@ -186,19 +186,23 @@ export const EXAMPLES: readonly ExampleEntry[] = [
     description:
       'The scene is plain three.js. `Reflections.create(renderer, scene)` renders it into a G-buffer (the scene\'s depth, normals and materials), traces screen-space reflections, ' +
       'fills what the screen cannot see from a baked probe, denoises, and composites. The render loop calls `reflections.render(camera)` instead of `renderer.render()`. ' +
-      'URL options: `?rt=1` adds the ray-traced fallback, `?preset=performance` uses half-resolution reflections, `?denoise=0` turns the denoiser off.',
+      'URL options: `?rt=1` adds the ray-traced fallback, `?preset=performance` uses half-resolution reflections, `?denoise=0` turns the denoiser off. ' +
+      'One key per drop-in option: `?aa=upscaler` (`antialias`: temporal AA through `@pmndrs/upscaler`; `&ratio=1.5` renders below the display size), ' +
+      '`?move=1` animates the knot and the ball (with `?rt=1` the BVH follows them, `autoRefit`; `&refit=0` turns it off), ' +
+      '`?rebake=1` re-captures the probe when the scene changes (`rebake`, `&budget=<ms>`), `?hit=final` (`hitColor`: last frame\'s image as the hit colour).',
     brief: {
       kind: 'educational',
       shows: 'The smallest complete program: an existing three.js scene gets screen-space reflections, a probe for what the screen cannot see, and the denoiser, all from one object.',
       tryThis: [
         'Untick the reflections checkbox: three.js draws the scene alone, with the probe as its environment',
-        'Add `?rt=1` to the URL for the ray-traced fallback, or `?preset=performance` for half-resolution reflections',
+        'Add `?rt=1` for the ray-traced fallback, `?preset=performance` for half-resolution reflections, `?aa=upscaler` for temporal anti-aliasing (the last shimmer at rest goes)',
+        'Add `?move=1&rt=1`, then `&refit=0` (the ray-traced reflections stay where the meshes started), or `?move=1&rebake=1` (the probe follows the knot and the ball)',
       ],
       compare: 'The reflections checkbox. Unticked, three.js draws the scene without this package.',
     },
     category: 'start',
     status: 'stable',
-    tags: ['three', 'Reflections.create', 'ssr', 'probes', 'denoiser'],
+    tags: ['three', 'Reflections.create', 'ssr', 'probes', 'denoiser', 'antialias', 'refit', 'rebake'],
     docs: 'getting-started/quick-start',
     source: 'examples/quickstart/src/main.ts',
   },

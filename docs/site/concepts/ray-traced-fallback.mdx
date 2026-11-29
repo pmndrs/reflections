@@ -43,7 +43,9 @@ const ssr = new ScreenSpaceReflectionsPass(renderer, { trace: { provider } });
 ```
 
 With `Reflections.create` it is one option: `rayTracing: true` traces every visible mesh, and an array of objects
-traces only those. The helper above returns `{ provider, refit }`. Call `refit()` each frame for meshes that move.
+traces only those, and `render()` refits the BVH each frame to meshes that moved or deform (`autoRefit`, on by
+default; a still scene costs a matrix compare). The helper above returns `{ provider, refit }`: with it, call `refit()`
+each frame for meshes that move.
 
 The ray-traced pass is off unless you pass `trace`. It lights hits with the scene's environment (or the probes), and
 with the scene's directional lights, shadowed by one ray each. Pass `trace.settings` to tune the ray budget, length,
@@ -54,8 +56,9 @@ origin offset, and whether on-screen hits are reused instead of re-traced.
 - **Cost.** It is the most expensive source. `maxTracedRaysPerFrame` and `maxRaysPerTile` cap it, and
   `missRoughnessThreshold` limits it to glossy misses.
 - **Static BVH.** The BVH is built from the meshes you give it. Build it again when the scene's geometry changes.
-  Moving meshes keep their geometry: call `refit()` to update their transforms. That rebuilds the scene copy, so its
-  CPU cost grows with the scene.
+  Moving meshes keep their geometry: `refit()` updates their transforms (and re-poses skinned and morphed meshes). It
+  rebuilds the scene copy only when a matrix moved, so its CPU cost grows with the scene while things move and is a
+  matrix compare when nothing does. `Reflections` calls it each frame (`autoRefit`).
 - **Hit materials.** Hits are shaded from a per-triangle material table (colour, roughness, metalness), not from your
   full material graph. Colours match three's on-screen look closely for standard materials. Hits read the base colour and
   roughness / metalness maps at their uv (emissive maps too with `textures: { emissive: true }` in the provider
