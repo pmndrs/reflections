@@ -702,13 +702,18 @@ async function main() {
     const overlays = [inset, insetBorder, insetLabel, hud];
     for (const o of overlays) o.visible = false;
     view.ssrEnabled = false; probes.enabled = false;
+    // Deterministic grabs (W125 review): no canvas readback (a WebGPU canvas hands back whatever it last
+    // presented, or nothing): render the frame, then the stage (the composite filter) into an 8-bit
+    // RenderTexture of the canvas's size, and read that back once the queue is done.
+    const shotRT = RenderTexture.create({ width: W, height: H, resolution: 1, format: 'rgba8unorm', antialias: false, autoGenerateMipmaps: false });
     const grab = async () => {
-      frame(); await idle(); frame(); await idle();
-      const bmp = await createImageBitmap(app.canvas as HTMLCanvasElement);
-      const c2 = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = c2.getContext('2d')!;
-      g.drawImage(bmp, 0, 0); bmp.close();
-      return g.getImageData(0, 0, c2.width, c2.height).data;
+      frame(); await idle();
+      renderer.render({ container: app.stage, target: shotRT, clearColor: [0, 0, 0, 1] });
+      await idle();
+      const f = (await readTexture(getGPUTexture(renderer, shotRT))).data;
+      const out = new Uint8ClampedArray(f.length);
+      for (let i = 0; i < f.length; i++) out[i] = Math.round(f[i] * 255);
+      return out;
     };
     view.debugView = 'final';
     view.composite.fresnel = 'pixi3d';
@@ -716,11 +721,17 @@ async function main() {
     const nr = await readTexture(view.targets.normal.gpu), mat = await readTexture(view.targets.material.gpu), mo = await readTexture(view.targets.motion.gpu);
     view.composite.fresnel = 'split-sum';
     const before = await grab();
+    view.debugView = 'lit';
+    const oursLit = await grab(); // the scene colour with the bit: what 'theirs' must differ from on geometry
     const reflective = meshes.map(({ mesh: m }) => m.material);
     for (const { mesh: m, options } of meshes) m.material = new Material3D(options);
-    view.debugView = 'lit';
     const theirs = await grab();
+    const theirsAgain = await grab(); // must equal `theirs` (nothing left to settle)
     meshes.forEach(({ mesh: m }, i) => { const plain = m.material; m.material = reflective[i]; plain.destroy(); });
+    view.debugView = 'final';
+    view.composite.fresnel = 'pixi3d';
+    const afterAgain = await grab(); // must equal `after` (the materials are back)
+    shotRT.destroy(true);
     view.debugView = saved.view; view.composite.fresnel = saved.fresnel;
     view.ssrEnabled = saved.ssr; probes.enabled = saved.probes;
     for (const o of overlays) o.visible = true;
@@ -744,6 +755,17 @@ async function main() {
     };
     const out: Record<string, unknown> = {};
     for (const [k, px] of Object.entries(groups)) out[k] = { pixels: px.length, before: stat(before, px), after: stat(after, px) };
+    // sanity: each grab is the configuration it was set to
+    const sky: number[] = [];
+    for (let i = 0; i < w * h; i++) if (mo.data[i * 4 + 3] < 0.5) sky.push(i);
+    const meanDiff = (a: Uint8ClampedArray, b: Uint8ClampedArray, px: number[]) => Number((px.reduce((acc, i) => acc + Math.max(Math.abs(a[i * 4] - b[i * 4]), Math.abs(a[i * 4 + 1] - b[i * 4 + 1]), Math.abs(a[i * 4 + 2] - b[i * 4 + 2])), 0) / Math.max(px.length, 1)).toFixed(3));
+    out.sanity = {
+      theirsVsOursLit: meanDiff(theirs, oursLit, groups.geometry), // > 0: pixi-3d's own specular is in theirs, not in our lit
+      afterVsBeforeFloor: meanDiff(after, before, groups.glossyFloor), // > 0: the fresnel switch took effect
+      theirsRepeat: meanDiff(theirs, theirsAgain, groups.geometry), // 0
+      afterRepeat: meanDiff(after, afterAgain, groups.geometry), // 0
+      skyAfterVsTheirs: meanDiff(after, theirs, sky), // 0: the sky passes through both
+    };
     return out;
   }
 

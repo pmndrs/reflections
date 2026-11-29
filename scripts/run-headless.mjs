@@ -4127,10 +4127,14 @@ async function pixi3dChecks(pages) {
       // W125 (T51, D6020): env-only composite vs pixi-3d rendering its own environment specular (Babylon's iblCompare)
       const ic = await p.T('window.__p.iblCompare()');
       const fmtIbl = (g) => `${g.pixels} px: before mean ${g.before.mean} p99 ${g.before.p99} signed ${g.before.signed} -> after mean ${g.after.mean} p99 ${g.after.p99} signed ${g.after.signed}`;
-      console.log(`  pixi3d env-only composite vs pixi-3d's own environment specular (/255, fresnel 'split-sum' -> 'pixi3d'): ${Object.entries(ic).map(([k, g]) => `${k} ${fmtIbl(g)}`).join('; ')}`);
+      const { sanity: icSane, ...icGroups } = ic;
+      console.log(`  pixi3d env-only composite vs pixi-3d's own environment specular (/255, fresnel 'split-sum' -> 'pixi3d'): ${Object.entries(icGroups).map(([k, g]) => `${k} ${fmtIbl(g)}`).join('; ')}; sanity ${JSON.stringify(icSane)}`);
+      // sanity (W125 review): each grab is the configuration it was set to: theirs carries pixi-3d's specular, the fresnel
+      // switch shows on the floor, repeats are identical, the sky passes through
+      const icOk = icSane.theirsVsOursLit > 0.5 && icSane.afterVsBeforeFloor > 0.5 && icSane.theirsRepeat === 0 && icSane.afterRepeat === 0 && icSane.skyAfterVsTheirs < 0.05;
       check("pixi3d: env-only composite close to pixi-3d's own environment specular (iblCompare)",
-        ic.geometry.pixels > 10000 && ic.geometry.after.mean <= ic.geometry.before.mean && ic.geometry.after.mean < 2,
-        `geometry mean ${ic.geometry.before.mean} -> ${ic.geometry.after.mean}, p99 ${ic.geometry.before.p99} -> ${ic.geometry.after.p99} (/255)`);
+        icOk && ic.geometry.pixels > 10000 && ic.geometry.after.mean < ic.geometry.before.mean && ic.geometry.after.mean < 1,
+        `geometry mean ${ic.geometry.before.mean} -> ${ic.geometry.after.mean}, p99 ${ic.geometry.before.p99} -> ${ic.geometry.after.p99} (/255); sanity ${JSON.stringify(icSane)}`);
       const mc = await p.T('window.__p.motionCheck()');
       const err = Object.fromEntries(mc.rows.map((r) => [r.scale, r.meanError]));
       check('pixi3d: motion reprojects with motionVectorScale [1, 1]', mc.best === '1,1' && err['1,1'] < 0.5 * err['0,0'],
