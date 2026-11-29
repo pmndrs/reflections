@@ -1,0 +1,11 @@
+{
+  "rounds": 2,
+  "job": "ab-stages.js",
+  "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'off', settings: { backFaceDepth: false } }, { name: 'on', settings: { backFaceDepth: true } }];",
+  "configs": [
+    { "name": "ssr mirrorWall", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing" },
+    { "name": "ssr carConcept", "url": "ssr/?scene=carConcept&w=1920&h=1080&gpuTime&timing" },
+    { "name": "ssr sponza", "url": "ssr/?scene=sponza&w=1920&h=1080&gpuTime&timing" },
+    { "name": "ssr facingMirrors", "url": "ssr/?scene=facingMirrors&w=1920&h=1080&gpuTime&timing" }
+  ]
+}

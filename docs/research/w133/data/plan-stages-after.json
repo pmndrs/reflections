@@ -1,0 +1,9 @@
+{
+  "rounds": 3,
+  "job": "stages.js",
+  "prelude": "const N = 40, WARM = 30;",
+  "configs": [
+    { "name": "ssr rooms", "url": "ssr/?scene=rooms&w=1920&h=1080&gpuTime&timing" },
+    { "name": "ssr moving rt", "url": "ssr/?scene=moving&w=1920&h=1080&gpuTime&timing&rt=1" }
+  ]
+}

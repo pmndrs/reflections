@@ -1,0 +1,4797 @@
+{
+ "plan": {
+  "rounds": 2,
+  "job": "ab-stages.js",
+  "configs": [
+   {
+    "name": "sponza rt thickness",
+    "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&rt=1&texLimit=adapter",
+    "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'add (0)', settings: { thicknessDepthMode: 'add', thicknessDepthFactor: 0 } }, { name: 'relative 0.02 (RT default)', settings: { thicknessDepthMode: 'relative', thicknessDepthFactor: 0.02 } }];"
+   },
+   {
+    "name": "mirrorWall rt thickness",
+    "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&rt=1",
+    "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'add (0)', settings: { thicknessDepthMode: 'add', thicknessDepthFactor: 0 } }, { name: 'relative 0.02 (RT default)', settings: { thicknessDepthMode: 'relative', thicknessDepthFactor: 0.02 } }];"
+   },
+   {
+    "name": "contact rayReuse",
+    "url": "ssr/?scene=contact&w=1920&h=1080&gpuTime&timing",
+    "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'copy', settings: { rayReuse: 'copy' } }, { name: 'ratio', settings: { rayReuse: 'ratio' } }];"
+   },
+   {
+    "name": "sponza rayReuse",
+    "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&texLimit=adapter",
+    "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'copy', settings: { rayReuse: 'copy' } }, { name: 'ratio', settings: { rayReuse: 'ratio' } }];"
+   }
+  ]
+ },
+ "loads": [
+  "2.77 2.91 3.31",
+  "3.67 3.14 3.38",
+  "3.16 3.08 3.35",
+  "2.85 3.02 3.32",
+  "3.05 3.07 3.32",
+  "2.81 3.01 3.29",
+  "2.56 2.93 3.25",
+  "2.56 2.89 3.23"
+ ],
+ "summary": {
+  "sponza rt thickness / add (0)": {
+   "gbuffer": {
+    "med": 1.46,
+    "min": 1.457,
+    "max": 1.461,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.183,
+    "min": 0.182,
+    "max": 0.183,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.114,
+    "min": 0.114,
+    "max": 0.115,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.192,
+    "min": 0.192,
+    "max": 0.193,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.298,
+    "min": 0.297,
+    "max": 0.299,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt begin": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt trace": {
+    "med": 1.468,
+    "min": 1.462,
+    "max": 1.483,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.507,
+    "min": 0.502,
+    "max": 0.515,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.202,
+    "min": 0.172,
+    "max": 0.228,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.389,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.39,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.369,
+    "min": 0.369,
+    "max": 0.37,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.347,
+    "min": 1.317,
+    "max": 1.374,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.983,
+    "min": 0.978,
+    "max": 0.988,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.138,
+    "min": 0.137,
+    "max": 0.138,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.129,
+    "min": 0.128,
+    "max": 0.129,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.01,
+    "min": 0.01,
+    "max": 0.011,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.206,
+    "min": 0.206,
+    "max": 0.207,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.486,
+    "min": 0.486,
+    "max": 0.487,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.074,
+    "min": 0.073,
+    "max": 0.075,
+    "n": 8
+   }
+  },
+  "sponza rt thickness / relative 0.02 (RT default)": {
+   "gbuffer": {
+    "med": 1.459,
+    "min": 1.456,
+    "max": 1.467,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.183,
+    "min": 0.182,
+    "max": 0.183,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.114,
+    "min": 0.114,
+    "max": 0.115,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.193,
+    "min": 0.192,
+    "max": 0.193,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.295,
+    "min": 0.292,
+    "max": 0.295,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt begin": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt trace": {
+    "med": 1.682,
+    "min": 1.664,
+    "max": 1.688,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.499,
+    "min": 0.469,
+    "max": 0.511,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.18,
+    "min": 0.153,
+    "max": 0.205,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.389,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.39,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.369,
+    "min": 0.369,
+    "max": 0.37,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.329,
+    "min": 1.3,
+    "max": 1.353,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.982,
+    "min": 0.979,
+    "max": 0.989,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.138,
+    "min": 0.137,
+    "max": 0.14,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.129,
+    "min": 0.128,
+    "max": 0.13,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.011,
+    "min": 0.01,
+    "max": 0.011,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.207,
+    "min": 0.206,
+    "max": 0.209,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.486,
+    "min": 0.485,
+    "max": 0.488,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.073,
+    "min": 0.073,
+    "max": 0.074,
+    "n": 8
+   }
+  },
+  "sponza rt thickness / relative 0.02 (RT default) - add (0)": {
+   "gbuffer": {
+    "med": 0,
+    "min": -0.005,
+    "max": 0.008,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0,
+    "min": 0,
+    "max": 0.001,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": -0.003,
+    "min": -0.005,
+    "max": -0.002,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: rt begin": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: rt trace": {
+    "med": 0.213,
+    "min": 0.183,
+    "max": 0.224,
+    "n": 8
+   },
+   "signal": {
+    "med": -0.011,
+    "min": -0.036,
+    "max": 0.005,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": -0.023,
+    "min": -0.035,
+    "max": 0.026,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0,
+    "min": 0,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": -0.021,
+    "min": -0.03,
+    "max": 0.024,
+    "n": 8
+   },
+   "composite": {
+    "med": -0.001,
+    "min": -0.008,
+    "max": 0.011,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.003,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.002,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.003,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.001,
+    "min": -0.001,
+    "max": 0.002,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.001,
+    "n": 8
+   }
+  },
+  "mirrorWall rt thickness / add (0)": {
+   "gbuffer": {
+    "med": 0.344,
+    "min": 0.336,
+    "max": 0.348,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.183,
+    "min": 0.182,
+    "max": 0.183,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.11,
+    "min": 0.109,
+    "max": 0.12,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.19,
+    "min": 0.19,
+    "max": 0.191,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.762,
+    "min": 0.759,
+    "max": 0.779,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt begin": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt trace": {
+    "med": 0.132,
+    "min": 0.13,
+    "max": 0.132,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.189,
+    "min": 0.183,
+    "max": 0.204,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.042,
+    "min": 0.042,
+    "max": 0.043,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.426,
+    "min": 0.426,
+    "max": 0.436,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.261,
+    "min": 0.26,
+    "max": 0.267,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.388,
+    "min": 0.388,
+    "max": 0.398,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.118,
+    "min": 1.116,
+    "max": 1.148,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.554,
+    "min": 0.548,
+    "max": 0.556,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.127,
+    "min": 0.126,
+    "max": 0.129,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.116,
+    "min": 0.116,
+    "max": 0.118,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.01,
+    "min": 0.01,
+    "max": 0.01,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.178,
+    "min": 0.177,
+    "max": 0.18,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.482,
+    "min": 0.481,
+    "max": 0.493,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.056,
+    "min": 0.056,
+    "max": 0.057,
+    "n": 8
+   }
+  },
+  "mirrorWall rt thickness / relative 0.02 (RT default)": {
+   "gbuffer": {
+    "med": 0.343,
+    "min": 0.335,
+    "max": 0.348,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.183,
+    "min": 0.182,
+    "max": 0.186,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.11,
+    "min": 0.109,
+    "max": 0.112,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.191,
+    "min": 0.19,
+    "max": 0.195,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.763,
+    "min": 0.761,
+    "max": 0.779,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt begin": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: rt trace": {
+    "med": 0.133,
+    "min": 0.131,
+    "max": 0.138,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.188,
+    "min": 0.18,
+    "max": 0.203,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.042,
+    "min": 0.042,
+    "max": 0.043,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.426,
+    "min": 0.426,
+    "max": 0.437,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.262,
+    "min": 0.26,
+    "max": 0.267,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.397,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.119,
+    "min": 1.115,
+    "max": 1.144,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.554,
+    "min": 0.549,
+    "max": 0.561,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.127,
+    "min": 0.125,
+    "max": 0.128,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.116,
+    "min": 0.116,
+    "max": 0.117,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.01,
+    "min": 0.01,
+    "max": 0.01,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.178,
+    "min": 0.177,
+    "max": 0.179,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.482,
+    "min": 0.481,
+    "max": 0.493,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.056,
+    "min": 0.056,
+    "max": 0.057,
+    "n": 8
+   }
+  },
+  "mirrorWall rt thickness / relative 0.02 (RT default) - add (0)": {
+   "gbuffer": {
+    "med": 0.001,
+    "min": -0.007,
+    "max": 0.008,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.004,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0,
+    "min": -0.008,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0,
+    "min": 0,
+    "max": 0.004,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.001,
+    "min": -0.016,
+    "max": 0.018,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: rt begin": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: rt trace": {
+    "med": 0.002,
+    "min": 0,
+    "max": 0.006,
+    "n": 8
+   },
+   "signal": {
+    "med": -0.001,
+    "min": -0.018,
+    "max": 0.02,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.01,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.005,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.009,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 0,
+    "min": -0.005,
+    "max": 0.026,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.004,
+    "min": -0.003,
+    "max": 0.01,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.001,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": -0.001,
+    "min": -0.002,
+    "max": 0.001,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0,
+    "min": -0.003,
+    "max": 0.002,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0,
+    "min": -0.008,
+    "max": 0.012,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   }
+  },
+  "contact rayReuse / copy": {
+   "gbuffer": {
+    "med": 0.374,
+    "min": 0.366,
+    "max": 0.378,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.182,
+    "min": 0.182,
+    "max": 0.183,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.112,
+    "min": 0.112,
+    "max": 0.115,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.19,
+    "min": 0.19,
+    "max": 0.19,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.384,
+    "min": 0.383,
+    "max": 0.39,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.258,
+    "min": 0.227,
+    "max": 0.262,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.043,
+    "min": 0.042,
+    "max": 0.066,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.538,
+    "min": 0.538,
+    "max": 0.551,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.429,
+    "min": 0.428,
+    "max": 0.438,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.482,
+    "min": 0.482,
+    "max": 0.493,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.493,
+    "min": 1.489,
+    "max": 1.524,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.593,
+    "min": 0.587,
+    "max": 0.598,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.13,
+    "min": 0.129,
+    "max": 0.133,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.12,
+    "min": 0.12,
+    "max": 0.123,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.009,
+    "min": 0.009,
+    "max": 0.009,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.18,
+    "min": 0.18,
+    "max": 0.182,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.482,
+    "min": 0.481,
+    "max": 0.483,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.057,
+    "min": 0.057,
+    "max": 0.057,
+    "n": 8
+   }
+  },
+  "contact rayReuse / ratio": {
+   "gbuffer": {
+    "med": 0.373,
+    "min": 0.367,
+    "max": 0.378,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.182,
+    "min": 0.088,
+    "max": 0.182,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.112,
+    "min": 0.112,
+    "max": 0.112,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.395,
+    "min": 0.392,
+    "max": 0.397,
+    "n": 8
+   },
+   "gbuffer: ray reuse": {
+    "med": 0.314,
+    "min": 0.312,
+    "max": 0.317,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.214,
+    "min": 0.201,
+    "max": 0.25,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.042,
+    "min": 0.042,
+    "max": 0.043,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.538,
+    "min": 0.538,
+    "max": 0.539,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.428,
+    "min": 0.428,
+    "max": 0.432,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.482,
+    "min": 0.481,
+    "max": 0.482,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.491,
+    "min": 1.489,
+    "max": 1.496,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.591,
+    "min": 0.584,
+    "max": 0.596,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.13,
+    "min": 0.129,
+    "max": 0.131,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.12,
+    "min": 0.119,
+    "max": 0.121,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.009,
+    "min": 0.009,
+    "max": 0.009,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.18,
+    "min": 0.18,
+    "max": 0.182,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.481,
+    "min": 0.481,
+    "max": 0.484,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.057,
+    "min": 0.057,
+    "max": 0.057,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.19,
+    "min": 0.19,
+    "max": 0.19,
+    "n": 7
+   }
+  },
+  "contact rayReuse / ratio - copy": {
+   "gbuffer": {
+    "med": -0.001,
+    "min": -0.01,
+    "max": 0.01,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": -0.001,
+    "min": -0.094,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0,
+    "min": -0.003,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.011,
+    "min": 0.004,
+    "max": 0.012,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "signal": {
+    "med": -0.026,
+    "min": -0.056,
+    "max": 0,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": -0.001,
+    "min": -0.024,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0,
+    "min": -0.013,
+    "max": 0,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0,
+    "min": -0.009,
+    "max": 0.003,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0,
+    "min": -0.012,
+    "max": 0,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": -0.002,
+    "min": -0.034,
+    "max": 0.003,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.001,
+    "min": -0.014,
+    "max": 0.005,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0,
+    "min": -0.003,
+    "max": 0.002,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.001,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0,
+    "n": 7
+   }
+  },
+  "sponza rayReuse / copy": {
+   "gbuffer": {
+    "med": 1.458,
+    "min": 1.455,
+    "max": 1.461,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.184,
+    "min": 0.183,
+    "max": 0.184,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.114,
+    "min": 0.114,
+    "max": 0.116,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.192,
+    "min": 0.192,
+    "max": 0.193,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.297,
+    "min": 0.295,
+    "max": 0.297,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.503,
+    "min": 0.499,
+    "max": 0.508,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.211,
+    "min": 0.166,
+    "max": 0.232,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.389,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.389,
+    "min": 0.389,
+    "max": 0.39,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.369,
+    "min": 0.368,
+    "max": 0.369,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.356,
+    "min": 1.314,
+    "max": 1.379,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.987,
+    "min": 0.975,
+    "max": 0.994,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.137,
+    "min": 0.136,
+    "max": 0.138,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.129,
+    "min": 0.129,
+    "max": 0.13,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.011,
+    "min": 0.01,
+    "max": 0.011,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.206,
+    "min": 0.205,
+    "max": 0.208,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.486,
+    "min": 0.485,
+    "max": 0.487,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.074,
+    "min": 0.073,
+    "max": 0.075,
+    "n": 8
+   }
+  },
+  "sponza rayReuse / ratio": {
+   "gbuffer": {
+    "med": 1.457,
+    "min": 1.455,
+    "max": 1.458,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": 0.183,
+    "min": 0.089,
+    "max": 0.183,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0.114,
+    "min": 0.113,
+    "max": 0.201,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0.002,
+    "min": 0.002,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.303,
+    "min": 0.302,
+    "max": 0.305,
+    "n": 8
+   },
+   "gbuffer: ray reuse": {
+    "med": 0.495,
+    "min": 0.495,
+    "max": 0.496,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0.003,
+    "min": 0.003,
+    "max": 0.003,
+    "n": 8
+   },
+   "signal": {
+    "med": 0.502,
+    "min": 0.471,
+    "max": 0.509,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": 0.196,
+    "min": 0.162,
+    "max": 0.234,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0.389,
+    "min": 0.388,
+    "max": 0.389,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0.389,
+    "min": 0.389,
+    "max": 0.389,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0.369,
+    "min": 0.368,
+    "max": 0.369,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": 1.341,
+    "min": 1.307,
+    "max": 1.383,
+    "n": 8
+   },
+   "composite": {
+    "med": 0.983,
+    "min": 0.974,
+    "max": 0.993,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0.137,
+    "min": 0.137,
+    "max": 0.138,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0.129,
+    "min": 0.128,
+    "max": 0.13,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0.011,
+    "min": 0.01,
+    "max": 0.011,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0.206,
+    "min": 0.206,
+    "max": 0.206,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0.486,
+    "min": 0.485,
+    "max": 0.486,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0.074,
+    "min": 0.073,
+    "max": 0.074,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.193,
+    "min": 0.193,
+    "max": 0.193,
+    "n": 8
+   }
+  },
+  "sponza rayReuse / ratio - copy": {
+   "gbuffer": {
+    "med": 0,
+    "min": -0.007,
+    "max": 0.002,
+    "n": 8
+   },
+   "gbuffer: depth downsample": {
+    "med": -0.001,
+    "min": -0.095,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: classify": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.087,
+    "n": 8
+   },
+   "gbuffer: blue noise": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: indirect args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: intersect": {
+    "med": 0.008,
+    "min": 0.005,
+    "max": 0.01,
+    "n": 8
+   },
+   "gbuffer: miss args": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "signal": {
+    "med": -0.003,
+    "min": -0.037,
+    "max": 0.008,
+    "n": 8
+   },
+   "signal: denoise prepare": {
+    "med": -0.002,
+    "min": -0.068,
+    "max": 0.037,
+    "n": 8
+   },
+   "signal: denoise reproject": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise prefilter": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0,
+    "n": 8
+   },
+   "signal: denoise resolve_temporal": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "signal: denoise total": {
+    "med": -0.003,
+    "min": -0.067,
+    "max": 0.042,
+    "n": 8
+   },
+   "composite": {
+    "med": -0.001,
+    "min": -0.01,
+    "max": 0.007,
+    "n": 8
+   },
+   "composite: aa reconstruct": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0.001,
+    "n": 8
+   },
+   "composite: aa depthClip": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0,
+    "n": 8
+   },
+   "composite: aa exposure": {
+    "med": 0,
+    "min": 0,
+    "max": 0,
+    "n": 8
+   },
+   "composite: aa shadingChange": {
+    "med": 0,
+    "min": -0.001,
+    "max": 0,
+    "n": 8
+   },
+   "composite: aa accumulate": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0.001,
+    "n": 8
+   },
+   "composite: aa blit": {
+    "med": 0,
+    "min": -0.002,
+    "max": 0,
+    "n": 8
+   },
+   "gbuffer: hit colour pyramid": {
+    "med": 0.001,
+    "min": 0,
+    "max": 0.001,
+    "n": 8
+   }
+  }
+ },
+ "raw": {
+  "sponza rt thickness": [
+   {
+    "load": "2.77 2.91 3.31",
+    "per": {
+     "add (0)": {
+      "gbuffer": [
+       1.4595,
+       1.4592,
+       1.4611,
+       1.4601
+      ],
+      "gbuffer: depth downsample": [
+       0.1827,
+       0.1825,
+       0.1827,
+       0.1827
+      ],
+      "gbuffer: classify": [
+       0.1142,
+       0.1141,
+       0.114,
+       0.1145
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0028,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0023
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.192,
+       0.1918,
+       0.1919,
+       0.1917
+      ],
+      "gbuffer: intersect": [
+       0.2967,
+       0.2982,
+       0.2972,
+       0.2992
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0026,
+       0.0026,
+       0.0026
+      ],
+      "gbuffer: rt begin": [
+       0.0028,
+       0.0028,
+       0.0029,
+       0.0029
+      ],
+      "gbuffer: rt trace": [
+       1.4657,
+       1.4666,
+       1.4617,
+       1.4817
+      ],
+      "signal": [
+       0.5044,
+       0.5064,
+       0.5022,
+       0.5065
+      ],
+      "signal: denoise prepare": [
+       0.172,
+       0.1951,
+       0.202,
+       0.1775
+      ],
+      "signal: denoise reproject": [
+       0.3882,
+       0.3891,
+       0.3885,
+       0.3889
+      ],
+      "signal: denoise prefilter": [
+       0.3887,
+       0.3883,
+       0.3883,
+       0.3881
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3687,
+       0.3689,
+       0.3687,
+       0.3692
+      ],
+      "signal: denoise total": [
+       1.3171,
+       1.3371,
+       1.347,
+       1.3245
+      ],
+      "composite": [
+       0.9858,
+       0.9779,
+       0.9834,
+       0.9844
+      ],
+      "composite: aa reconstruct": [
+       0.1381,
+       0.1377,
+       0.1375,
+       0.1376
+      ],
+      "composite: aa depthClip": [
+       0.1289,
+       0.1287,
+       0.1285,
+       0.1287
+      ],
+      "composite: aa exposure": [
+       0.0103,
+       0.0104,
+       0.0104,
+       0.0104
+      ],
+      "composite: aa shadingChange": [
+       0.206,
+       0.2059,
+       0.206,
+       0.2065
+      ],
+      "composite: aa accumulate": [
+       0.4861,
+       0.4857,
+       0.4856,
+       0.4859
+      ],
+      "composite: aa blit": [
+       0.075,
+       0.0737,
+       0.0735,
+       0.0738
+      ]
+     },
+     "relative 0.02 (RT default)": {
+      "gbuffer": [
+       1.4585,
+       1.4673,
+       1.4623,
+       1.4589
+      ],
+      "gbuffer: depth downsample": [
+       0.1827,
+       0.1834,
+       0.1824,
+       0.1827
+      ],
+      "gbuffer: classify": [
+       0.114,
+       0.1141,
+       0.1145,
+       0.1139
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0028,
+       0.0028
+      ],
+      "gbuffer: indirect args": [
+       0.0023,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.192,
+       0.1919,
+       0.1919,
+       0.1918
+      ],
+      "gbuffer: intersect": [
+       0.294,
+       0.2952,
+       0.295,
+       0.295
+      ],
+      "gbuffer: miss args": [
+       0.0026,
+       0.0026,
+       0.0026,
+       0.0026
+      ],
+      "gbuffer: rt begin": [
+       0.003,
+       0.0028,
+       0.0028,
+       0.0029
+      ],
+      "gbuffer: rt trace": [
+       1.6784,
+       1.6858,
+       1.6666,
+       1.6644
+      ],
+      "signal": [
+       0.4685,
+       0.4956,
+       0.4842,
+       0.5115
+      ],
+      "signal: denoise prepare": [
+       0.1687,
+       0.1603,
+       0.1724,
+       0.2036
+      ],
+      "signal: denoise reproject": [
+       0.3882,
+       0.389,
+       0.3892,
+       0.3882
+      ],
+      "signal: denoise prefilter": [
+       0.3878,
+       0.3882,
+       0.3883,
+       0.388
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3686,
+       0.3691,
+       0.369,
+       0.3688
+      ],
+      "signal: denoise total": [
+       1.3141,
+       1.3096,
+       1.3169,
+       1.3484
+      ],
+      "composite": [
+       0.9822,
+       0.9858,
+       0.9822,
+       0.9809
+      ],
+      "composite: aa reconstruct": [
+       0.1373,
+       0.1381,
+       0.1384,
+       0.1375
+      ],
+      "composite: aa depthClip": [
+       0.1285,
+       0.1289,
+       0.1288,
+       0.1282
+      ],
+      "composite: aa exposure": [
+       0.0105,
+       0.0104,
+       0.0103,
+       0.0103
+      ],
+      "composite: aa shadingChange": [
+       0.2057,
+       0.2086,
+       0.2068,
+       0.206
+      ],
+      "composite: aa accumulate": [
+       0.4861,
+       0.4862,
+       0.4861,
+       0.4857
+      ],
+      "composite: aa blit": [
+       0.0735,
+       0.0738,
+       0.0741,
+       0.0735
+      ]
+     }
+    },
+    "diff": {
+     "relative 0.02 (RT default)": {
+      "gbuffer": {
+       "med": 0.0012,
+       "min": -0.0012,
+       "max": 0.0081
+      },
+      "gbuffer: depth downsample": {
+       "med": 0,
+       "min": -0.0003,
+       "max": 0.0009
+      },
+      "gbuffer: classify": {
+       "med": 0,
+       "min": -0.0006,
+       "max": 0.0005
+      },
+      "gbuffer: blue noise": {
+       "med": 0.0001,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0.0001,
+       "min": 0,
+       "max": 0.0001
+      },
+      "gbuffer: intersect": {
+       "med": -0.0027,
+       "min": -0.0042,
+       "max": -0.0022
+      },
+      "gbuffer: miss args": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0
+      },
+      "gbuffer: rt begin": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0002
+      },
+      "gbuffer: rt trace": {
+       "med": 0.2127,
+       "min": 0.1827,
+       "max": 0.2192
+      },
+      "signal": {
+       "med": -0.0108,
+       "min": -0.0359,
+       "max": 0.005
+      },
+      "signal: denoise prepare": {
+       "med": -0.0033,
+       "min": -0.0348,
+       "max": 0.0261
+      },
+      "signal: denoise reproject": {
+       "med": 0,
+       "min": -0.0007,
+       "max": 0.0007
+      },
+      "signal: denoise prefilter": {
+       "med": -0.0001,
+       "min": -0.0009,
+       "max": 0
+      },
+      "signal: denoise resolve_temporal": {
+       "med": 0.0002,
+       "min": -0.0004,
+       "max": 0.0003
+      },
+      "signal: denoise total": {
+       "med": -0.003,
+       "min": -0.0301,
+       "max": 0.0239
+      },
+      "composite": {
+       "med": -0.0012,
+       "min": -0.0036,
+       "max": 0.0079
+      },
+      "composite: aa reconstruct": {
+       "med": 0.0004,
+       "min": -0.0008,
+       "max": 0.0009
+      },
+      "composite: aa depthClip": {
+       "med": 0.0002,
+       "min": -0.0005,
+       "max": 0.0003
+      },
+      "composite: aa exposure": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0002
+      },
+      "composite: aa shadingChange": {
+       "med": 0.0008,
+       "min": -0.0005,
+       "max": 0.0027
+      },
+      "composite: aa accumulate": {
+       "med": 0.0005,
+       "min": -0.0002,
+       "max": 0.0005
+      },
+      "composite: aa blit": {
+       "med": 0.0001,
+       "min": -0.0015,
+       "max": 0.0006
+      }
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "load": "2.56 2.89 3.23",
+    "per": {
+     "add (0)": {
+      "gbuffer": [
+       1.4609,
+       1.4566,
+       1.4569,
+       1.4608
+      ],
+      "gbuffer: depth downsample": [
+       0.183,
+       0.183,
+       0.183,
+       0.1831
+      ],
+      "gbuffer: classify": [
+       0.1142,
+       0.1142,
+       0.1137,
+       0.1143
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1927,
+       0.1925,
+       0.1922,
+       0.1927
+      ],
+      "gbuffer: intersect": [
+       0.2967,
+       0.2991,
+       0.2971,
+       0.2987
+      ],
+      "gbuffer: miss args": [
+       0.0026,
+       0.0027,
+       0.0026,
+       0.0026
+      ],
+      "gbuffer: rt begin": [
+       0.003,
+       0.003,
+       0.003,
+       0.003
+      ],
+      "gbuffer: rt trace": [
+       1.4743,
+       1.4682,
+       1.4634,
+       1.4826
+      ],
+      "signal": [
+       0.507,
+       0.509,
+       0.5152,
+       0.5142
+      ],
+      "signal: denoise prepare": [
+       0.1782,
+       0.2133,
+       0.2049,
+       0.2283
+      ],
+      "signal: denoise reproject": [
+       0.3892,
+       0.3884,
+       0.3884,
+       0.3891
+      ],
+      "signal: denoise prefilter": [
+       0.389,
+       0.3889,
+       0.3885,
+       0.3895
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3698,
+       0.3694,
+       0.3691,
+       0.3694
+      ],
+      "signal: denoise total": [
+       1.3288,
+       1.3621,
+       1.3511,
+       1.3739
+      ],
+      "composite": [
+       0.9876,
+       0.9779,
+       0.9791,
+       0.9812
+      ],
+      "composite: aa reconstruct": [
+       0.1377,
+       0.1372,
+       0.137,
+       0.1378
+      ],
+      "composite: aa depthClip": [
+       0.1283,
+       0.1281,
+       0.1282,
+       0.129
+      ],
+      "composite: aa exposure": [
+       0.0104,
+       0.0105,
+       0.0104,
+       0.0105
+      ],
+      "composite: aa shadingChange": [
+       0.2072,
+       0.2064,
+       0.2067,
+       0.207
+      ],
+      "composite: aa accumulate": [
+       0.4866,
+       0.4857,
+       0.4861,
+       0.486
+      ],
+      "composite: aa blit": [
+       0.075,
+       0.0735,
+       0.0736,
+       0.0739
+      ]
+     },
+     "relative 0.02 (RT default)": {
+      "gbuffer": [
+       1.4557,
+       1.4642,
+       1.457,
+       1.457
+      ],
+      "gbuffer: depth downsample": [
+       0.183,
+       0.1831,
+       0.1827,
+       0.183
+      ],
+      "gbuffer: classify": [
+       0.1138,
+       0.1148,
+       0.1139,
+       0.114
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0023,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.193,
+       0.1925,
+       0.1925,
+       0.1928
+      ],
+      "gbuffer: intersect": [
+       0.2941,
+       0.2954,
+       0.2921,
+       0.295
+      ],
+      "gbuffer: miss args": [
+       0.0026,
+       0.0026,
+       0.0027,
+       0.0026
+      ],
+      "gbuffer: rt begin": [
+       0.0031,
+       0.0029,
+       0.003,
+       0.003
+      ],
+      "gbuffer: rt trace": [
+       1.678,
+       1.6881,
+       1.6877,
+       1.6822
+      ],
+      "signal": [
+       0.4924,
+       0.5096,
+       0.4995,
+       0.5091
+      ],
+      "signal: denoise prepare": [
+       0.1532,
+       0.2047,
+       0.1805,
+       0.2049
+      ],
+      "signal: denoise reproject": [
+       0.3886,
+       0.3894,
+       0.3885,
+       0.3887
+      ],
+      "signal: denoise prefilter": [
+       0.3887,
+       0.3896,
+       0.3888,
+       0.3888
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3694,
+       0.3701,
+       0.3692,
+       0.3695
+      ],
+      "signal: denoise total": [
+       1.3001,
+       1.3525,
+       1.3294,
+       1.3529
+      ],
+      "composite": [
+       0.9801,
+       0.9885,
+       0.9819,
+       0.9792
+      ],
+      "composite: aa reconstruct": [
+       0.1372,
+       0.1401,
+       0.1368,
+       0.1372
+      ],
+      "composite: aa depthClip": [
+       0.128,
+       0.1303,
+       0.1282,
+       0.1283
+      ],
+      "composite: aa exposure": [
+       0.0105,
+       0.0105,
+       0.0105,
+       0.0104
+      ],
+      "composite: aa shadingChange": [
+       0.206,
+       0.2088,
+       0.2064,
+       0.2068
+      ],
+      "composite: aa accumulate": [
+       0.4852,
+       0.488,
+       0.4858,
+       0.4871
+      ],
+      "composite: aa blit": [
+       0.0733,
+       0.0741,
+       0.0733,
+       0.0734
+      ]
+     }
+    },
+    "diff": {
+     "relative 0.02 (RT default)": {
+      "gbuffer": {
+       "med": 0.0001,
+       "min": -0.0052,
+       "max": 0.0076
+      },
+      "gbuffer: depth downsample": {
+       "med": 0,
+       "min": -0.0003,
+       "max": 0.0001
+      },
+      "gbuffer: classify": {
+       "med": 0.0002,
+       "min": -0.0004,
+       "max": 0.0006
+      },
+      "gbuffer: blue noise": {
+       "med": 0,
+       "min": 0,
+       "max": 0
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0.0003,
+       "min": 0,
+       "max": 0.0003
+      },
+      "gbuffer: intersect": {
+       "med": -0.0037,
+       "min": -0.005,
+       "max": -0.0026
+      },
+      "gbuffer: miss args": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: rt begin": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: rt trace": {
+       "med": 0.2199,
+       "min": 0.1996,
+       "max": 0.2243
+      },
+      "signal": {
+       "med": -0.0051,
+       "min": -0.0157,
+       "max": 0.0006
+      },
+      "signal: denoise prepare": {
+       "med": -0.0234,
+       "min": -0.025,
+       "max": -0.0086
+      },
+      "signal: denoise reproject": {
+       "med": 0.0001,
+       "min": -0.0006,
+       "max": 0.001
+      },
+      "signal: denoise prefilter": {
+       "med": 0.0003,
+       "min": -0.0007,
+       "max": 0.0007
+      },
+      "signal: denoise resolve_temporal": {
+       "med": 0.0001,
+       "min": -0.0004,
+       "max": 0.0007
+      },
+      "signal: denoise total": {
+       "med": -0.021,
+       "min": -0.0287,
+       "max": -0.0096
+      },
+      "composite": {
+       "med": 0.0028,
+       "min": -0.0075,
+       "max": 0.0106
+      },
+      "composite: aa reconstruct": {
+       "med": -0.0002,
+       "min": -0.0006,
+       "max": 0.0029
+      },
+      "composite: aa depthClip": {
+       "med": 0,
+       "min": -0.0007,
+       "max": 0.0022
+      },
+      "composite: aa exposure": {
+       "med": 0.0001,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "composite: aa shadingChange": {
+       "med": -0.0002,
+       "min": -0.0012,
+       "max": 0.0024
+      },
+      "composite: aa accumulate": {
+       "med": 0.0011,
+       "min": -0.0014,
+       "max": 0.0023
+      },
+      "composite: aa blit": {
+       "med": -0.0003,
+       "min": -0.0017,
+       "max": 0.0006
+      }
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "mirrorWall rt thickness": [
+   {
+    "load": "3.67 3.14 3.38",
+    "per": {
+     "add (0)": {
+      "gbuffer": [
+       0.336,
+       0.3435,
+       0.347,
+       0.3477
+      ],
+      "gbuffer: depth downsample": [
+       0.1825,
+       0.182,
+       0.183,
+       0.1829
+      ],
+      "gbuffer: classify": [
+       0.1094,
+       0.12,
+       0.1095,
+       0.1095
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0028,
+       0.0027,
+       0.0028
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1901,
+       0.19,
+       0.191,
+       0.1903
+      ],
+      "gbuffer: intersect": [
+       0.7586,
+       0.7786,
+       0.7621,
+       0.7618
+      ],
+      "gbuffer: miss args": [
+       0.0025,
+       0.0026,
+       0.0026,
+       0.0026
+      ],
+      "gbuffer: rt begin": [
+       0.0028,
+       0.003,
+       0.003,
+       0.0028
+      ],
+      "gbuffer: rt trace": [
+       0.1298,
+       0.1313,
+       0.1315,
+       0.1322
+      ],
+      "signal": [
+       0.1877,
+       0.204,
+       0.1893,
+       0.1848
+      ],
+      "signal: denoise prepare": [
+       0.0418,
+       0.043,
+       0.0422,
+       0.042
+      ],
+      "signal: denoise reproject": [
+       0.4258,
+       0.4365,
+       0.4262,
+       0.4265
+      ],
+      "signal: denoise prefilter": [
+       0.2613,
+       0.2674,
+       0.2615,
+       0.2625
+      ],
+      "signal: denoise resolve_temporal": [
+       0.388,
+       0.3976,
+       0.3884,
+       0.3888
+      ],
+      "signal: denoise total": [
+       1.117,
+       1.1483,
+       1.1184,
+       1.1193
+      ],
+      "composite": [
+       0.5521,
+       0.5554,
+       0.5502,
+       0.5541
+      ],
+      "composite: aa reconstruct": [
+       0.1264,
+       0.1291,
+       0.1267,
+       0.1269
+      ],
+      "composite: aa depthClip": [
+       0.1163,
+       0.1177,
+       0.116,
+       0.116
+      ],
+      "composite: aa exposure": [
+       0.0097,
+       0.01,
+       0.0097,
+       0.0097
+      ],
+      "composite: aa shadingChange": [
+       0.1768,
+       0.1804,
+       0.1772,
+       0.1772
+      ],
+      "composite: aa accumulate": [
+       0.4817,
+       0.4935,
+       0.4886,
+       0.4821
+      ],
+      "composite: aa blit": [
+       0.0564,
+       0.0568,
+       0.0563,
+       0.0563
+      ]
+     },
+     "relative 0.02 (RT default)": {
+      "gbuffer": [
+       0.3377,
+       0.3429,
+       0.3478,
+       0.3447
+      ],
+      "gbuffer: depth downsample": [
+       0.1827,
+       0.1819,
+       0.1828,
+       0.1827
+      ],
+      "gbuffer: classify": [
+       0.1095,
+       0.1119,
+       0.1095,
+       0.1095
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1905,
+       0.1899,
+       0.1906,
+       0.1906
+      ],
+      "gbuffer: intersect": [
+       0.7629,
+       0.7627,
+       0.7622,
+       0.7628
+      ],
+      "gbuffer: miss args": [
+       0.0026,
+       0.0026,
+       0.0025,
+       0.0026
+      ],
+      "gbuffer: rt begin": [
+       0.0029,
+       0.0029,
+       0.0029,
+       0.0029
+      ],
+      "gbuffer: rt trace": [
+       0.1321,
+       0.1309,
+       0.1321,
+       0.1343
+      ],
+      "signal": [
+       0.1861,
+       0.1926,
+       0.1856,
+       0.1851
+      ],
+      "signal: denoise prepare": [
+       0.0421,
+       0.0422,
+       0.042,
+       0.0419
+      ],
+      "signal: denoise reproject": [
+       0.4262,
+       0.4363,
+       0.4262,
+       0.4265
+      ],
+      "signal: denoise prefilter": [
+       0.2616,
+       0.2669,
+       0.2622,
+       0.2621
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3882,
+       0.397,
+       0.3885,
+       0.3885
+      ],
+      "signal: denoise total": [
+       1.1178,
+       1.1436,
+       1.1184,
+       1.1186
+      ],
+      "composite": [
+       0.5531,
+       0.5591,
+       0.5604,
+       0.5537
+      ],
+      "composite: aa reconstruct": [
+       0.1268,
+       0.1267,
+       0.1279,
+       0.1267
+      ],
+      "composite: aa depthClip": [
+       0.1157,
+       0.1161,
+       0.1164,
+       0.1157
+      ],
+      "composite: aa exposure": [
+       0.0097,
+       0.0097,
+       0.0097,
+       0.0097
+      ],
+      "composite: aa shadingChange": [
+       0.177,
+       0.1773,
+       0.1775,
+       0.1773
+      ],
+      "composite: aa accumulate": [
+       0.4818,
+       0.4854,
+       0.482,
+       0.481
+      ],
+      "composite: aa blit": [
+       0.056,
+       0.0565,
+       0.0562,
+       0.0562
+      ]
+     }
+    },
+    "diff": {
+     "relative 0.02 (RT default)": {
+      "gbuffer": {
+       "med": 0.0008,
+       "min": -0.003,
+       "max": 0.0017
+      },
+      "gbuffer: depth downsample": {
+       "med": -0.0001,
+       "min": -0.0002,
+       "max": 0.0002
+      },
+      "gbuffer: classify": {
+       "med": 0,
+       "min": -0.0081,
+       "max": 0.0001
+      },
+      "gbuffer: blue noise": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": 0,
+       "max": 0
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0.0003,
+       "min": -0.0004,
+       "max": 0.0004
+      },
+      "gbuffer: intersect": {
+       "med": 0.001,
+       "min": -0.0159,
+       "max": 0.0043
+      },
+      "gbuffer: miss args": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: rt begin": {
+       "med": 0.0001,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: rt trace": {
+       "med": 0.0021,
+       "min": -0.0004,
+       "max": 0.0023
+      },
+      "signal": {
+       "med": -0.0016,
+       "min": -0.0114,
+       "max": 0.0003
+      },
+      "signal: denoise prepare": {
+       "med": -0.0001,
+       "min": -0.0008,
+       "max": 0.0003
+      },
+      "signal: denoise reproject": {
+       "med": 0,
+       "min": -0.0002,
+       "max": 0.0004
+      },
+      "signal: denoise prefilter": {
+       "med": 0.0003,
+       "min": -0.0005,
+       "max": 0.0007
+      },
+      "signal: denoise resolve_temporal": {
+       "med": 0.0001,
+       "min": -0.0006,
+       "max": 0.0002
+      },
+      "signal: denoise total": {
+       "med": 0,
+       "min": -0.0047,
+       "max": 0.0008
+      },
+      "composite": {
+       "med": 0.0037,
+       "min": -0.0004,
+       "max": 0.0102
+      },
+      "composite: aa reconstruct": {
+       "med": 0.0004,
+       "min": -0.0024,
+       "max": 0.0012
+      },
+      "composite: aa depthClip": {
+       "med": -0.0003,
+       "min": -0.0016,
+       "max": 0.0004
+      },
+      "composite: aa exposure": {
+       "med": 0,
+       "min": -0.0003,
+       "max": 0
+      },
+      "composite: aa shadingChange": {
+       "med": 0.0002,
+       "min": -0.0031,
+       "max": 0.0003
+      },
+      "composite: aa accumulate": {
+       "med": -0.0011,
+       "min": -0.0081,
+       "max": 0.0001
+      },
+      "composite: aa blit": {
+       "med": -0.0001,
+       "min": -0.0004,
+       "max": -0.0001
+      }
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "load": "2.56 2.93 3.25",
+    "per": {
+     "add (0)": {
+      "gbuffer": [
+       0.3355,
+       0.3482,
+       0.3438,
+       0.3422
+      ],
+      "gbuffer: depth downsample": [
+       0.182,
+       0.1822,
+       0.183,
+       0.1826
+      ],
+      "gbuffer: classify": [
+       0.1094,
+       0.1093,
+       0.1096,
+       0.1095
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0023,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1902,
+       0.1901,
+       0.1902,
+       0.1903
+      ],
+      "gbuffer: intersect": [
+       0.7599,
+       0.7606,
+       0.7623,
+       0.7605
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0026,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: rt begin": [
+       0.0028,
+       0.0027,
+       0.0029,
+       0.0028
+      ],
+      "gbuffer: rt trace": [
+       0.1301,
+       0.1315,
+       0.1312,
+       0.1319
+      ],
+      "signal": [
+       0.1832,
+       0.1895,
+       0.1979,
+       0.187
+      ],
+      "signal: denoise prepare": [
+       0.0418,
+       0.042,
+       0.0424,
+       0.042
+      ],
+      "signal: denoise reproject": [
+       0.4261,
+       0.4264,
+       0.4269,
+       0.4268
+      ],
+      "signal: denoise prefilter": [
+       0.2598,
+       0.2606,
+       0.2606,
+       0.2606
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3878,
+       0.3882,
+       0.3882,
+       0.388
+      ],
+      "signal: denoise total": [
+       1.1159,
+       1.1168,
+       1.12,
+       1.1169
+      ],
+      "composite": [
+       0.5482,
+       0.5552,
+       0.5564,
+       0.5529
+      ],
+      "composite: aa reconstruct": [
+       0.126,
+       0.1269,
+       0.1261,
+       0.1257
+      ],
+      "composite: aa depthClip": [
+       0.1162,
+       0.1175,
+       0.1162,
+       0.116
+      ],
+      "composite: aa exposure": [
+       0.0096,
+       0.0097,
+       0.0097,
+       0.0097
+      ],
+      "composite: aa shadingChange": [
+       0.1776,
+       0.1784,
+       0.1783,
+       0.1777
+      ],
+      "composite: aa accumulate": [
+       0.4812,
+       0.4815,
+       0.4817,
+       0.4814
+      ],
+      "composite: aa blit": [
+       0.056,
+       0.0559,
+       0.0561,
+       0.0562
+      ]
+     },
+     "relative 0.02 (RT default)": {
+      "gbuffer": [
+       0.343,
+       0.3434,
+       0.3476,
+       0.3351
+      ],
+      "gbuffer: depth downsample": [
+       0.1825,
+       0.1864,
+       0.1822,
+       0.1823
+      ],
+      "gbuffer: classify": [
+       0.112,
+       0.1122,
+       0.1094,
+       0.1093
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0028,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1902,
+       0.1945,
+       0.1902,
+       0.19
+      ],
+      "gbuffer: intersect": [
+       0.7643,
+       0.7787,
+       0.7617,
+       0.7614
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: rt begin": [
+       0.0028,
+       0.0028,
+       0.0028,
+       0.0028
+      ],
+      "gbuffer: rt trace": [
+       0.1328,
+       0.1376,
+       0.1328,
+       0.1318
+      ],
+      "signal": [
+       0.2035,
+       0.1887,
+       0.1803,
+       0.1882
+      ],
+      "signal: denoise prepare": [
+       0.0425,
+       0.0422,
+       0.0418,
+       0.0417
+      ],
+      "signal: denoise reproject": [
+       0.4268,
+       0.4367,
+       0.4262,
+       0.4259
+      ],
+      "signal: denoise prefilter": [
+       0.2615,
+       0.2653,
+       0.2603,
+       0.2599
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3901,
+       0.3972,
+       0.3879,
+       0.3877
+      ],
+      "signal: denoise total": [
+       1.1422,
+       1.1414,
+       1.1161,
+       1.1152
+      ],
+      "composite": [
+       0.5542,
+       0.5611,
+       0.5531,
+       0.5494
+      ],
+      "composite: aa reconstruct": [
+       0.127,
+       0.127,
+       0.1258,
+       0.1252
+      ],
+      "composite: aa depthClip": [
+       0.1167,
+       0.1166,
+       0.1157,
+       0.1155
+      ],
+      "composite: aa exposure": [
+       0.0098,
+       0.0099,
+       0.0097,
+       0.0097
+      ],
+      "composite: aa shadingChange": [
+       0.1795,
+       0.1795,
+       0.1778,
+       0.1776
+      ],
+      "composite: aa accumulate": [
+       0.4889,
+       0.4932,
+       0.4814,
+       0.4813
+      ],
+      "composite: aa blit": [
+       0.0563,
+       0.0565,
+       0.0559,
+       0.0557
+      ]
+     }
+    },
+    "diff": {
+     "relative 0.02 (RT default)": {
+      "gbuffer": {
+       "med": 0.0038,
+       "min": -0.0071,
+       "max": 0.0075
+      },
+      "gbuffer: depth downsample": {
+       "med": 0.0005,
+       "min": -0.0008,
+       "max": 0.0042
+      },
+      "gbuffer: classify": {
+       "med": 0.0026,
+       "min": -0.0002,
+       "max": 0.0029
+      },
+      "gbuffer: blue noise": {
+       "med": 0,
+       "min": 0,
+       "max": 0.0001
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": 0,
+       "max": 0.0001
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0,
+       "min": -0.0003,
+       "max": 0.0044
+      },
+      "gbuffer: intersect": {
+       "med": 0.0044,
+       "min": -0.0006,
+       "max": 0.0181
+      },
+      "gbuffer: miss args": {
+       "med": 0,
+       "min": 0,
+       "max": 0.0001
+      },
+      "gbuffer: rt begin": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: rt trace": {
+       "med": 0.0027,
+       "min": -0.0001,
+       "max": 0.0061
+      },
+      "signal": {
+       "med": 0.0012,
+       "min": -0.0176,
+       "max": 0.0203
+      },
+      "signal: denoise prepare": {
+       "med": 0.0002,
+       "min": -0.0006,
+       "max": 0.0007
+      },
+      "signal: denoise reproject": {
+       "med": 0.0007,
+       "min": -0.0009,
+       "max": 0.0103
+      },
+      "signal: denoise prefilter": {
+       "med": 0.0017,
+       "min": -0.0007,
+       "max": 0.0047
+      },
+      "signal: denoise resolve_temporal": {
+       "med": 0.0023,
+       "min": -0.0003,
+       "max": 0.009
+      },
+      "signal: denoise total": {
+       "med": 0.0246,
+       "min": -0.0039,
+       "max": 0.0263
+      },
+      "composite": {
+       "med": 0.0059,
+       "min": -0.0035,
+       "max": 0.006
+      },
+      "composite: aa reconstruct": {
+       "med": 0.0001,
+       "min": -0.0005,
+       "max": 0.001
+      },
+      "composite: aa depthClip": {
+       "med": -0.0005,
+       "min": -0.0009,
+       "max": 0.0005
+      },
+      "composite: aa exposure": {
+       "med": 0.0002,
+       "min": 0,
+       "max": 0.0002
+      },
+      "composite: aa shadingChange": {
+       "med": 0.0011,
+       "min": -0.0005,
+       "max": 0.0019
+      },
+      "composite: aa accumulate": {
+       "med": 0.0077,
+       "min": -0.0003,
+       "max": 0.0117
+      },
+      "composite: aa blit": {
+       "med": 0.0003,
+       "min": -0.0005,
+       "max": 0.0006
+      }
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "contact rayReuse": [
+   {
+    "load": "3.16 3.08 3.35",
+    "per": {
+     "copy": {
+      "gbuffer": [
+       0.3716,
+       0.3769,
+       0.3777,
+       0.3657
+      ],
+      "gbuffer: depth downsample": [
+       0.1825,
+       0.1825,
+       0.1822,
+       0.182
+      ],
+      "gbuffer: classify": [
+       0.112,
+       0.1122,
+       0.1121,
+       0.1119
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0023,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1897,
+       0.19,
+       0.1897,
+       0.1895
+      ],
+      "gbuffer: intersect": [
+       0.3842,
+       0.3853,
+       0.3844,
+       0.3839
+      ],
+      "gbuffer: miss args": [
+       0.0025,
+       0.0026,
+       0.0026,
+       0.0026
+      ],
+      "signal": [
+       0.2505,
+       0.2579,
+       0.2582,
+       0.2617
+      ],
+      "signal: denoise prepare": [
+       0.0426,
+       0.0427,
+       0.0429,
+       0.0434
+      ],
+      "signal: denoise reproject": [
+       0.5382,
+       0.5383,
+       0.538,
+       0.5384
+      ],
+      "signal: denoise prefilter": [
+       0.4282,
+       0.4293,
+       0.4283,
+       0.4288
+      ],
+      "signal: denoise resolve_temporal": [
+       0.4817,
+       0.4822,
+       0.4819,
+       0.4819
+      ],
+      "signal: denoise total": [
+       1.4914,
+       1.4926,
+       1.4931,
+       1.4937
+      ],
+      "composite": [
+       0.5878,
+       0.594,
+       0.5925,
+       0.5976
+      ],
+      "composite: aa reconstruct": [
+       0.1293,
+       0.1295,
+       0.1295,
+       0.1295
+      ],
+      "composite: aa depthClip": [
+       0.1198,
+       0.1204,
+       0.1196,
+       0.1198
+      ],
+      "composite: aa exposure": [
+       0.0095,
+       0.0095,
+       0.0095,
+       0.0095
+      ],
+      "composite: aa shadingChange": [
+       0.18,
+       0.1804,
+       0.1798,
+       0.1801
+      ],
+      "composite: aa accumulate": [
+       0.4816,
+       0.4818,
+       0.4817,
+       0.4816
+      ],
+      "composite: aa blit": [
+       0.057,
+       0.0569,
+       0.0568,
+       0.0567
+      ]
+     },
+     "ratio": {
+      "gbuffer": [
+       0.3667,
+       0.3737,
+       0.3673,
+       0.3705
+      ],
+      "gbuffer: depth downsample": [
+       0.0883,
+       0.1824,
+       0.1816,
+       0.1816
+      ],
+      "gbuffer: classify": [
+       0.1121,
+       0.1123,
+       0.112,
+       0.112
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: intersect": [
+       0.3921,
+       0.3972,
+       0.3955,
+       0.3945
+      ],
+      "gbuffer: ray reuse": [
+       0.3148,
+       0.3167,
+       0.3147,
+       0.314
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "signal": [
+       0.2503,
+       0.2096,
+       0.214,
+       0.206
+      ],
+      "signal: denoise prepare": [
+       0.0433,
+       0.0421,
+       0.0421,
+       0.0416
+      ],
+      "signal: denoise reproject": [
+       0.5384,
+       0.5387,
+       0.5379,
+       0.5382
+      ],
+      "signal: denoise prefilter": [
+       0.4291,
+       0.4325,
+       0.4283,
+       0.4284
+      ],
+      "signal: denoise resolve_temporal": [
+       0.482,
+       0.4823,
+       0.482,
+       0.4816
+      ],
+      "signal: denoise total": [
+       1.4945,
+       1.4955,
+       1.4906,
+       1.4896
+      ],
+      "composite": [
+       0.5928,
+       0.5913,
+       0.5959,
+       0.584
+      ],
+      "composite: aa reconstruct": [
+       0.131,
+       0.1305,
+       0.1293,
+       0.1295
+      ],
+      "composite: aa depthClip": [
+       0.1215,
+       0.1207,
+       0.1194,
+       0.1195
+      ],
+      "composite: aa exposure": [
+       0.0094,
+       0.0095,
+       0.0095,
+       0.0095
+      ],
+      "composite: aa shadingChange": [
+       0.1813,
+       0.1816,
+       0.1801,
+       0.1799
+      ],
+      "composite: aa accumulate": [
+       0.4815,
+       0.4839,
+       0.482,
+       0.4815
+      ],
+      "composite: aa blit": [
+       0.0567,
+       0.0572,
+       0.0567,
+       0.0567
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1901,
+       0.1897,
+       0.1896
+      ]
+     }
+    },
+    "diff": {
+     "ratio": {
+      "gbuffer": {
+       "med": -0.0032,
+       "min": -0.0104,
+       "max": 0.0048
+      },
+      "gbuffer: depth downsample": {
+       "med": -0.0004,
+       "min": -0.0942,
+       "max": -0.0001
+      },
+      "gbuffer: classify": {
+       "med": 0.0001,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: blue noise": {
+       "med": 0,
+       "min": 0,
+       "max": 0
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": 0,
+       "max": 0.0001
+      },
+      "gbuffer: intersect": {
+       "med": 0.0111,
+       "min": 0.0079,
+       "max": 0.0119
+      },
+      "gbuffer: miss args": {
+       "med": 0.0001,
+       "min": 0.0001,
+       "max": 0.0002
+      },
+      "signal": {
+       "med": -0.0442,
+       "min": -0.0557,
+       "max": -0.0002
+      },
+      "signal: denoise prepare": {
+       "med": -0.0006,
+       "min": -0.0018,
+       "max": 0.0007
+      },
+      "signal: denoise reproject": {
+       "med": 0.0002,
+       "min": -0.0002,
+       "max": 0.0004
+      },
+      "signal: denoise prefilter": {
+       "med": 0.0009,
+       "min": -0.0004,
+       "max": 0.0032
+      },
+      "signal: denoise resolve_temporal": {
+       "med": 0.0001,
+       "min": -0.0003,
+       "max": 0.0003
+      },
+      "signal: denoise total": {
+       "med": 0.0029,
+       "min": -0.0041,
+       "max": 0.0031
+      },
+      "composite": {
+       "med": 0.0034,
+       "min": -0.0136,
+       "max": 0.005
+      },
+      "composite: aa reconstruct": {
+       "med": 0.001,
+       "min": -0.0002,
+       "max": 0.0017
+      },
+      "composite: aa depthClip": {
+       "med": 0.0003,
+       "min": -0.0003,
+       "max": 0.0017
+      },
+      "composite: aa exposure": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0
+      },
+      "composite: aa shadingChange": {
+       "med": 0.0012,
+       "min": -0.0002,
+       "max": 0.0013
+      },
+      "composite: aa accumulate": {
+       "med": 0.0003,
+       "min": -0.0001,
+       "max": 0.0021
+      },
+      "composite: aa blit": {
+       "med": 0,
+       "min": -0.0003,
+       "max": 0.0003
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": -0.0001,
+       "min": -0.0003,
+       "max": 0.0004
+      }
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "load": "2.81 3.01 3.29",
+    "per": {
+     "copy": {
+      "gbuffer": [
+       0.3743,
+       0.3752,
+       0.367,
+       0.3721
+      ],
+      "gbuffer: depth downsample": [
+       0.1821,
+       0.1829,
+       0.1822,
+       0.1817
+      ],
+      "gbuffer: classify": [
+       0.1121,
+       0.1149,
+       0.1122,
+       0.112
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0028,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0023,
+       0.0023
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1898,
+       0.1903,
+       0.1898,
+       0.1896
+      ],
+      "gbuffer: intersect": [
+       0.3834,
+       0.3902,
+       0.3839,
+       0.3842
+      ],
+      "gbuffer: miss args": [
+       0.0026,
+       0.0026,
+       0.0025,
+       0.0025
+      ],
+      "signal": [
+       0.2274,
+       0.2347,
+       0.2622,
+       0.2407
+      ],
+      "signal: denoise prepare": [
+       0.0421,
+       0.0427,
+       0.0657,
+       0.0425
+      ],
+      "signal: denoise reproject": [
+       0.5381,
+       0.5507,
+       0.5383,
+       0.5381
+      ],
+      "signal: denoise prefilter": [
+       0.428,
+       0.4377,
+       0.4287,
+       0.4297
+      ],
+      "signal: denoise resolve_temporal": [
+       0.4816,
+       0.4931,
+       0.4819,
+       0.4822
+      ],
+      "signal: denoise total": [
+       1.4892,
+       1.5244,
+       1.5176,
+       1.4931
+      ],
+      "composite": [
+       0.5869,
+       0.5921,
+       0.5943,
+       0.5887
+      ],
+      "composite: aa reconstruct": [
+       0.1294,
+       0.1309,
+       0.1302,
+       0.1327
+      ],
+      "composite: aa depthClip": [
+       0.1204,
+       0.1205,
+       0.1205,
+       0.1226
+      ],
+      "composite: aa exposure": [
+       0.0094,
+       0.0095,
+       0.0093,
+       0.0095
+      ],
+      "composite: aa shadingChange": [
+       0.1797,
+       0.181,
+       0.1799,
+       0.1825
+      ],
+      "composite: aa accumulate": [
+       0.4815,
+       0.4835,
+       0.4817,
+       0.4817
+      ],
+      "composite: aa blit": [
+       0.0569,
+       0.0572,
+       0.057,
+       0.057
+      ]
+     },
+     "ratio": {
+      "gbuffer": [
+       0.373,
+       0.3667,
+       0.3765,
+       0.3776
+      ],
+      "gbuffer: depth downsample": [
+       0.1816,
+       0.1816,
+       0.1816,
+       0.1815
+      ],
+      "gbuffer: classify": [
+       0.1121,
+       0.1121,
+       0.1121,
+       0.1121
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0023,
+       0.0024,
+       0.0024,
+       0.0023
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1898,
+       0.1897,
+       0.1898,
+       0.1897
+      ],
+      "gbuffer: intersect": [
+       0.394,
+       0.3939,
+       0.3935,
+       0.3945
+      ],
+      "gbuffer: ray reuse": [
+       0.3133,
+       0.3139,
+       0.3126,
+       0.312
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "signal": [
+       0.2014,
+       0.2153,
+       0.2099,
+       0.2232
+      ],
+      "signal: denoise prepare": [
+       0.0418,
+       0.042,
+       0.0419,
+       0.0423
+      ],
+      "signal: denoise reproject": [
+       0.5379,
+       0.538,
+       0.538,
+       0.538
+      ],
+      "signal: denoise prefilter": [
+       0.4284,
+       0.4285,
+       0.4282,
+       0.4285
+      ],
+      "signal: denoise resolve_temporal": [
+       0.4814,
+       0.4815,
+       0.4817,
+       0.4817
+      ],
+      "signal: denoise total": [
+       1.4893,
+       1.4899,
+       1.4899,
+       1.4908
+      ],
+      "composite": [
+       0.5882,
+       0.5914,
+       0.5845,
+       0.59
+      ],
+      "composite: aa reconstruct": [
+       0.13,
+       0.1303,
+       0.1295,
+       0.13
+      ],
+      "composite: aa depthClip": [
+       0.1202,
+       0.1204,
+       0.1205,
+       0.1208
+      ],
+      "composite: aa exposure": [
+       0.0093,
+       0.0094,
+       0.0094,
+       0.0095
+      ],
+      "composite: aa shadingChange": [
+       0.1798,
+       0.1804,
+       0.1802,
+       0.1803
+      ],
+      "composite: aa accumulate": [
+       0.4813,
+       0.4815,
+       0.4815,
+       0.4815
+      ],
+      "composite: aa blit": [
+       0.0567,
+       0.0569,
+       0.0567,
+       0.0568
+      ]
+     }
+    },
+    "diff": {
+     "ratio": {
+      "gbuffer": {
+       "med": 0.0055,
+       "min": -0.0085,
+       "max": 0.0095
+      },
+      "gbuffer: depth downsample": {
+       "med": -0.0005,
+       "min": -0.0013,
+       "max": -0.0002
+      },
+      "gbuffer: classify": {
+       "med": 0,
+       "min": -0.0028,
+       "max": 0.0001
+      },
+      "gbuffer: blue noise": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0,
+       "min": -0.0006,
+       "max": 0.0001
+      },
+      "gbuffer: intersect": {
+       "med": 0.0103,
+       "min": 0.0037,
+       "max": 0.0106
+      },
+      "gbuffer: miss args": {
+       "med": 0.0002,
+       "min": 0.0001,
+       "max": 0.0002
+      },
+      "signal": {
+       "med": -0.0194,
+       "min": -0.0523,
+       "max": -0.0175
+      },
+      "signal: denoise prepare": {
+       "med": -0.0003,
+       "min": -0.0238,
+       "max": -0.0002
+      },
+      "signal: denoise reproject": {
+       "med": -0.0002,
+       "min": -0.0127,
+       "max": -0.0001
+      },
+      "signal: denoise prefilter": {
+       "med": -0.0005,
+       "min": -0.0092,
+       "max": 0.0004
+      },
+      "signal: denoise resolve_temporal": {
+       "med": -0.0002,
+       "min": -0.0116,
+       "max": -0.0002
+      },
+      "signal: denoise total": {
+       "med": -0.0023,
+       "min": -0.0345,
+       "max": 0.0001
+      },
+      "composite": {
+       "med": 0.0013,
+       "min": -0.0098,
+       "max": 0.0013
+      },
+      "composite: aa reconstruct": {
+       "med": -0.0006,
+       "min": -0.0027,
+       "max": 0.0006
+      },
+      "composite: aa depthClip": {
+       "med": -0.0001,
+       "min": -0.0018,
+       "max": 0
+      },
+      "composite: aa exposure": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0.0001
+      },
+      "composite: aa shadingChange": {
+       "med": 0.0001,
+       "min": -0.0022,
+       "max": 0.0003
+      },
+      "composite: aa accumulate": {
+       "med": -0.0002,
+       "min": -0.002,
+       "max": -0.0002
+      },
+      "composite: aa blit": {
+       "med": -0.0002,
+       "min": -0.0003,
+       "max": -0.0002
+      }
+     }
+    },
+    "gpuErrors": []
+   }
+  ],
+  "sponza rayReuse": [
+   {
+    "load": "2.85 3.02 3.32",
+    "per": {
+     "copy": {
+      "gbuffer": [
+       1.4568,
+       1.4551,
+       1.4612,
+       1.4554
+      ],
+      "gbuffer: depth downsample": [
+       0.1833,
+       0.184,
+       0.1842,
+       0.1839
+      ],
+      "gbuffer: classify": [
+       0.114,
+       0.1142,
+       0.1142,
+       0.1142
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0028,
+       0.0028,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.193,
+       0.1923,
+       0.1917,
+       0.1922
+      ],
+      "gbuffer: intersect": [
+       0.2959,
+       0.2967,
+       0.2975,
+       0.297
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0026,
+       0.0026,
+       0.0026
+      ],
+      "signal": [
+       0.5005,
+       0.4989,
+       0.5084,
+       0.5028
+      ],
+      "signal: denoise prepare": [
+       0.1969,
+       0.2109,
+       0.1662,
+       0.2276
+      ],
+      "signal: denoise reproject": [
+       0.388,
+       0.388,
+       0.3889,
+       0.3887
+      ],
+      "signal: denoise prefilter": [
+       0.3886,
+       0.3889,
+       0.3898,
+       0.389
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3686,
+       0.3688,
+       0.369,
+       0.3687
+      ],
+      "signal: denoise total": [
+       1.3409,
+       1.3559,
+       1.3136,
+       1.3717
+      ],
+      "composite": [
+       0.9867,
+       0.9841,
+       0.9944,
+       0.9864
+      ],
+      "composite: aa reconstruct": [
+       0.1364,
+       0.137,
+       0.1379,
+       0.137
+      ],
+      "composite: aa depthClip": [
+       0.1296,
+       0.1294,
+       0.1303,
+       0.1294
+      ],
+      "composite: aa exposure": [
+       0.0105,
+       0.0105,
+       0.0107,
+       0.0105
+      ],
+      "composite: aa shadingChange": [
+       0.2057,
+       0.2055,
+       0.2077,
+       0.2061
+      ],
+      "composite: aa accumulate": [
+       0.487,
+       0.4852,
+       0.4855,
+       0.4856
+      ],
+      "composite: aa blit": [
+       0.0751,
+       0.0737,
+       0.0745,
+       0.0737
+      ]
+     },
+     "ratio": {
+      "gbuffer": [
+       1.4573,
+       1.456,
+       1.4546,
+       1.456
+      ],
+      "gbuffer: depth downsample": [
+       0.0887,
+       0.1827,
+       0.1828,
+       0.1829
+      ],
+      "gbuffer: classify": [
+       0.1128,
+       0.114,
+       0.1137,
+       0.1142
+      ],
+      "gbuffer: blue noise": [
+       0.0028,
+       0.0028,
+       0.0028,
+       0.0028
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: intersect": [
+       0.3035,
+       0.3046,
+       0.3028,
+       0.3025
+      ],
+      "gbuffer: ray reuse": [
+       0.4955,
+       0.4953,
+       0.4949,
+       0.4957
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "signal": [
+       0.5089,
+       0.4866,
+       0.4712,
+       0.4769
+      ],
+      "signal: denoise prepare": [
+       0.2342,
+       0.2035,
+       0.1951,
+       0.1851
+      ],
+      "signal: denoise reproject": [
+       0.3884,
+       0.3887,
+       0.3882,
+       0.3885
+      ],
+      "signal: denoise prefilter": [
+       0.3887,
+       0.3887,
+       0.3889,
+       0.3889
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3685,
+       0.3686,
+       0.3684,
+       0.369
+      ],
+      "signal: denoise total": [
+       1.3828,
+       1.3509,
+       1.3408,
+       1.3408
+      ],
+      "composite": [
+       0.9933,
+       0.9829,
+       0.984,
+       0.9849
+      ],
+      "composite: aa reconstruct": [
+       0.1376,
+       0.1369,
+       0.1372,
+       0.1372
+      ],
+      "composite: aa depthClip": [
+       0.1296,
+       0.1298,
+       0.1292,
+       0.1295
+      ],
+      "composite: aa exposure": [
+       0.0105,
+       0.0107,
+       0.0106,
+       0.0106
+      ],
+      "composite: aa shadingChange": [
+       0.2057,
+       0.2057,
+       0.2064,
+       0.2059
+      ],
+      "composite: aa accumulate": [
+       0.4854,
+       0.4857,
+       0.485,
+       0.486
+      ],
+      "composite: aa blit": [
+       0.0738,
+       0.0737,
+       0.074,
+       0.0739
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1927,
+       0.1932,
+       0.1929,
+       0.193
+      ]
+     }
+    },
+    "diff": {
+     "ratio": {
+      "gbuffer": {
+       "med": 0.0006,
+       "min": -0.0066,
+       "max": 0.0009
+      },
+      "gbuffer: depth downsample": {
+       "med": -0.0013,
+       "min": -0.0946,
+       "max": -0.001
+      },
+      "gbuffer: classify": {
+       "med": -0.0002,
+       "min": -0.0012,
+       "max": 0
+      },
+      "gbuffer: blue noise": {
+       "med": 0.0001,
+       "min": 0,
+       "max": 0.0001
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": 0,
+       "max": 0
+      },
+      "gbuffer: intersect": {
+       "med": 0.0076,
+       "min": 0.0053,
+       "max": 0.0079
+      },
+      "gbuffer: miss args": {
+       "med": 0.0001,
+       "min": 0,
+       "max": 0.0001
+      },
+      "signal": {
+       "med": -0.0123,
+       "min": -0.0372,
+       "max": 0.0084
+      },
+      "signal: denoise prepare": {
+       "med": 0.0289,
+       "min": -0.0425,
+       "max": 0.0373
+      },
+      "signal: denoise reproject": {
+       "med": 0.0004,
+       "min": -0.0007,
+       "max": 0.0007
+      },
+      "signal: denoise prefilter": {
+       "med": -0.0001,
+       "min": -0.0009,
+       "max": 0.0001
+      },
+      "signal: denoise resolve_temporal": {
+       "med": -0.0001,
+       "min": -0.0006,
+       "max": 0.0003
+      },
+      "signal: denoise total": {
+       "med": 0.0272,
+       "min": -0.0309,
+       "max": 0.0419
+      },
+      "composite": {
+       "med": -0.0012,
+       "min": -0.0104,
+       "max": 0.0066
+      },
+      "composite: aa reconstruct": {
+       "med": 0.0002,
+       "min": -0.0007,
+       "max": 0.0012
+      },
+      "composite: aa depthClip": {
+       "med": 0.0001,
+       "min": -0.0011,
+       "max": 0.0004
+      },
+      "composite: aa exposure": {
+       "med": 0.0001,
+       "min": -0.0001,
+       "max": 0.0002
+      },
+      "composite: aa shadingChange": {
+       "med": 0,
+       "min": -0.0013,
+       "max": 0.0002
+      },
+      "composite: aa accumulate": {
+       "med": 0.0004,
+       "min": -0.0016,
+       "max": 0.0005
+      },
+      "composite: aa blit": {
+       "med": 0,
+       "min": -0.0013,
+       "max": 0.0002
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0.0009,
+       "min": -0.0003,
+       "max": 0.0012
+      }
+     }
+    },
+    "gpuErrors": []
+   },
+   {
+    "load": "3.05 3.07 3.32",
+    "per": {
+     "copy": {
+      "gbuffer": [
+       1.4562,
+       1.4601,
+       1.4586,
+       1.4581
+      ],
+      "gbuffer: depth downsample": [
+       0.1835,
+       0.1831,
+       0.183,
+       0.1841
+      ],
+      "gbuffer: classify": [
+       0.1142,
+       0.1151,
+       0.1156,
+       0.1142
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0028
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1922,
+       0.1927,
+       0.1919,
+       0.1919
+      ],
+      "gbuffer: intersect": [
+       0.2973,
+       0.2957,
+       0.2971,
+       0.2947
+      ],
+      "gbuffer: miss args": [
+       0.0026,
+       0.0026,
+       0.0026,
+       0.0026
+      ],
+      "signal": [
+       0.502,
+       0.5049,
+       0.5003,
+       0.5058
+      ],
+      "signal: denoise prepare": [
+       0.195,
+       0.1957,
+       0.2294,
+       0.2324
+      ],
+      "signal: denoise reproject": [
+       0.3888,
+       0.388,
+       0.3887,
+       0.3887
+      ],
+      "signal: denoise prefilter": [
+       0.3889,
+       0.3887,
+       0.3888,
+       0.3892
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3684,
+       0.3682,
+       0.3685,
+       0.3688
+      ],
+      "signal: denoise total": [
+       1.3415,
+       1.3414,
+       1.3747,
+       1.3795
+      ],
+      "composite": [
+       0.9751,
+       0.9754,
+       0.9907,
+       0.987
+      ],
+      "composite: aa reconstruct": [
+       0.1366,
+       0.1367,
+       0.1364,
+       0.1372
+      ],
+      "composite: aa depthClip": [
+       0.1288,
+       0.1289,
+       0.1287,
+       0.1289
+      ],
+      "composite: aa exposure": [
+       0.0104,
+       0.0104,
+       0.0104,
+       0.0104
+      ],
+      "composite: aa shadingChange": [
+       0.2062,
+       0.206,
+       0.2059,
+       0.2061
+      ],
+      "composite: aa accumulate": [
+       0.486,
+       0.4855,
+       0.4858,
+       0.4857
+      ],
+      "composite: aa blit": [
+       0.0746,
+       0.0732,
+       0.073,
+       0.0733
+      ]
+     },
+     "ratio": {
+      "gbuffer": [
+       1.4585,
+       1.4585,
+       1.4568,
+       1.4579
+      ],
+      "gbuffer: depth downsample": [
+       0.1827,
+       0.1827,
+       0.1829,
+       0.1826
+      ],
+      "gbuffer: classify": [
+       0.1143,
+       0.1143,
+       0.1139,
+       0.2013
+      ],
+      "gbuffer: blue noise": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "gbuffer: indirect args": [
+       0.0024,
+       0.0024,
+       0.0024,
+       0.0024
+      ],
+      "gbuffer: hit colour pyramid": [
+       0.1934,
+       0.1927,
+       0.1927,
+       0.1927
+      ],
+      "gbuffer: intersect": [
+       0.305,
+       0.3022,
+       0.303,
+       0.3042
+      ],
+      "gbuffer: ray reuse": [
+       0.4952,
+       0.4956,
+       0.4951,
+       0.4958
+      ],
+      "gbuffer: miss args": [
+       0.0027,
+       0.0027,
+       0.0027,
+       0.0027
+      ],
+      "signal": [
+       0.5024,
+       0.5026,
+       0.477,
+       0.5032
+      ],
+      "signal: denoise prepare": [
+       0.1961,
+       0.1935,
+       0.1617,
+       0.2
+      ],
+      "signal: denoise reproject": [
+       0.3886,
+       0.3885,
+       0.3886,
+       0.3886
+      ],
+      "signal: denoise prefilter": [
+       0.3886,
+       0.3887,
+       0.3888,
+       0.389
+      ],
+      "signal: denoise resolve_temporal": [
+       0.3685,
+       0.3689,
+       0.3687,
+       0.3686
+      ],
+      "signal: denoise total": [
+       1.3406,
+       1.3381,
+       1.3073,
+       1.345
+      ],
+      "composite": [
+       0.9737,
+       0.9791,
+       0.981,
+       0.9786
+      ],
+      "composite: aa reconstruct": [
+       0.1365,
+       0.1365,
+       0.137,
+       0.1367
+      ],
+      "composite: aa depthClip": [
+       0.1289,
+       0.1293,
+       0.1289,
+       0.1284
+      ],
+      "composite: aa exposure": [
+       0.0105,
+       0.0105,
+       0.0104,
+       0.0105
+      ],
+      "composite: aa shadingChange": [
+       0.2058,
+       0.2062,
+       0.206,
+       0.2062
+      ],
+      "composite: aa accumulate": [
+       0.4864,
+       0.4858,
+       0.4862,
+       0.4854
+      ],
+      "composite: aa blit": [
+       0.073,
+       0.0731,
+       0.0731,
+       0.0733
+      ]
+     }
+    },
+    "diff": {
+     "ratio": {
+      "gbuffer": {
+       "med": -0.0002,
+       "min": -0.0018,
+       "max": 0.0023
+      },
+      "gbuffer: depth downsample": {
+       "med": -0.0004,
+       "min": -0.0015,
+       "max": -0.0001
+      },
+      "gbuffer: classify": {
+       "med": 0.0001,
+       "min": -0.0017,
+       "max": 0.0871
+      },
+      "gbuffer: blue noise": {
+       "med": 0,
+       "min": -0.0001,
+       "max": 0
+      },
+      "gbuffer: indirect args": {
+       "med": 0,
+       "min": 0,
+       "max": 0
+      },
+      "gbuffer: hit colour pyramid": {
+       "med": 0.0008,
+       "min": 0,
+       "max": 0.0012
+      },
+      "gbuffer: intersect": {
+       "med": 0.0077,
+       "min": 0.0059,
+       "max": 0.0095
+      },
+      "gbuffer: miss args": {
+       "med": 0.0001,
+       "min": 0.0001,
+       "max": 0.0001
+      },
+      "signal": {
+       "med": -0.0023,
+       "min": -0.0233,
+       "max": 0.0004
+      },
+      "signal: denoise prepare": {
+       "med": -0.0022,
+       "min": -0.0677,
+       "max": 0.0011
+      },
+      "signal: denoise reproject": {
+       "med": -0.0001,
+       "min": -0.0002,
+       "max": 0.0005
+      },
+      "signal: denoise prefilter": {
+       "med": 0,
+       "min": -0.0003,
+       "max": 0
+      },
+      "signal: denoise resolve_temporal": {
+       "med": 0.0002,
+       "min": -0.0002,
+       "max": 0.0007
+      },
+      "signal: denoise total": {
+       "med": -0.0033,
+       "min": -0.0674,
+       "max": -0.0009
+      },
+      "composite": {
+       "med": -0.0014,
+       "min": -0.0097,
+       "max": 0.0037
+      },
+      "composite: aa reconstruct": {
+       "med": -0.0001,
+       "min": -0.0005,
+       "max": 0.0006
+      },
+      "composite: aa depthClip": {
+       "med": 0.0002,
+       "min": -0.0005,
+       "max": 0.0004
+      },
+      "composite: aa exposure": {
+       "med": 0.0001,
+       "min": 0,
+       "max": 0.0001
+      },
+      "composite: aa shadingChange": {
+       "med": 0.0001,
+       "min": -0.0004,
+       "max": 0.0002
+      },
+      "composite: aa accumulate": {
+       "med": 0.0004,
+       "min": -0.0003,
+       "max": 0.0004
+      },
+      "composite: aa blit": {
+       "med": 0,
+       "min": -0.0016,
+       "max": 0.0001
+      }
+     }
+    },
+    "gpuErrors": []
+   }
+  ]
+ }
+}

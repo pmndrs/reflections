@@ -1,0 +1,24 @@
+round 0 carConcept rt default [load 2.42 2.91 3.35]: gbuffer 1.0077, signal 0.1749, composite 0.6502
+round 0 carConcept rt performance [load 2.38 2.89 3.35]: gbuffer 1.141, signal 0.2188, composite 0.9205
+round 0 sponza rt default [load 2.32 2.86 3.33]: gbuffer 1.5529, signal 0.4686, composite 0.9717
+round 0 sponza rt performance [load 2.21 2.83 3.32]: gbuffer 1.5467, signal 0.4062, composite 1.3064
+round 0 mirrorWall rt default [load 2.35 2.85 3.32]: gbuffer 0.3347, signal 0.1886, composite 0.5465
+round 0 mirrorWall rt performance [load 2.33 2.83 3.31]: gbuffer 0.3463, signal 0.1565, composite 0.5316
+round 0 contact rt default [load 2.46 2.85 3.32]: gbuffer 0.3774, signal 0.2211, composite 0.6072
+round 0 contact rt performance [load 3.24 3.01 3.36]: gbuffer 0.3666, signal 0.1704, composite 0.5614
+round 1 contact rt performance [load 3.22 3.01 3.36]: gbuffer 0.378, signal 0.1704, composite 0.5647
+round 1 contact rt default [load 3.12 2.99 3.35]: gbuffer 0.3777, signal 0.2572, composite 0.608
+round 1 mirrorWall rt performance [load 2.95 2.96 3.34]: gbuffer 0.3341, signal 0.157, composite 0.533
+round 1 mirrorWall rt default [load 3.03 2.97 3.34]: gbuffer 0.3467, signal 0.1875, composite 0.5513
+round 1 sponza rt performance [load 2.95 2.96 3.33]: gbuffer 1.5505, signal 0.4049, composite 1.3153
+round 1 sponza rt default [load 2.88 2.94 3.33]: gbuffer 1.5484, signal 0.5034, composite 0.9586
+round 1 carConcept rt performance [load 2.80 2.92 3.32]: gbuffer 0.9604, signal 0.179, composite 0.6764
+round 1 carConcept rt default [load 2.74 2.91 3.31]: gbuffer 1.0124, signal 0.1732, composite 0.6572
+carConcept rt default: gbuffer 1.012 [1.008..1.012], gbuffer: intersect 0.426 [0.426..0.426], gbuffer: rt trace 2.403 [2.377..2.403], signal 0.175 [0.173..0.175], signal: denoise total 1.768 [1.762..1.768], composite 0.657 [0.65..0.657]
+carConcept rt performance: gbuffer 1.141 [0.96..1.141], gbuffer: intersect 0.228 [0.118..0.228], gbuffer: rt trace 1.517 [0.96..1.517], signal 0.219 [0.179..0.219], signal: denoise total 0.688 [0.463..0.688], composite 0.92 [0.676..0.92]
+sponza rt default: gbuffer 1.553 [1.548..1.553], gbuffer: intersect 0.303 [0.301..0.303], gbuffer: rt trace 1.704 [1.677..1.704], signal 0.503 [0.469..0.503], signal: denoise total 1.308 [1.279..1.308], composite 0.972 [0.959..0.972]
+sponza rt performance: gbuffer 1.55 [1.547..1.55], gbuffer: intersect 0.098 [0.095..0.098], gbuffer: rt trace 0.719 [0.711..0.719], signal 0.406 [0.405..0.406], signal: denoise total 0.359 [0.354..0.359], composite 1.315 [1.306..1.315]
+mirrorWall rt default: gbuffer 0.347 [0.335..0.347], gbuffer: intersect 0.762 [0.761..0.762], gbuffer: rt trace 0.132 [0.131..0.132], signal 0.189 [0.188..0.189], signal: denoise total 1.121 [1.117..1.121], composite 0.551 [0.546..0.551]
+mirrorWall rt performance: gbuffer 0.346 [0.334..0.346], gbuffer: intersect 0.196 [0.196..0.196], gbuffer: rt trace 0.109 [0.107..0.109], signal 0.157 [0.157..0.157], signal: denoise total 0.295 [0.295..0.295], composite 0.533 [0.532..0.533]
+contact rt default: gbuffer 0.378 [0.377..0.378], gbuffer: intersect 0.385 [0.384..0.385], gbuffer: rt trace 0.418 [0.412..0.418], signal 0.257 [0.221..0.257], signal: denoise total 1.493 [1.491..1.493], composite 0.608 [0.607..0.608]
+contact rt performance: gbuffer 0.378 [0.367..0.378], gbuffer: intersect 0.121 [0.121..0.121], gbuffer: rt trace 0.173 [0.172..0.173], signal 0.17 [0.17..0.17], signal: denoise total 0.39 [0.389..0.39], composite 0.565 [0.561..0.565]

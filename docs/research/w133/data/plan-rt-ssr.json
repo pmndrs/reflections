@@ -1,0 +1,10 @@
+{
+  "rounds": 3,
+  "job": "ab-stages.js",
+  "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'lobe 0', trace: { hitLobeOcclusionRays: 0 } }, { name: 'lobe 2 (default)', trace: { hitLobeOcclusionRays: 2 } }];",
+  "configs": [
+    { "name": "carConcept rt", "url": "ssr/?scene=carConcept&w=1920&h=1080&gpuTime&timing&rt=1" },
+    { "name": "sponza low rt", "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&rt=1&texLimit=adapter", "prelude": "const POSE = 'low';" },
+    { "name": "sponza low rt rtAlpha=0", "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&rt=1&texLimit=adapter&rtAlpha=0", "prelude": "const POSE = 'low';" }
+  ]
+}

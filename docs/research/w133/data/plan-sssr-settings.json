@@ -1,0 +1,14 @@
+{
+  "rounds": 2,
+  "job": "ab-stages.js",
+  "configs": [
+    { "name": "sponza rt thickness", "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&rt=1&texLimit=adapter",
+      "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'add (0)', settings: { thicknessDepthMode: 'add', thicknessDepthFactor: 0 } }, { name: 'relative 0.02 (RT default)', settings: { thicknessDepthMode: 'relative', thicknessDepthFactor: 0.02 } }];" },
+    { "name": "mirrorWall rt thickness", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&rt=1",
+      "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'add (0)', settings: { thicknessDepthMode: 'add', thicknessDepthFactor: 0 } }, { name: 'relative 0.02 (RT default)', settings: { thicknessDepthMode: 'relative', thicknessDepthFactor: 0.02 } }];" },
+    { "name": "contact rayReuse", "url": "ssr/?scene=contact&w=1920&h=1080&gpuTime&timing",
+      "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'copy', settings: { rayReuse: 'copy' } }, { name: 'ratio', settings: { rayReuse: 'ratio' } }];" },
+    { "name": "sponza rayReuse", "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&texLimit=adapter",
+      "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'copy', settings: { rayReuse: 'copy' } }, { name: 'ratio', settings: { rayReuse: 'ratio' } }];" }
+  ]
+}

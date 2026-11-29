@@ -48,7 +48,7 @@ plateFloor -12.6 %, carConcept w50 -0.4 %, Sponza hero +0.2 %, kit-offscreen def
 -19.5 %, moving -13.7 %, facingMirrors -0.8 %, contact low -2.5 %, roughnessRamp strips +0.5 %, thinPost -13.1 %.
 Edge 4 px: offscreen +2.8 %, the rest within 1 % of without.
 
-Cost (1080p, shared GPU): mirrorWall rays 66.7k -> 274.9k, rt trace ~0.20 -> 0.29-0.37 ms; Sponza hero unchanged.
+Cost (1080p, shared GPU): mirrorWall rays 66.7k -> 274.9k, rt trace ~0.20 -> 0.29-0.37 ms; Sponza hero unchanged. W133 (quiet machine, examples/ssr, paired in one page): mirrorWall rt trace 0.134 -> 0.205 ms (+0.07), Sponza courtyard +0.00.
 
 Verdict: off by default (kit-offscreen still rises). The maintainer's call: traced + background as the RT default,
 with or without the 4 px edge fade.

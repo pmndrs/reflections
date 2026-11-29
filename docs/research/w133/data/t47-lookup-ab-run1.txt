@@ -1,0 +1,26 @@
+
+> @pmndrs/reflections@0.1.0 check /Users/dex/Developer/reflections/.claude/worktrees/agent-ae24be5d9e7176703
+> node scripts/run-headless.mjs -- --only probe-lookup-ab
+
+  rooms n 2 (2), free 0.82/0.94/0.71/0.72/1.05: [legacy] 0.71 (mat 0.49 + comp 0.22), [grid] 0.84 (mat 0.23 + comp 0.61)
+  rooms n 3 (3), free 0.82/0.82/0.83/0.83/0.83: [legacy] 1.55 (mat 1.28 + comp 0.27), [grid] 1.83 (mat 1.26 + comp 0.57)
+  rooms n 4 (4), free 0.82/0.71/0.88/0.72/0.72: [legacy] 1.01 (mat -0.08 + comp 1.09), [grid] 1.02 (mat -0.02 + comp 1.03)
+  rooms n 5 (5), free 0.82/0.71/1.03/0.94/0.77: [legacy] 0.59 (mat 0.17 + comp 0.42), [grid] 1.26 (mat 0.61 + comp 0.64)
+  rooms n 6 (6), free 1.38/0.94/0.71/0.72/1.64: [legacy] 1.10 (mat 0.57 + comp 0.53), [grid] 0.83 (mat -0.28 + comp 1.11)
+  rooms n 8 (8), free 0.82/0.71/2.93/2.58/0.71: [legacy] 1.21 (mat -0.19 + comp 1.40), [grid] 3.18 (mat -0.48 + comp 3.66)
+  rooms n 16 (16), free 1.38/0.71/1.03/0.88/2.25: [legacy] 4.72 (mat 0.30 + comp 4.41), [grid] 1.37 (mat 0.18 + comp 1.19)
+  rooms n 32 (32), free 1.20/0.88/0.95/0.88/0.87: [legacy] 19.09 (mat 1.23 + comp 17.87), [grid] 1.22 (mat 0.22 + comp 1.00)
+  showcaseSponza n 2 (5), free 1.65/1.90/1.61/2.12/1.62: [legacy] 0.65 (mat 0.23 + comp 0.42), [grid] 0.97 (mat 0.27 + comp 0.70)
+  showcaseSponza n 3 (5), free 1.59/1.88/1.70/2.01/2.03: [legacy] 0.44 (mat 0.25 + comp 0.19), [grid] 0.79 (mat 0.28 + comp 0.51)
+  showcaseSponza n 4 (5), free 1.60/2.02/1.70/2.03/1.70: [legacy] 0.62 (mat 0.25 + comp 0.37), [grid] 0.98 (mat 0.27 + comp 0.71)
+  showcaseSponza n 5 (5), free 1.59/2.01/1.65/1.62/1.63: [legacy] 0.69 (mat 0.25 + comp 0.45), [grid] 1.04 (mat 0.27 + comp 0.77)
+  showcaseSponza n 6 (6), free 1.59/1.91/1.87/2.04/1.77: [legacy] 0.53 (mat 0.27 + comp 0.27), [grid] 0.82 (mat 0.27 + comp 0.55)
+  showcaseSponza n 8 (8), free 1.59/1.90/2.04/1.90/1.70: [legacy] 1.04 (mat 0.42 + comp 0.62), [grid] 0.81 (mat 0.24 + comp 0.57)
+  showcaseSponza n 16 (16), free 1.61/1.94/1.89/1.87/1.72: [legacy] 3.56 (mat 0.80 + comp 2.76), [grid] 1.09 (mat 0.33 + comp 0.75)
+  showcaseSponza n 32 (32), free 1.60/2.40/3.22/3.10/1.78: [legacy] 18.87 (mat 1.05 + comp 17.82), [grid] 0.80 (mat 0.36 + comp 0.44)
+  [PASS] no WebGPU validation errors or exceptions
+
+sections (s): setup 215; total 215 s
+
+all checks passed
+ 1:53  up 9 days, 15:12, 1 user, load averages: 22.49 18.46 19.92

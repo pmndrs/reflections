@@ -165,7 +165,13 @@ Sponza against the path tracer (glossy px, courtyard / low) agrees. Probe term a
 
 The 33 volumes of the grid add 10-13 ms of lookup at 1080p over the probe-free frame (Apple M-series), against 0.3-0.5 ms for 2-7 volumes. three unrolls every volume into every lit material, and each costs a box test per pixel whether it covers the pixel or not. So the probe count, not the resolution, sets the lookup's cost.
 
-**Since W63 (D4950)** the volume table carries a world-space grid of the volumes that touch each cell, and above 4 volumes the lookup walks only P's cell. The cost was the unrolled bodies, not the box tests. 32 volumes now add ~0.8 ms at 1080p on rooms (9.6 before) and stay flat with the count, so adding probes to cover content is cheap. Up to 4 volumes the lookup compiles as before. Numbers, the options and what other engines do: `docs/research/probe-lookup-cost.md`.
+**Since W63 (D4950)** the volume table carries a world-space grid of the volumes that touch each cell, and above `PROBE_UNROLL_MAX_VOLUMES` volumes the lookup walks only P's cell. The cost was the unrolled bodies, not the box tests. Numbers, the options and what other engines do: `docs/research/probe-lookup-cost.md`.
+
+Re-timed on a quiet machine by W133 (Apple M5 Pro, 1080p, render loop stopped; every lookup of the frame, the lit materials' plus the composite's, as GPU ms over the probe-free frame; `docs/research/w133/`):
+- 2-6 volumes, unrolled: 0.45-0.74 ms (rooms 0.46 / 0.51 / 0.62 / 0.66 / 0.74 at 2-6; offscreen's shipped 3: 0.45; Sponza 5-6: 0.70-0.78). The grid walk costs 0.84-1.06 ms at these counts, so up to 6 volumes the lookup unrolls (`PROBE_UNROLL_MAX_VOLUMES` = 6 since W133, was 4).
+- 7 volumes: a tie (rooms 0.92 / 0.91, offscreen 0.81 / 0.84, Sponza 0.93 / 1.06 unrolled / grid). 8 and up: the grid wins (8: 0.86-1.06 vs 1.10-1.28 unrolled).
+- On the grid the cost is nearly flat in the count: 0.93 (8), 0.96 (16), 1.16 ms (32) on rooms; 1.06 / 1.18 / 1.39 on Sponza. Unrolled, 32 volumes cost 15.8-16.6 ms, almost all of it in the composite.
+So adding probes to cover content is cheap: going from a handful to 32 volumes adds ~0.5-0.7 ms at 1080p.
 
 When to use what:
 - **Few large probes** whose boxes match the rooms (the walls are the proxy) are the default.

@@ -1,0 +1,12 @@
+round 0 sponza oneSize128 pair [load 2.95 2.59 4.37]: gbuffer 1.5, composite 0.6203
+round 0 sponza oneSize128 nopair [load 2.89 2.59 4.35]: gbuffer 1.6471, composite 0.621
+round 1 sponza oneSize128 nopair [load 2.81 2.58 4.34]: gbuffer 1.6512, composite 0.622
+round 1 sponza oneSize128 pair [load 2.83 2.59 4.33]: gbuffer 1.5106, composite 0.6204
+round 2 sponza oneSize128 pair [load 2.76 2.58 4.31]: gbuffer 1.5085, composite 0.6202
+round 2 sponza oneSize128 nopair [load 2.70 2.57 4.30]: gbuffer 1.6507, composite 0.621
+round 3 sponza oneSize128 nopair [load 2.56 2.54 4.28]: gbuffer 1.6504, composite 0.6197
+round 3 sponza oneSize128 pair [load 2.68 2.57 4.28]: gbuffer 1.5067, composite 0.6222
+round 4 sponza oneSize128 pair [load 2.54 2.54 4.26]: gbuffer 1.5122, composite 0.6211
+round 4 sponza oneSize128 nopair [load 2.50 2.53 4.25]: gbuffer 1.6533, composite 0.6211
+sponza oneSize128 pair: gbuffer 1.508 [1.5..1.512], gbuffer: intersect 0.301 [0.298..0.302], composite 0.62 [0.62..0.622]
+sponza oneSize128 nopair: gbuffer 1.651 [1.647..1.653], gbuffer: intersect 0.3 [0.298..0.301], composite 0.621 [0.62..0.622]

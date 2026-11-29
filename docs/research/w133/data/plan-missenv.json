@@ -1,0 +1,11 @@
+{
+  "rounds": 3,
+  "job": "ab-stages.js",
+  "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'default', settings: { traceBackgroundMisses: false } }, { name: 'traceBg', settings: { traceBackgroundMisses: true } }];",
+  "configs": [
+    { "name": "mirrorWall rt", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&rt=1" },
+    { "name": "mirrorWall rt missEnv", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&rt=1&missEnv=0.447" },
+    { "name": "sponza rt", "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&rt=1&texLimit=adapter" },
+    { "name": "sponza rt missEnv", "url": "ssr/?scene=showcaseSponza&w=1920&h=1080&gpuTime&timing&rt=1&texLimit=adapter&missEnv=0.447" }
+  ]
+}

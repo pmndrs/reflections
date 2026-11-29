@@ -109,6 +109,7 @@ export const SETTINGS: Setting[] = [
   }),
   sel('reflMotion', 'aa', 'Reflection motion', [['off', 'Off (surface motion)'], ['velocity', 'Motion vectors (virtual image)'], ['reactive', 'Reactive where the motions disagree']], null, {
     pageDefault: 'off', appliesTo: OURS, api: 'examples DisplayAA.setReflectionMotion (W131, T7, D6140)',
+    cost: 'velocity: +0.07 ms at 1080p, +0.01 ms at 960x540 (W133, quiet machine, mirrorWall; the motion pass 0.03 -> 0.11 ms); reactive: its own pass, not timed',
     tradeoff: 'A reflection moves with its virtual image (the point at the hit distance behind the surface), not with the surface. velocity: the upscaler reprojects the reflection\'s share of each pixel with that image\'s motion (less smear, history kept); reactive: it favours the current frame where the two motions disagree (less smear, more of the reflection\'s noise). W131 at 0.5 deg/frame: velocity takes the double image off reflected detail on planar mirrors (mirrorWall smear 5.04 -> 4.72 / 255, ghost px -9 %, one-frame lag 0.195 -> 0.075) but raises orbit flicker std 26-37 % there (the sharper reflection shimmers with the jitter like direct detail); reactive raises d2 x2.5-4. Both off by default (docs/research/w131).',
   }),
   num('reflMotionK', 'aa', 'Reflection motion: reactive scale', 0, 1, 0.05, null, {
@@ -185,7 +186,7 @@ export const SETTINGS: Setting[] = [
     appliesTo: OURS_SSR, api: 'settings.backFaceDepth (three DEFAULT_BACK_FACE_DEPTH)',
     defaultNote: 'unset: DEFAULT_BACK_FACE_DEPTH (false) without RT, off with RT (W121)',
     tradeoff: 'W121 (T11, D5940): the G-buffer also renders the scene\'s back faces\' depth (one more depth-only draw) and the march uses it: a ray inside an object is a hit (also from behind, with the visible side\'s colour), a ray behind it marches on, where the thickness test guesses. RT off, 960x540, MAD vs PT raw: carConcept w50 frame 13.8 -> 13.5, car 32.0 -> 29.9, wheel 50.9 -> 48.8 (the white gap under the car stays: band 158.6 -> 153.4, PT 3.9); plateFloor underPlate 24.6 -> 15.3; facingMirrors \'left\' sphere fringe 102 -> 24 px; lowSphere\'s contact crescent gone; thinPost misses -47 %. Off by default: orbit flicker rises (plateFloor underPlate +93 %, carConcept w50 wheel +19 %, car +15 %). Taken at the tracer\'s creation: a flip rebuilds it.',
-    cost: '1080p, RT off: the back-face draw +0.41 (mirrorWall) / +0.67 (carConcept) / +0.80 ms (Sponza); intersect +0.18-0.36 ms (facingMirrors +1.06: rays behind objects walk leaf cells) (W121, loaded machine)',
+    cost: '1080p, RT off, W133 (quiet machine): the back-face draw +0.31 (mirrorWall) / +0.36 (facingMirrors) / +0.51 (carConcept) / +0.86 ms (Sponza); intersect +0.11-0.22 ms (facingMirrors +0.51: rays behind objects walk leaf cells). W121 read +0.41 / +0.67 / +0.80 and facingMirrors +1.06 on a loaded machine',
   }),
   sel('s.reflectionResolution', 'sssr', 'Reflection resolution', [['full', 'full'], ['half', 'half (trace + denoise at half res, joint bilateral upsample)']], 'full', {
     apply: 'rebuild', appliesTo: OURS_SSR, api: 'settings.reflectionResolution',
@@ -195,7 +196,7 @@ export const SETTINGS: Setting[] = [
   sel('s.rayReuse', 'sssr', 'Ray reuse', [['copy', 'copy (FFX quad copy)'], ['ratio', 'ratio estimator (BRDF / pdf-weighted neighbours)']], 'copy', {
     appliesTo: OURS_SSR, api: 'settings.rayReuse',
     tradeoff: 'W73 (X3, D5040): what a glossy px without its own ray gets. \'copy\' pastes its quad\'s ray (FFX). \'ratio\' resolves every glossy px from its own ray, its quad\'s and s.rayReuseTaps neighbours within s.rayReuseRadius, weighted by its own BRDF along the direction to each neighbour\'s hit over that ray\'s pdf (SSSR 2015, DiligentFX); same surface only. The target: ratio at spq 1 about as quiet as copy at spq 4. Experiment; the FFX denoiser still runs after it.',
-    cost: 'one extra pass + 16 B/px record buffer (not timed yet: shared GPU)',
+    cost: 'one extra pass + 16 B/px record buffer: the ray reuse pass 0.31 ms (contact) / 0.50 ms (Sponza) at 1080p, intersect +0.01 (W133, quiet machine)',
   }),
   sel('s.rayReuseTaps', 'sssr', 'Ray reuse taps', [['4', '4'], ['8', '8']], 8, {
     appliesTo: OURS_SSR, api: 'settings.rayReuseTaps',
@@ -234,7 +235,7 @@ export const SETTINGS: Setting[] = [
     appliesTo: OURS_SSR, api: 'settings.thicknessDepthFactor (RT_THICKNESS_DEPTH_FACTOR)',
     rtDefault: 0.02, defaultNote: 'with RT on and the mode \'relative\': 0.02 (W76)',
     rtWhy: 'W76 (maintainer\'s call on X1 #2, D5001): the relative test at 0.02 x view depth stops thin geometry turning into a slab (lineSpreadThin x4.25 -> x1.45..x2.2 of the PT\'s width) and is flat on carConcept, toyCar, chess, Sponza with RT (within 0.15 MAD); the rays it rejects go to the RT pass. Without RT they would take the probe (Sponza +1 %, more misses), so the default stays 0 there. `thicknessDepthFactor: 0` (or mode \'add\') restores the old test.',
-    cost: 'intersect +0.008 ms at 1080p (add, k 0.01); relative: none measured (contact + RT, W71). Relative 0.01 sends 9-13 % more rays to the miss list. W76, the RT default (relative 0.02, rough: re-time on a quiet machine): traced rays Sponza +15 % (rt trace ~+0.1 ms at 1080p), mirrorWall +3 %, carConcept 0',
+    cost: 'intersect +0.008 ms at 1080p (add, k 0.01); relative: none measured (contact + RT, W71). Relative 0.01 sends 9-13 % more rays to the miss list. W76, the RT default (relative 0.02): traced rays Sponza +15 %, mirrorWall +3 %, carConcept 0; W133 (quiet machine, 1080p, in page): rt trace Sponza 1.47 -> 1.68 ms (+0.21), mirrorWall +0.00',
     tradeoff: 'W71 (X1 #2, D5001): thickness += k x the hit\'s view depth, so one value scales from a toy car to a hall (with mode \'relative\' it is the whole thickness: Diligent\'s distance / viewZ < 0.025 is k 0.025). 0 = off.',
   }),
   sel('s.thicknessDepthMode', 'sssr', 'Thickness depth mode', [['add', 'add (to the constant, alpha and length terms)'], ['relative', 'relative (k x view depth alone, Diligent)']], 'add', {
@@ -287,7 +288,7 @@ export const SETTINGS: Setting[] = [
     appliesTo: OURS_SSR, api: 'settings.hitColorFilter (DEFAULT_HIT_COLOR_FILTER; the tracer builds its variant async on the first \'cone\' frame)',
     defaultNote: 'W76: `cone` with compensation at mirror bias 0.5; `off` is the one switch back to the pre-W76 tracer (bit for bit)',
     tradeoff: 'W72 (X2 #5, D5020): a screen-space hit reads its screen colour (the re-shade\'s diffuse) from an 8-level pyramid at log2 of the lobe cone\'s width in px where the ray hits: long rays blur, contacts stay sharp (SSSR 2015). Raw fireflies go (r 0.35 sphere p999 23.9 -> 3.2 x mean, grazing emissive wall raw MAD 32 -> 8 at 5 deg); no widening on the line spread (r 0.05 x1.24 -> 1.22) and no leakage at silhouettes, but alone it brings no lost glossy reflection back and the denoised grazing floor gets blurrier (gradient x0.79 -> 0.40). Use it with Compensate mirror bias.',
-    cost: 'W76 (rough, shared GPU: re-time on a quiet machine): hit colour pyramid pass 0.24-0.27 ms at 1080p, 0.43-0.63 ms at 1440p (carConcept, Sponza, mirrorWall, RT on, loop stopped, interleaved A/B); intersect within the noise. W72: +0.24-0.26 ms at 1080p',
+    cost: 'hit colour pyramid pass 0.19 ms at 1080p on every scene (W133, quiet machine: mirrorWall, rooms, moving, carConcept, Sponza); W76 / W72 read 0.24-0.27 on a shared GPU, 0.43-0.63 ms at 1440p; intersect within the noise',
   }),
   num('s.hitColorConeGrazing', 'sssr', 'Hit colour cone grazing shrink', 0, 1, 0.05, 0, {
     appliesTo: OURS_SSR, api: 'settings.hitColorConeGrazing (DEFAULT_HIT_COLOR_CONE_GRAZING)',
@@ -307,7 +308,7 @@ export const SETTINGS: Setting[] = [
   bool('s.mirrorBiasCompensate', 'sssr', 'Compensate mirror bias', true, {
     appliesTo: OURS_SSR, api: 'settings.mirrorBiasCompensate (DEFAULT_MIRROR_BIAS_COMPENSATE; the RT pass follows the tracer, mirrorBiasSplit)',
     tradeoff: 'W72 (X2 #6, D5021-D5022; needs Hit colour filter cone): Mirror bias f narrows the sampled lobe to alpha sqrt(1 - f) instead of truncating it, and the cone and the lobe filter (SSR and RT) supply alpha sqrt(f): less noise at the same total width. At f 0.5 the line spread\'s r 0.15 reflection, lost at the defaults, comes back at x0.99 of the PT (AA off x0.95) and r 0.05 narrows x1.24 -> 1.18; truncation (no compensation) brings it back at x0.55 (too sharp). Grazing denoised MAD -0.7..-1.0 at 5-15 deg but blurrier. f 0.7 x0.93 (AA off x0.88).',
-    cost: 'free on top of the cone (scales in the sample and the lobe filter); the default cone + compensation together: the cone\'s pyramid pass (W76, rough: re-time on a quiet machine)',
+    cost: 'free on top of the cone (scales in the sample and the lobe filter); the default cone + compensation together: the cone\'s pyramid pass, 0.19 ms at 1080p (W133)',
   }),
   bool('s.vndfEdgeClamp', 'sssr', 'Clamp the VNDF sample edge', true, {
     appliesTo: OURS_SSR, api: 'settings.vndfEdgeClamp (DEFAULT_VNDF_EDGE_CLAMP, VNDF_U1_MAX)',
@@ -343,11 +344,11 @@ export const SETTINGS: Setting[] = [
   bool('rtAlpha', 'rt', 'Alpha test at traced hits', true, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { alphaTest } })',
     tradeoff: 'W110 (T18, D5760): alphaTest materials (Sponza\'s plants and chains) let traced rays and hit shadow rays through where three discards the texel (base colour alpha x alphaMap below the cutoff), through @pmndrs/bvh\'s triangle filter on their triangles only. Off: the cards trace solid, as before W110.',
-    cost: 'only rays that reach a flagged triangle pay (a table lookup and one texture read); see D5760',
+    cost: 'only rays that reach a flagged triangle pay (a table lookup and one texture read): Sponza low rt trace +0.97 ms at 1080p with the default lobe occlusion (its any-hit rays pay too), +0.58 without (W133, quiet machine; D5760)',
   }),
   num('rtAlphaCone', 'rt', 'Alpha test texture cone (rad)', 0, 0.1, 0.001, 0, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { alphaCone } })',
-    tradeoff: 'W110 (D5760): the level-of-detail cone the alpha test reads the base colour alpha with (footprint t x cone). 0 (default) = the finest mip from the uv alone (Sponza +0.44 ms at 1080p for the alpha test; 0.005 adds the texture frame, +0.03 ms, same pixels at the bench views); larger averages the leaves\' alpha toward the cutoff, so cards turn solid or vanish whole.',
+    tradeoff: 'W110 (D5760): the level-of-detail cone the alpha test reads the base colour alpha with (footprint t x cone). 0 (default) = the finest mip from the uv alone (Sponza +0.44 ms at 1080p for the alpha test (W110; W133: +0.97 with today\'s lobe occlusion); 0.005 adds the texture frame, +0.03 ms, same pixels at the bench views); larger averages the leaves\' alpha toward the cutoff, so cards turn solid or vanish whole.',
   }),
   num('rtCone', 'rt', 'Hit texture cone (rad)', 0, 0.1, 0.001, 0.05, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { cone } })',
@@ -373,6 +374,7 @@ export const SETTINGS: Setting[] = [
   bool('s.traceBackgroundMisses', 'rt', 'Trace rays that marched into the sky', false, {
     appliesTo: RT, api: 'settings.traceBackgroundMisses',
     tradeoff: 'W130 (T82, D6120): FFX leaves a ray that reached the background on screen to the fallback (an escape). The march also reaches it behind geometry the screen does not hold; on, the ray tracer checks those rays: true escapes become traced misses, the rest traced hits.',
+    cost: 'rt trace +0.07 ms at 1080p on mirrorWall (66.7k -> 274.9k rays, W130), none on Sponza courtyard (W133, quiet machine)',
   }),
   num('s.missConfidenceThreshold', 'rt', 'Miss confidence', 0, 1, 0.01, 0.9, { appliesTo: RT, api: 'settings.missConfidenceThreshold', tradeoff: 'A ray goes to the miss list when its SSR confidence is below this: higher traces more edge-faded rays.' }),
   num('t.maxTracedRaysPerFrame', 'rt', 'Ray budget per frame', 0, 2000000, 1000, null, { defaultNote: 'unlimited', appliesTo: RT, api: 'traceSettings.maxTracedRaysPerFrame', tradeoff: 'Caps the traced rays (D9); entries past it keep the probe. A fair share per tile, rotating (D1100).' }),
@@ -394,7 +396,7 @@ export const SETTINGS: Setting[] = [
   num('t.hitLobeOcclusionRays', 'rt', 'Lobe occlusion rays (traced hits)', 0, 16, 1, 2, {
     defaultNote: 'on with RT (W117, decision 22); 0 = off', appliesTo: RT, api: 'traceSettings.hitLobeOcclusionRays (DEFAULT_HIT_LOBE_OCCLUSION_RAYS)',
     tradeoff: 'W107 (T14, D5700): short any-hit rays over a traced hit\'s own specular lobe (a fixed pattern: no noise); the lobe\'s probe light is scaled by the share left open. Where D3513\'s ray applies: off-screen hits, on-screen ones with the visibility ray on all. carConcept w50 (PT): floor under the car 22.3 -> 7.3 (3.4), floorWheel 47.5 -> 42.1 (30.1), hub 41.5 -> 39.6 (27.1), frame MAD 13.2 -> 12.5 with 2 rays; 4 = 8 within 0.5. Raises the car\'s wheel orbit flicker ~5 % (as any darkening there does); the maintainer accepted that for the PT-like darkening (decision 22), so 2 is the default. 0 = off; 1 runs as 2.',
-    cost: 'rt trace at 1080p: 2 rays +0.54 ms, 4 rays +0.86 (carConcept); 2 rays +0.32 (Sponza); with the visibility ray on all, 2 rays +1.32 (W107)',
+    cost: 'rt trace at 1080p, W133 (quiet machine): 2 rays +0.52 ms (carConcept, W50 camera), +1.17 ms (Sponza low; +0.78 with rtAlpha off: the any-hit rays run the alpha filter). W107: 4 rays +0.86 (carConcept); with the visibility ray on all, 2 rays +1.32',
   }),
   num('t.hitLobeOcclusionLength', 'rt', 'Lobe occlusion length', 0, 2, 0.01, 0.3, {
     appliesTo: RT, api: 'traceSettings.hitLobeOcclusionLength',
@@ -428,12 +430,12 @@ export const SETTINGS: Setting[] = [
   num('h.missEnvRoughness', 'hybrid', 'Near-mirror misses: full environment', 0, 0.447, 0.01, 0, {
     apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentRoughness.value (composite missEnvironmentRoughness; set before building the composites)',
     tradeoff: 'W122 (T25, D5961), W130 (T82, D6120): below this perceptual roughness (fading from half of it) a traced miss (h.missEnvTraced) takes three\'s PMREM of scene.environment along the unprojected reflection instead of the probes (box-projected: the room painted onto the sky). With RT and s.traceBackgroundMisses, 0.447 vs the path tracer (13 sky-lit kit views): glossy MAD -5.0 (12 better, 0 worse; mirrorWall 21.0 -> 5.9, thinPost 11.7 -> 3.8); orbit std floors -13 to -40 %, mirrorWall -20 %, moving / thinPost -13 %, Sponza +0.2 %, but kit-offscreen +5.8 % (the reflected wall-top / sky edge, sharp and right where the probe smeared it). Off by the flicker rule; the maintainer\'s audit. 0 = off.',
-    cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0)',
+    cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0): at 0.447 with RT, signal + composite +0.035 ms (mirrorWall) / +0.07 ms (Sponza) at 1080p (W133, quiet machine)',
   }),
   sel('h.clearcoat', 'hybrid', 'Clear coat reflection', [['three', 'three (probes / env along the coat normal)'], ['delta', 'delta (+ the base layer\'s correction)'], ['base', 'base (the base layer\'s radiance)']], 'three', {
     appliesTo: OURS, api: 'hybrid.clearcoatReflection.value (composite clearcoatReflection: 0 three, 1 delta, 2 base)',
     tradeoff: 'W132 (T31, D6160): the clear coat\'s own environment term, which the base swap leaves in three\'s lit image (the thin line on carConcept\'s skirt, the probe in the paint). three = unchanged; delta = the coat\'s probe term plus what the swap changed for the base layer (its SSR / RT hits, occlusion), clamped at 0; base = the base layer\'s composited radiance (its roughness and normal). Measured (D6160): base brings carConcept\'s paint (MAD raw / denoised / RT 19.5 / 19.9 / 21.0 -> 16.3 / 18.3 / 19.2) and lip (33.3 -> 29.9 RT) and toyCar closer to the PT, but raises rest drift 3-11 % (the coat carries the base\'s noise): off; delta moves < 1 and drifts more. Needs the G-buffer\'s clearcoat target. Live.',
-    cost: 'base / delta: one probe lookup per coated px in the composite, ~+0.05-0.1 ms at 1080p (carConcept, W132); three: none',
+    cost: 'W133 (1080p, quiet machine): base / delta +0.07 ms in the composite on carConcept (one probe lookup per coated px); three: none (the swap is a real branch since W133; before, its lookups ran on every px: +0.27-0.29 ms at three, Sponza 2.19 -> 0.97 ms composite). The coat target itself: G-buffer +0.015-0.03, composite +0.02-0.03 ms (?coat=0)',
   }),
   bool('h.missEnvTraced', 'hybrid', 'Near-mirror misses: traced misses only', true, {
     appliesTo: OURS, api: 'hybrid.missEnvironmentTracedOnly.value (composite missEnvironmentTracedOnly)',
@@ -628,7 +630,7 @@ export const PRESET_DOCS: PresetDoc[] = [
   {
     name: 'performance',
     sets: '`reflectionResolution: \'half\'`: trace, RT and denoise at half size in each axis, joint bilateral upsample. No denoiser hit source (maintainer, 2026-11-13: flicker first); that stays its own switch (Denoiser group, `hitSource`).',
-    cost: 'Relative only, re-time on a quiet machine (W77: 1080p, ratio 1, RT, cone defaults, GPU shared with other runs, least-contended page, measured with the hit source on, which W53 puts at +0.35 ms): reflection passes about halve, carConcept 6.0 -> 2.6 ms, chess 4.0 -> 1.6, Sponza 3.3 -> 2.4, mirrorWall 10.7 -> 5.0, contact 12.4 -> 7.4. At ratio 1.5 about -1 ms; at ratio 2 nothing (its half-res sample + upsample passes eat the saving).',
+    cost: 'W133 (quiet machine, 1080p, ratio 1, RT, today\'s defaults: no hit source; the reflection passes = SSSR + RT + signal + denoiser + composite): carConcept 7.8 -> 3.1 ms, Sponza 6.5 -> 3.6, mirrorWall 4.35 -> 1.85, contact 5.1 -> 2.1 (G-buffer and upscaler unchanged). W77 (shared GPU, hit source on) read carConcept 6.0 -> 2.6, chess 4.0 -> 1.6, Sponza 3.3 -> 2.4, mirrorWall 10.7 -> 5.0, contact 12.4 -> 7.4. At ratio 1.5 about -1 ms; at ratio 2 nothing (its half-res sample + upsample passes eat the saving).',
     tradeoffs: 'W77 bench vs the path tracer (960x540, ours-rt, ratio 1): carConcept frame MAD 7.8 -> 8.9, lip 41.8 -> 50.0, sill band 30.6 -> 57.9 (the half-res denoiser covers twice the screen area); chess 6.9 -> 7.2; Sponza unchanged. Orbit flicker of the reflection: carConcept 0.36 -> 0.41, chess 0.23 -> 0.25, Sponza 0.53 -> 0.55. Mirrors: jagged reflected edges (W75). A thin bright reflection loses most of its peak at r 0.05 and is lost at r 0.15 (line spread).',
     avoid: 'With an upscale ratio of 2 (no saving, thin features lost, carConcept door MAD +4); when the frame already upscales at 1.5 or more and reflections are a small share; mirror close-ups whose reflected edges must stay crisp; thin bright emitters (neon strips, specular lines) on glossy floors; RT scenes whose silhouettes over a mirror floor matter (the car sill: add hitSource \'hits\' if its flicker is acceptable).',
     upscaler: 'Use it at ratio 1. At 1.5 it still saves ~1 ms but stacks: a thin strip at r 0.05 is lost, mirrorWall orbit flicker +17 %. Not at 2. Given the choice, upscale 1.5 first (the whole frame shrinks) and keep full-res reflections.',

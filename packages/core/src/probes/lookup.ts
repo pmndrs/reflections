@@ -245,10 +245,12 @@ function atlasCount(o: Pick<ProbeLookupOptions, 'atlases' | 'volumeAtlases' | 'c
  * Volume counts the lookup unrolls when it knows the count at compile time (`count`, an engine that
  * recompiles per bake: three); above, and without `count`, it walks the volume grid (W63, D4950).
  * Unrolled, every volume costs a box test per px; three's materials hold several lookups each, and
- * past ~8 unrolled volumes the shader's cost grows faster than the count (W63: 32 volumes 9.6 ms at
- * 1080p unrolled, 0.8 on the grid; 4 volumes 0.36 unrolled, ~0.5 on the grid).
+ * past ~8 unrolled volumes the shader's cost grows faster than the count. W133 (quiet machine, Apple
+ * M5 Pro, 1080p, every lookup of the frame: lit materials + composite): unrolled beats the grid walk by
+ * 0.17-0.28 ms at 5-6 volumes on rooms, offscreen and Sponza, ties at 7 (-0.12..+0.01), loses at 8
+ * (+0.21..+0.32); 32 volumes 15.8-16.6 ms unrolled, 1.2-1.4 on the grid. W63 had 4 (shared GPU).
  */
-export const PROBE_UNROLL_MAX_VOLUMES = 4;
+export const PROBE_UNROLL_MAX_VOLUMES = 6;
 
 /**
  * Bench only (W63; not exported from the package index): compile-time variants of the volume walk

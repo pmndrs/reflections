@@ -1,0 +1,8 @@
+{
+  "rounds": 3,
+  "job": "ab-stages.js",
+  "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'three', js: 'P.hybrid.clearcoatReflection.value = 0' }, { name: 'base', js: 'P.hybrid.clearcoatReflection.value = 2' }, { name: 'delta', js: 'P.hybrid.clearcoatReflection.value = 1' }];",
+  "configs": [
+    { "name": "showcase carConcept", "url": "showcase/?scene=carConcept&w=1920&h=1080&gpuTime" }
+  ]
+}

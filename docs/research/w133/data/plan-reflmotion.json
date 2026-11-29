@@ -1,0 +1,9 @@
+{
+  "rounds": 3,
+  "job": "ab-stages.js",
+  "prelude": "const N = 30, WARM = 30, ROUNDS = 4; const CONFIGS = [{ name: 'off', js: \"P.setReflectionMotion({ mode: 'off' })\" }, { name: 'velocity', js: \"P.setReflectionMotion({ mode: 'velocity' })\" }];",
+  "configs": [
+    { "name": "mirrorWall 1080p", "url": "ssr/?scene=mirrorWall&w=1920&h=1080&gpuTime&timing&aa=upscaler" },
+    { "name": "mirrorWall 960x540", "url": "ssr/?scene=mirrorWall&w=960&h=540&gpuTime&timing&aa=upscaler" }
+  ]
+}

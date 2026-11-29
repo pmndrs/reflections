@@ -45,7 +45,7 @@
 // screen-space value), so the same formula composes them: no RT-specific branch.
 import * as THREE from 'three/webgpu';
 import {
-  DFGLUT, float, getViewPosition, int, mix, normalize, pmremTexture, reflect, smoothstep, texture, textureSize, uniform, uv, vec2, vec3, vec4, wgslFn,
+  DFGLUT, Fn, If, float, getViewPosition, int, mix, normalize, pmremTexture, reflect, smoothstep, texture, textureSize, uniform, uv, vec2, vec3, vec4, wgslFn,
 } from 'three/tsl';
 import { sampleReflectionProbes, sampleReflectionProbesLocal, sampleReflectionProbesProxyShare } from '../probes/ReflectionProbesNode';
 import type { ReflectionProbes } from '../probes/ReflectionProbes';
@@ -411,14 +411,22 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const coatDeltaFor = (D: N, S: N): N => {
     if (!coatTex) return vec3(0);
     const mode: N = float(clearcoatReflection);
-    const c = coatLookup();
-    const inner = (): N => {
-      const Pcc: N = c.probe.toVar();
-      const replacement: N = mode.greaterThan(1.5).select(S, Pcc.add(D).max(0));
-      return c.w.mul(replacement.sub(Pcc));
-    };
-    // nested, so with the mode at 0 (three's term, the default) not even the coat target is read
-    return mode.greaterThan(0.5).select(c.cc.greaterThan(0).select(inner(), vec3(0)), vec3(0));
+    // W133: a real branch (If in an Fn). Nested selects let three hoist the coat target reads and both coat probe
+    // lookups to the top of the fragment shader, run on every px whatever the mode: +0.27-0.29 ms in the composite at
+    // 1080p with the mode at 0 (mirrorWall, carConcept). Built this way, with the mode at 0 (three's term, the default)
+    // not even the coat target is read; the same pixels in every mode.
+    return (Fn(() => {
+      const out: N = vec3(0).toVar();
+      If(mode.greaterThan(0.5), () => {
+        const c = coatLookup();
+        If(c.cc.greaterThan(0), () => {
+          const Pcc: N = c.probe.toVar();
+          const replacement: N = mode.greaterThan(1.5).select(S, Pcc.add(D).max(0));
+          out.assign(c.w.mul(replacement.sub(Pcc)));
+        });
+      });
+      return out;
+    }) as N)();
   };
 
   // debug / returned terms (own nodes: built only where a view reads them)

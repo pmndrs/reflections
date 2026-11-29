@@ -1,0 +1,9 @@
+{
+  "rounds": 5,
+  "job": "stages.js",
+  "prelude": "const N = 40, WARM = 30;",
+  "configs": [
+    { "name": "sponza oneSize128 pair", "url": "ssr/?scene=showcaseSponza&probeLayout=oneSize128&texLimit=adapter&aa=off&denoise=0&w=1920&h=1080&gpuTime&timing" },
+    { "name": "sponza oneSize128 nopair", "url": "ssr/?scene=showcaseSponza&probeLayout=oneSize128&texLimit=adapter&aa=off&denoise=0&w=1920&h=1080&gpuTime&timing&lookupExp=nopair" }
+  ]
+}

@@ -37,7 +37,7 @@ Flicker (`--only flicker`, 2 repeats; rest drift and the rest metrics unchanged 
 | ssr mirrorWall | 0.430 / **0.541** / 0.616 / 0.491 | 0.73 / 0.46 / 2.46 / 1.64 |
 | bench carConcept w50 | 0.362 / 0.369 / 0.368 / 0.373 | 0.317 / 0.309 / 0.359 / 0.567 |
 
-Cost (GPU, the AA's motion inputs, loop stopped, min of 5 x 100 renders, mirrorWall): +0.03-0.07 ms at 960x540. At 1080p it read +1.9-2.7 ms against 0.06-0.24 ms for the plain conversion. That is suspiciously superlinear: the reads of the composite's texture nodes (weight, lit, denoised, confidence) account for most of it. The runs shared the GPU with other agents, and it was not profiled further (fine-tune backlog).
+Cost (GPU, the AA's motion inputs, loop stopped, min of 5 x 100 renders, mirrorWall): +0.03-0.07 ms at 960x540. At 1080p it read +1.9-2.7 ms against 0.06-0.24 ms for the plain conversion. That is suspiciously superlinear: the reads of the composite's texture nodes (weight, lit, denoised, confidence) account for most of it. The runs shared the GPU with other agents, and it was not profiled further (fine-tune backlog). **W133:** the 1080p figure was the helper's: 100 renders queued in a row overlap on the GPU and their summed timestamp spans grow with n. Resolved per render (the helper does that now) velocity costs +0.075 ms at 1080p, and the composite stage +0.072 ms (`docs/research/w133/data/rm-time.txt`, `reflmotion.json`).
 
 ## Reading
 

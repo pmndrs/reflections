@@ -104,7 +104,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
 | T81 | Bright reflections read dim: the FFX denoiser filters a reflection a few units bright toward its dark neighbourhood (absolute constants), and the upscaler drops a second share. W116: SSSR is linear (strip x16 -> x16.00 raw); denoised r 0.05 x1.22 (7 % of the PT at x16), r 0.15 x13.3. Built: seam `signalScale` (`denoiserSignalScale`, default 1); 1/16 restores it (93 %) but every T1 scene flickers more (carConcept orbit +8 % at 0.25, +13 % at 1/16) | med | M | waiting | W116, D5840, W114 | Maintainer 2026-11-29 (decision 22): default stays 1. Lasting fix in the `denoiser` repo (FFX's radiance weight / variance relative to a pre-exposure; measure flicker there) and @pmndrs/upscaler (its share: raw AA on x10.2 at r 0.05). Hand over when that work starts. |
-| T47 | Re-time on a quiet or discrete GPU: PROBE_UNROLL_MAX_VOLUMES, probe-count guidance, D4400 medians | low | S | ready | W63, W38, D4400 | One quiet-machine run with the render loop stopped (rule 3); update the constant and SPEC's guidance. |
+| T47 | Re-time on a discrete GPU: PROBE_UNROLL_MAX_VOLUMES (the quiet Apple M-series pass is done: W133 set it 4 -> 6, SPEC's guidance and D4400 updated) | low | S | blocked (no discrete GPU here) | W63, W133, D4950 | Run `docs/research/w133/scripts/t47.js` (counts 4-8, 3 s settle after each switch) on a discrete GPU; keep 6 unless the crossover moves. |
 
 ### Adapters (babylon / pixi)
 
