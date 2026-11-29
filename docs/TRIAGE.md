@@ -58,7 +58,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** |  | T6, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T44, T46, T50, T51 | T31, T39 |
 
 ## The full table
 
@@ -85,22 +85,20 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T28 | Probe research leftovers: r < 0.2 extra mip, BC6H split, SH9 vs L1, octa-hemi, prefilter, bake slices, 1024 px oddity | low | M | experiment | D3, D4, D57, D60, D63, D64, D101, D804, D806, D4300, W1, W37, W60 | Leave until a scene shows one; each is a run in examples/probe-bench or examples/probes. |
 
 ### Composite & materials
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
 | T31 | Clear coat: subtract the coat's IBL in the composite (grazing edge line), then SSR / RT for the coat layer | low | L | experiment | D3512, D3741, D3541, D603, W41, W44, W58, W11 | Start with the coat env term (F_Schlick(0.04) x DFG at the coat roughness, coat normal) on carConcept's skirt line. |
-| T34 | Transparent objects in the G-buffer (glass is not split out of the pass) | low | L | experiment | D404, D3520, W42, W54 | No action: W54 found the glass reflection matches the PT (121.9 vs 121.7). Revisit on a scene where it doesn't. |
 
 ### Denoiser (other repo)
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T35 | Near-mirror rest shimmer: GGX lobe noise the denoiser leaves; try a longer history for near-mirrors `flicker` | med | L | experiment | W40, W32, W39 | Measure with T1 at rest and in W39's pendulum; then a denoiser branch (W53-style) with a longer near-mirror history. |
+| T35 | Near-mirror rest shimmer: GGX lobe noise the denoiser leaves; try a longer history for near-mirrors `flicker` | med | L | waiting | W40, W32, W39 | Measure with T1 at rest and in W39's pendulum; then a denoiser branch (W53-style) with a longer near-mirror history. Lead 2026-11-29: a denoiser-side change (rule 9); waits for work in the `denoiser` repo, with T81. |
 | T37 | The FFX denoiser loses 26-46 % of heavy-tailed glossy energy. W78 built `sampleDirection` BRDF/pdf weights and `denoiserKeepHistoryOnBlack` (on by default), but `denoiser` 2.0.0 from npm lacks them (D5454) `flicker` | med | M | waiting | D3550, W45, W78, D5454, X3 phase B | Land pmndrs/denoiser#50 (keepHistoryOnBlack) and upstream the BRDF weights; then re-measure. |
-| T39 | FFX spatial filter spreads rough neighbours into small near-mirror parts (carConcept's chrome star) | low | L | experiment | D3721, W56 | On a denoiser branch: harder roughness / normal weights for near-mirror centres, or no spatial pass below an alpha. |
+| T39 | FFX spatial filter spreads rough neighbours into small near-mirror parts (carConcept's chrome star) | low | L | waiting | D3721, W56 | On a denoiser branch: harder roughness / normal weights for near-mirror centres, or no spatial pass below an alpha. Lead 2026-11-29: a denoiser-side change (rule 9); waits for work in the `denoiser` repo, with T81. |
 
 ### Performance
 
@@ -154,6 +152,8 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 Findings and calls a new worker might otherwise redo. Each has a pointer.
 
+- **Glass in the G-buffer (was T34): no action.** W54 found the glass reflection matches the PT (121.9 vs 121.7); reopen only on a scene where it doesn't.
+- **Probe research leftovers (was T28): parked** until a scene shows one (r < 0.2 extra mip, BC6H split, SH9 vs L1, octa-hemi, prefilter, bake slices, the 1024 px oddity); each is a run in examples/probe-bench or examples/probes. D3, D4, D57, D60, D63, D64, D101, D804, D806, D4300.
 - **Site + CI (was T75) are done.** CI and the Pages deploy run green on every push to main (checked 2026-11-29: runs 46265393157 / 46265393160); the base path, the FFX labels (W119) and the showcase's compare / bench links are done.
 - **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo); hits x material AO / env intensity off (was T17, W117: `h.hitMaterialScale`, showcase `?hitMat=1`, D5860).
 - **The skirt halo** comes from three things together: the quad copy across the silhouette, the re-shade x the lobe filter, and the denoiser spreading bright floor hits over dark traced ones. At 1080p it is mostly gone. W50, W52, W53, W58; D3610, D3643. What's left is T10 and T38.
