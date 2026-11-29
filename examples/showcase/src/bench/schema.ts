@@ -250,8 +250,8 @@ export const SETTINGS: Setting[] = [
   }),
   sel('s.hitLobeFilterMixedReproject', 'sssr', 'Lobe filter where hits mix: reprojection', [['off', 'off (same pixel)'], ['reflection', 'reflection (virtual point)'], ['surface', 'surface (motion vectors)']], 'off', {
     appliesTo: OURS_SSR, api: 'settings.hitLobeFilterMixedReproject (+ traceSettings)',
-    tradeoff: 'W115 (T13, D5820): with the lobe filter where hits mix below 1, last frame\'s hit source is read where each sample was last frame, so in motion the test is not a frame late. \'reflection\': where its reflection was (virtual point at the hit distance); \'surface\': where the floor was (motion vectors; the wrong motion for a reflection\'s property); \'off\': W52\'s same pixel. A disocclusion or off screen falls back to the same pixel. Same pixels at rest.',
-    cost: 'TBD',
+    tradeoff: 'W115 (T13, D5820): with the lobe filter where hits mix below 1, last frame\'s hit source is read where each sample was last frame instead of at the same pixel. \'reflection\': where its reflection was (virtual point at the hit distance); \'surface\': where the surface was (motion vectors). A disocclusion or off screen falls back to the same pixel; same pixels at rest. Measured: no lag beyond the signal\'s own per-frame noise to remove (the hit source is a 1-spp ray outcome); \'reflection\' raised carConcept\'s orbit flicker 1.9 % (0.3746 -> 0.3818), \'surface\' changed nothing. Default off.',
+    cost: '\'reflection\' / \'surface\': a source-history pass (0.07 ms at 1080p) and the reprojected lookups, about +0.1-0.3 ms in all on carConcept (shared GPU, noisy)',
   }),
   sel('s.hitShadeOcclusion', 'sssr', 'Re-shade occlusion', [['off', 'off'], ['screen', 'screen (8-sample depth march along R)']], 'off', {
     appliesTo: OURS_SSR, api: 'settings.hitShadeOcclusion (+ traceSettings)',

@@ -1885,9 +1885,9 @@ async function haloOptionChecks(pages) {
  * asset ones) and orbit speed (LAG_DEGS, deg per frame): metrics.motionLag (each
  * moving frame against the same pose rendered again) with the option off (the floor: nothing temporal left), on with
  * last frame's source as is, reprojected through the surface's motion, and through the reflection's. Checks: no GPU
- * errors; at rest both reprojections = as is to the pixel; in motion the default's lag is below the as-is lag where
- * the as-is lag is above the floor. Output:
- * $OUT/lobe-mix-motion.json; LAG_SHOTS=1 also saves each scene's rest frame (option off) as lobe-mix-rest-<scene>.png.
+ * errors; at rest both reprojections = as is to the pixel. The lags are printed (info). Output:
+ * $OUT/lobe-mix-motion.json; LAG_SHOTS=1 also saves each scene's rest frame (option off) as lobe-mix-rest-<scene>.png
+ * (LAG_REST_ONLY=1: those alone, a before / after base for the option-off pixels).
  */
 const LAG_REST = `async (keep) => {
   const p = window.__p;
@@ -1967,9 +1967,8 @@ async function lobeMixMotionChecks(pages) {
     rest.map((r) => `${r.scene} ${Object.entries(r.rest).map(([m, x]) => `${m} ${x.diff} px`).join(' ')}`).join(', '));
   if (process.env.LAG_REST_ONLY) return;
   const cmp = out.results.flatMap((r) => moving.map((d) => ({ s: `${r.scene}@${d}`, off: r.lag['option off'][d].lag, as: r.lag['as is'][d].lag, su: r.lag.surface[d].lag, re: r.lag.reflection[d].lag })));
-  const lagging = cmp.filter((c) => c.as > c.off + 0.002);
-  check('lobe-mix-motion: the default reprojection (reflection) lowers the motion lag wherever there is one (|moving - caught up|, reflection region)', lagging.length > 0 && lagging.every((c) => c.re < c.as),
-    cmp.map((c) => `${c.s}: option off ${c.off.toFixed(4)} as is ${c.as.toFixed(4)} surface ${c.su.toFixed(4)} reflection ${c.re.toFixed(4)}`).join('; '));
+  // a measurement, not a gate (W115: no reprojection lowered the lag beyond the signal's own noise; the default is 'off')
+  console.log(`  (info) lag per scene@deg/frame: ${cmp.map((c) => `${c.s}: option off ${c.off.toFixed(4)} as is ${c.as.toFixed(4)} surface ${c.su.toFixed(4)} reflection ${c.re.toFixed(4)}`).join('; ')}`);
 }
 
 /**
