@@ -1,0 +1,12 @@
+res 64
+result {"probeRes":"64","source":"probes","lightsOn":{"px":25380,"shaded":0.245,"screen":0.2333,"ratio":1.0501,"absRel":0.1847},"lightsOff":{"px":25380,"shaded":0.0882,"screen":0.0822,"ratio":1.0725,"absRel":0.2027},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+result {"probeRes":"64","source":"probes","lightsOn":{"px":2639,"shaded":0.2305,"screen":0.2194,"ratio":1.0508,"absRel":0.09},"lightsOff":{"px":2639,"shaded":0.1373,"screen":0.13,"ratio":1.0562,"absRel":0.0961},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+res 128
+result {"probeRes":"128","source":"probes","lightsOn":{"px":25380,"shaded":0.2712,"screen":0.2531,"ratio":1.0714,"absRel":0.1937},"lightsOff":{"px":25380,"shaded":0.1144,"screen":0.1021,"ratio":1.121,"absRel":0.2404},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+result {"probeRes":"128","source":"probes","lightsOn":{"px":2639,"shaded":0.2303,"screen":0.2192,"ratio":1.0509,"absRel":0.0901},"lightsOff":{"px":2639,"shaded":0.1372,"screen":0.1299,"ratio":1.0562,"absRel":0.0962},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+res 256
+result {"probeRes":"256","source":"probes","lightsOn":{"px":25380,"shaded":0.2976,"screen":0.273,"ratio":1.09,"absRel":0.2076},"lightsOff":{"px":25380,"shaded":0.1408,"screen":0.122,"ratio":1.1544,"absRel":0.2724},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+result {"probeRes":"256","source":"probes","lightsOn":{"px":2639,"shaded":0.2304,"screen":0.2193,"ratio":1.0509,"absRel":0.09},"lightsOff":{"px":2639,"shaded":0.1372,"screen":0.1299,"ratio":1.0562,"absRel":0.0962},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+res 512
+result {"probeRes":"512","source":"probes","lightsOn":{"px":25380,"shaded":0.3024,"screen":0.2767,"ratio":1.093,"absRel":0.21},"lightsOff":{"px":25380,"shaded":0.1456,"screen":0.1256,"ratio":1.1593,"absRel":0.2768},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
+result {"probeRes":"512","source":"probes","lightsOn":{"px":2639,"shaded":0.2303,"screen":0.2192,"ratio":1.0509,"absRel":0.09},"lightsOff":{"px":2639,"shaded":0.1372,"screen":0.1299,"ratio":1.0562,"absRel":0.0961},"lights":["HemisphereLight 0.5","DirectionalLight 2.4"]}
