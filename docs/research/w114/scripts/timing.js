@@ -13,7 +13,7 @@ const configs = typeof CONFIGS !== 'undefined' ? CONFIGS : [
   ['new, add thickness', { thicknessDepthFactor: 0 }],
   ['new', {}],
 ];
-const KEYS = ['hitColorFilter', 'mirrorBias', 'mirrorBiasCompensate', 'thicknessDepthFactor', 'thicknessDepthMode', 'hitLobeFilterGrazing'];
+const KEYS = ['hitColorFilter', 'hitColorPyramidOddSizes', 'mirrorBias', 'mirrorBiasCompensate', 'thicknessDepthFactor', 'thicknessDepthMode', 'hitLobeFilterGrazing'];
 const per = Object.fromEntries(configs.map(([n]) => [n, {}]));
 const stats = Object.fromEntries(configs.map(([n]) => [n, []]));
 const push = (name, key, v) => { if (typeof v === 'number' && Number.isFinite(v)) (per[name][key] ??= []).push(v); };

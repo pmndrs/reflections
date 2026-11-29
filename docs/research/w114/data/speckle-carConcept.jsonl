@@ -1,0 +1,5 @@
+{"name":"exact","px":210969,"mean":0.2915,"relStd":1.433,"speckle":0.0804,"fireflies":0.0629,"p999":21.92,"sigma":0.1216}
+{"name":"box","px":210934,"mean":0.288,"relStd":1.393,"speckle":0.0772,"fireflies":0.0602,"p999":22.56,"sigma":0.0887}
+{"name":"exact b","px":210977,"mean":0.288,"relStd":1.392,"speckle":0.077,"fireflies":0.0601,"p999":22.58,"sigma":0.0866}
+{"name":"box b","px":210875,"mean":0.2892,"relStd":1.394,"speckle":0.0776,"fireflies":0.0603,"p999":22.46,"sigma":0.091}
+{"name":"off","px":210888,"mean":0.3019,"relStd":1.397,"speckle":0.0956,"fireflies":0.0739,"p999":16.61,"sigma":0.1569}
