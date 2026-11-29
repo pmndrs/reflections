@@ -18,7 +18,7 @@ import {
   HybridReflections, ReflectionProbe, ReflectionProbes, ScreenSpaceReflectionsPass, bvhTraceSceneFromObjects,
   createRaytracerTraceProviderFromObjects, installCubeArraySupport, reflectionProbes,
 } from '@pmndrs/reflections/three';
-import { DEFAULT_DENOISE_SIGNAL_COMPRESSION, DEFAULT_DENOISE_SIGNAL_SCALE, resolveScreenSpaceSettings } from '@pmndrs/reflections/core';
+import { DEFAULT_DENOISE_SIGNAL_SCALE, resolveScreenSpaceSettings } from '@pmndrs/reflections/core';
 import { FfxReflectionDenoiser } from 'denoiser/ffx';
 import { ScreenSpaceAO } from '../../../shared/ao';
 import { LINEAR_VIEWS, VIEW_IDS, buildDebugViews, type View } from '../debugViews';
@@ -267,8 +267,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   hybrid.rebuild();
   let amount = id === 'probes' ? 0 : Number(params.get('h.amount') ?? 1);
   if (params.has('h.depthAware')) hybrid.depthAware.value = Number(params.get('h.depthAware'));
-  // W116 (T81, D5840): the denoise seam's range compression (live)
-  if (params.has('h.denoiserCompression')) hybrid.denoiserSignalCompression = Number(params.get('h.denoiserCompression'));
+  // W116 (T81, D5840): the denoise seam's signal scale (live)
   if (params.has('h.denoiserScale')) hybrid.denoiserSignalScale = Number(params.get('h.denoiserScale'));
   const c = hybrid.composite();
   c.amount.value = amount;
@@ -407,7 +406,6 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     variance: (v) => { params.set('variance', v ?? '0'); resetAll(); },
     brdfMin: (v) => { brdfMin = v === null ? undefined : Number(v); resetAll(); },
     'h.depthAware': (v) => { hybrid.depthAware.value = v === null ? 1 : Number(v); },
-    'h.denoiserCompression': (v) => { hybrid.denoiserSignalCompression = v === null ? DEFAULT_DENOISE_SIGNAL_COMPRESSION : Number(v); },
     'h.denoiserScale': (v) => { hybrid.denoiserSignalScale = v === null ? DEFAULT_DENOISE_SIGNAL_SCALE : Number(v); },
     'h.amount': (v) => { if (id === 'probes') return; amount = v === null ? 1 : Number(v); c.amount.value = h.amount.value = amount; },
     aa: (v) => {

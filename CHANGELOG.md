@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Core denoise seam and three: `signalScale` (core `createReflectionDenoiseSeam` option and property,
+  `DEFAULT_DENOISE_SIGNAL_SCALE` = 1) and `HybridReflections.denoiserSignalScale` (and the `denoiserSignalScale` option).
+  The FFX reflection denoiser weighs samples by absolute radiance, so a sharp reflection of a bright emitter (a neon
+  strip in a polished floor) is filtered toward its dark surroundings: 16 times the light reflected only 1.2 times
+  brighter. Below 1 (e.g. 0.25 or 1/16) the denoiser filters the scaled signal and keeps such reflections, at the cost
+  of more flicker on highlights, so the default is unchanged; ~0.1 ms at 1080p when not 1.
 - Core and three (SSSR + the traced pass): `settings.hitLobeFilterMixedReproject` (`'off'` default, `'reflection'`,
   `'surface'`; also in `traceSettings`). With the lobe filter where hits mix (`hitLobeFilterMixed` below 1) it reads
   last frame's hit source where each sample's reflection (or surface) was last frame instead of at the same pixel,

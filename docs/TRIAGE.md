@@ -54,7 +54,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** | T14, T17, T29, T81 | T4, T6, T11, T15, T18, T25, T26, T27, T37, T54, T72 | T7, T35, T48, T52, T59, T74 |
+| **med** | T14, T17, T29 | T4, T6, T11, T15, T18, T25, T26, T27, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
 | **low** | T2, T9, T12, T19, T32, T40, T42, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75, T80 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
@@ -122,7 +122,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | T40 | Half-rate glossy RT misses + bilateral fill: built (`tracedMissRate: 'half'`, `bilateralFill`, W74, 6b2e35f), option, not the RT default | low | S | decide | X4, decision 14, W74 | Revisit only at a lower roughness gate. |
 | T42 | Half-res trace and denoise with joint bilateral upsample: built (`reflectionResolution: 'half'`, W75, 8117447); the 'performance' preset uses it (W77); W76 removed the mirror full-res step | low | S | decide | X5, D1400, W75, W76, W77 | Nothing unless someone re-tests full-res mirrors. |
 | T80 | The hybrid composite walks the probe volumes twice per pixel: its lookup at the nudged P (W87, D5420) and the proxy share at the raw P (D2400) | low | S | decide | W109, D5740, D5420, D2400 | One walk needs both at one position: the share at the nudged P moves pixels at volume faces (a step change, then `--only flicker`). |
-| T81 | Bright reflections may be clamped: on the bench's ours methods a 16x brighter strip reflects only ~x1.6 brighter while the PT's reflection scales (W114 side finding, not chased). If real, every bright emitter's reflection reads dim | med | S | experiment | W114, D5801, D5680 | Find where the hit colour or the composite clamps HDR (pyramid format, a firefly clamp, the denoiser's input, tone map in the bench readout) on line-spread with the strip at 1x / 4x / 16x, ours vs PT radiance before tone mapping. |
+| T81 | Bright reflections read dim: the FFX denoiser filters a reflection a few units bright toward its dark neighbourhood (absolute constants), and the upscaler drops a second share. W116: SSSR is linear (strip x16 -> x16.00 raw); denoised r 0.05 x1.22 (7 % of the PT at x16), r 0.15 x13.3. Built: seam `signalScale` (`denoiserSignalScale`, default 1); 1/16 restores it (93 %) but every T1 scene flickers more (carConcept orbit +8 % at 0.25, +13 % at 1/16) | med | M | decide | W116, D5840, W114 | Maintainer: keep the default (stable, dim emitters) or take a scale. Lasting fix in the `denoiser` repo: FFX's radiance weight / variance relative to a pre-exposure (measure flicker there); the upscaler's share (raw AA on x10.2 at r 0.05, part auto pre-exposure) in @pmndrs/upscaler. |
 | T44 | Denoised hybrid's extra signal pass and second probe lookup | low | M | ready | D1401, W10 | Write probeEnv to a second MRT target; time the denoised hybrid (0.9-1.4 ms over raw at 1080p). |
 | T45 | Shadow-ray traversal order on hit shadow rays: D2601 was about three-mesh-bvh's port (deleted in W89); @pmndrs/raytracer walks its own way | low | S | experiment | D2601, D5452, W25 | Re-time against the raytracer's walk on moving and Sponza at 1080p, or delete. |
 | T46 | Time the three adapter's G-buffer, copies and composite (8th coat target); caller-allocated outputs; RT buffer headroom | low | M | ready | W6, D606, D2002, D3541, HANDOFF Performance | Timestamp each pass; then let core take caller-allocated outputs (33 MB of copies per 1080p frame). |

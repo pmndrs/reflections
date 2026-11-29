@@ -54,7 +54,7 @@ export {
   createReflectionDenoiseSeam,
   type ReflectionDenoiseSeam, type ReflectionDenoiseSeamOptions, type TemporalDenoiser, type SpecularInputs, type DenoiseGuides, type DenoiseCamera,
   HIT_SOURCE, type DenoiseHitSources,
-  DEFAULT_DENOISE_SIGNAL_COMPRESSION, DEFAULT_DENOISE_SIGNAL_SCALE, // W116 (T81, D5840)
+  DEFAULT_DENOISE_SIGNAL_SCALE, // W116 (T81, D5840)
 } from './denoise/seam';
 
 // Split-sum environment BRDF (DFG) for adapters without an engine BRDF table (D2004).

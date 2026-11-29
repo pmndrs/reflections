@@ -3479,6 +3479,18 @@ async function benchChecks(pages) {
     return { code, q, ok, back }; })()`);
   check('bench: copy as code, URL state and presets', st.code.includes('ScreenSpaceReflectionsPass') && st.code.includes('hitLobeFilter: 0') && st.q.includes('lobeFilter=0') && (!st.ok || st.back === st.q),
     `query '${st.q}', preset round trip ${st.ok ? 'ok' : 'storage unavailable'}, code ${st.code.split('\n').length} lines`);
+  // 7. W116 (T81, D5840): a 16x brighter strip over a near-mirror floor. FFX's absolute weights filter its reflection
+  // away at the default signal scale 1 (denoiser loss ~93 %); the seam's signalScale 1/16 keeps it (~22 %)
+  const q = await openPage(`http://127.0.0.1:${PORT}/showcase/bench.html?manual&scene=lineSpread&pose=e15&left=ours-denoised&right=ours-denoised&aa=off&floorRoughness=0.05&emissiveScale=16&tone=linear&exposure=0.0625`);
+  pages.push(q);
+  before = results.logs.length;
+  const br = await q.T(`(async () => { const P = window.__p, out = {};
+    for (const s of [1, 0.0625]) { P.setSetting('h.denoiserScale', s === 1 ? null : s); const e = await P.metrics.energy({ method: 'ours-denoised', frames: 16 }); out[s] = e.regions.reflection; }
+    return out; })()`);
+  errs = errsSince(before).concat(await q.T('window.__p.gpuErrors()'));
+  check('bench: bright strip (lineSpread x16, r 0.05): the denoiser loses its reflection at signal scale 1, keeps it at 1/16 (W116, D5840)',
+    errs.length === 0 && br[1].loss > 0.6 && br['0.0625'].loss < 0.45 && Math.abs(br['0.0625'].raw / br[1].raw - 1) < 0.05,
+    `denoiser loss ${(100 * br[1].loss).toFixed(1)} % at 1 -> ${(100 * br['0.0625'].loss).toFixed(1)} % at 1/16 (raw ${br[1].raw.toFixed(4)} / ${br['0.0625'].raw.toFixed(4)})${errs.length ? '; ' + errs[0] : ''}`);
 }
 
 /**
