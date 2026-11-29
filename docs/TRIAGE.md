@@ -56,7 +56,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **med** |  | T6, T11, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
 | **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
@@ -80,7 +80,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
 
 ### Probes
 

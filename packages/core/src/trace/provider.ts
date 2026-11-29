@@ -193,6 +193,10 @@ var<private> hitLobeSpread: f32 = 0.0;
 // many short visibility rays over the hit's own GGX lobe, each at most hitLobeOcclusionLength (world)
 // long. 0 rays (every other pass): no lobe test, the shading is as before.
 var<private> hitLobeOcclusionRays: u32 = 0u;
+// Mirror-in-mirror recursion (W124, T15, D6000): a pass that knows what the hit surface showed the
+// camera last frame along (about) the same reflected ray sets rgb = that radiance and w = its weight
+// before it shades; hitShadeLobe then blends it over the radiance lookup along R (w 0: as before).
+var<private> hitRadianceHistory: vec4f = vec4f(0.0);
 var<private> hitLobeOcclusionLength: f32 = 0.0;
 fn hitLookupRoughness(roughness: f32) -> f32 {
   let a = roughness * roughness;
