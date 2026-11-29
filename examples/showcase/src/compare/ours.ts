@@ -303,7 +303,9 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   maskPipeline.outputColorTransform = false;
   // r: glossy (below the default tracer threshold); g (W127): reflective, roughness < REFLECTIVE (every threshold T54 sweeps)
   const gOn = (r: N) => c.geometry.and(c.roughness.lessThan(r)).select(float(1), float(0));
-  maskPipeline.outputNode = vec4(gOn(GLOSSY), gOn(REFLECTIVE), 0, 1);
+  // b: the cut-off band, 0.2 <= roughness < REFLECTIVE (where a roughness threshold sweep moves px between sources)
+  const band = c.geometry.and(c.roughness.greaterThanEqual(0.2)).and(c.roughness.lessThan(REFLECTIVE)).select(float(1), float(0));
+  maskPipeline.outputNode = vec4(gOn(GLOSSY), gOn(REFLECTIVE), band, 1);
 
   // hit colour from last frame's final image (the showcase default)
   const historyRT = new THREE.RenderTarget(RW, RH, { type: THREE.HalfFloatType, depthBuffer: false });

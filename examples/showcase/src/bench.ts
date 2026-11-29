@@ -575,11 +575,11 @@ async function main() {
         ours.renderMask!(camera);
         const md = read(ours.canvas);
         await ours.idle();
-        const mask: number[] = [], reflective: number[] = [];
-        for (let i = 0; i < W * H; i++) { if (md[i * 4] > 127) mask.push(i); if (md[i * 4 + 1] > 127) reflective.push(i); }
+        const mask: number[] = [], reflective: number[] = [], band: number[] = [];
+        for (let i = 0; i < W * H; i++) { if (md[i * 4] > 127) mask.push(i); if (md[i * 4 + 1] > 127) reflective.push(i); if (md[i * 4 + 2] > 127) band.push(i); }
         sets.push({ name: 'glossy', px: mask });
-        // W127 (T54): roughness < 0.8, the px a roughness cut-off sweep moves between sources
-        if (entry.id.startsWith('kit-')) sets.push({ name: 'reflective', px: reflective });
+        // W127 (T54): roughness < 0.8, and the band 0.2..0.8: the px a roughness cut-off sweep moves between sources
+        if (entry.id.startsWith('kit-')) sets.push({ name: 'reflective', px: reflective }, { name: 'band', px: band });
       }
       for (const r of allRegions()) {
         if (r.pose && r.pose !== pose) continue;

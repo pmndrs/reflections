@@ -3876,7 +3876,7 @@ async function compareReadout(pages) {
  * configs (the hybrid's cut-offs). One page per scene / pose with the PT as side B, so the reference is traced once and
  * every config is measured against the same frame. Per config: the bench keys set (the previous config's cleared), then
  * Measure (mean of KIT_FRAMES frames after KIT_WARMUP) for each method. Regions: frame, glossy (r < 0.447), reflective
- * (r < 0.8). Env: KIT_LABEL, KIT_SCENES ('contact@default,moving@default,...'; default every kit at 'default' plus
+ * (r < 0.8), band (0.2 <= r < 0.8). Env: KIT_LABEL, KIT_SCENES ('contact@default,moving@default,...'; default every kit at 'default' plus
  * mirrorWall@low, offscreen@mirror, facingMirrors@left, roughnessRamp@strips), KIT_SPP (64), KIT_METHODS
  * ('ours-rt,ours-denoised'), KIT_CONFIGS (JSON [{ label, set: { key: value }, methods? }]; default: the defaults alone),
  * KIT_QUERY (extra bench URL query for every page, e.g. keyLight=0), KIT_SHOTS=1 (PT and method frames as PNGs). Output: $OUT/kit-pt-<label>.json.
@@ -3906,7 +3906,7 @@ async function kitPT(pages) {
         await P.step(2); return P.measure({ samples: ${spp}, warmup: ${warmup}, frames: ${frames}, methods: ${JSON.stringify(cfg.methods ?? methods)} }); })()`);
       const rows = Object.fromEntries(m.rows.map((r) => [r.region, { px: r.px, pt: +r.refLuma.toFixed(2), ...Object.fromEntries(Object.entries(r.methods).map(([k, x]) => [k, { mad: +x.mad.toFixed(3), luma: +x.luma.toFixed(2), std: +x.std.toFixed(3) }])) }]));
       out.results.push({ scene, pose, config: cfg.label, set: cfg.set, spp: m.referenceSamples, rows });
-      console.log(`  ${scene}@${pose} [${cfg.label}] ${((Date.now() - t0) / 1000).toFixed(0)} s: ${['frame', 'reflective', 'glossy'].map((r) => rows[r] ? `${r} (${rows[r].px} px) ${(cfg.methods ?? methods).map((id) => `${id} ${rows[r][id]?.mad}`).join(' / ')}` : '').join('; ')}`);
+      console.log(`  ${scene}@${pose} [${cfg.label}] ${((Date.now() - t0) / 1000).toFixed(0)} s: ${['frame', 'reflective', 'glossy', 'band'].map((r) => rows[r] ? `${r} (${rows[r].px} px) ${(cfg.methods ?? methods).map((id) => `${id} ${rows[r][id]?.mad}`).join(' / ')}` : '').join('; ')}`);
       if (shots) {
         const imgs = await p.T(`(() => { const P = window.__p, i = P.lastImages(); if (!i) return null; const { width: w, height: h } = i; const png = (rgba) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0); return c.toDataURL('image/png'); };
           const rgb = (m) => { const o = new Uint8ClampedArray(w * h * 4); for (let k = 0; k < w * h; k++) { o[k * 4] = m[k * 3]; o[k * 4 + 1] = m[k * 3 + 1]; o[k * 4 + 2] = m[k * 3 + 2]; o[k * 4 + 3] = 255; } return o; };
