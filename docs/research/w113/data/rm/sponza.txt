@@ -1,0 +1,7 @@
+{"pose":"low","name":"rm1024","rows":{"frame":[43.4,52.6,16.11],"glossy":[57.2,62.8,12.36]}}
+{"pose":"low","name":"rm512","rows":{"frame":[43.4,52.6,16.11],"glossy":[57.2,62.8,12.36]}}
+{"pose":"low","name":"rmOff","rows":{"frame":[43.4,52.6,16.11],"glossy":[57.2,62.8,12.35]}}
+{"pose":"courtyard","name":"rm1024","rows":{"frame":[40.8,50.9,17.45],"glossy":[70.7,72.5,11.98]}}
+{"pose":"courtyard","name":"rm512","rows":{"frame":[40.8,50.9,17.45],"glossy":[70.7,72.5,11.98]}}
+{"pose":"courtyard","name":"rmOff","rows":{"frame":[40.8,50.9,17.45],"glossy":[70.7,72.5,11.99]}}
+result {"errors":[]}

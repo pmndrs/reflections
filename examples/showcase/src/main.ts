@@ -267,7 +267,8 @@ async function main() {
     const forKit = kit;
     // core's @pmndrs/raytracer provider (the only one since W89); rtShade (opt-in) uses the same provider
     // W110 (T18): ?rtAlpha=0 / ?rtRoughMetal=0 read those textures' means at traced hits instead; ?rtEmissiveMap=1 reads emissive maps (default off: flicker)
-    const textures = { alphaTest: q.get('rtAlpha') !== '0', roughnessMetalness: q.get('rtRoughMetal') !== '0', emissive: q.get('rtEmissiveMap') === '1' };
+    // W113: ?rtDataMax=1024 stores the roughness-metalness maps at up to 1024 (default 512)
+    const textures = { alphaTest: q.get('rtAlpha') !== '0', roughnessMetalness: q.get('rtRoughMetal') !== '0', emissive: q.get('rtEmissiveMap') === '1', ...(q.get('rtDataMax') ? { dataMaxSize: Number(q.get('rtDataMax')) } : {}) };
     const built = await createRaytracerTraceProviderFromObjects(device, meshes, { material: specAAHitMaterial, textures });
     const p = built.provider, triangles = built.provider.info.triangles;
     const update = () => { const s = bvhTraceSceneFromObjects(meshes, { material: specAAHitMaterial }); if (s.scene.materials) built.provider.setMaterials(s.scene.materials); };

@@ -150,4 +150,11 @@ describe('createRaytracerTraceProvider: W110 textures and the alpha test (tinybv
     expect(none.sceneCopy.materials[0].baseColor[0]).toBeCloseTo(1, 3);
     expect(traceTextureMean({ width: 1, height: 2, data: [255, 0, 0, 0, 0, 0, 0, 0], colorSpace: 'srgb' })).toEqual([0.5, 0, 0]);
   });
+  it('W113: dataMaxSize caps the linear (roughness / metalness) maps alone', async () => {
+    type Buckets = { sceneCopy: { textures: { buckets: { colorSpace: string; width: number; height: number }[] } } };
+    const sizes = (p: unknown) => (p as Buckets).sceneCopy.textures.buckets.map((b) => `${b.colorSpace} ${b.width}x${b.height}`).sort();
+    expect(sizes(await build())).toEqual(['linear 2x2', 'srgb 2x2']);
+    expect(sizes(await build({ textures: { dataMaxSize: 1 } }))).toEqual(['linear 1x1', 'srgb 2x2']);
+    expect(sizes(await build({ textures: { dataMaxSize: 3 } }))).toEqual(['linear 2x2', 'srgb 2x2']); // rounded down to 2
+  });
 });

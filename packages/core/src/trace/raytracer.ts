@@ -202,9 +202,13 @@ export interface RaytracerTraceProviderOptions {
    *   vanish whole);
    * - `roughnessMetalness` (default true): `roughnessMetalnessTexture`;
    * - `emissive` (default false, W110: the emissive map raised carConcept's wheel-region orbit flicker 13 %; off, the map's mean): `emissiveTexture`.
+   *
+   * W113: `dataMaxSize` (default 512; a power of two, else rounded down; at most `maxSize`) caps the linear (data) textures, the metallic-roughness
+   * maps, below the base colour's `maxSize`: their reads go through the same `cone`, so the finer level is rarely reached, and
+   * Sponza's 20 maps take ~20 MB instead of ~80. `dataMaxSize: 1024` stores them as before W113.
    */
   textures?: false | {
-    maxSize?: number; maxBuckets?: number; cone?: number;
+    maxSize?: number; dataMaxSize?: number; maxBuckets?: number; cone?: number;
     alphaTest?: boolean; alphaCone?: number; roughnessMetalness?: boolean; emissive?: boolean;
   };
 }
@@ -263,6 +267,10 @@ interface RaytracerModule {
   /** Rewrites a rebuilt copy into earlier buffers when it fits (false: upload again). */
   writeSceneCopy(device: GPUDevice, buffers: SceneCopyBuffers, copy: SceneCopy): boolean;
   packedSceneCopyBytes(copy: Pick<SceneCopy, 'table' | 'data'>): number;
+  /** The stored size of one texture axis (a power of two near `n`, at most `maxSize`), as the scene copy's buckets size it. */
+  bucketSize(n: number, rounding: 'nearest' | 'up' | 'down', maxSize: number): number;
+  /** RGBA8 resampled to `dw x dh` (tent filter; area-weighted down), as the scene copy resamples into its buckets. */
+  resampleTexture(input: BvhTraceTexture, dw: number, dh: number): Uint8Array;
 }
 
 /** Load @pmndrs/raytracer and @pmndrs/bvh and check that they read the same GPU layout this wrapper was written for. */
@@ -348,7 +356,7 @@ const textureOptions = (o: RaytracerTraceProviderOptions) => {
   const t = o.textures || {};
   const on = o.textures !== false;
   return {
-    maxSize: t.maxSize ?? 1024, maxBuckets: t.maxBuckets ?? 4, cone: t.cone ?? 0.05, alphaCone: t.alphaCone ?? 0,
+    maxSize: t.maxSize ?? 1024, dataMaxSize: t.dataMaxSize ?? 512, maxBuckets: t.maxBuckets ?? 4, cone: t.cone ?? 0.05, alphaCone: t.alphaCone ?? 0,
     baseColor: on, alphaTest: on && t.alphaTest !== false, roughnessMetalness: on && t.roughnessMetalness !== false, emissive: on && t.emissive === true,
   };
 };
@@ -690,8 +698,8 @@ export class RaytracerTraceProvider implements TraceProvider {
     const s = this.scene;
     const slots = this.textureSlots;
     const src = s.textures ?? [];
-    const textures = slots ? (this.textureInputs ?? [...slots.keys()].map((id) => src[id])) : null;
-    const { maxSize, maxBuckets } = textureOptions(this.options);
+    const { maxSize, dataMaxSize, maxBuckets } = textureOptions(this.options);
+    const textures = slots ? (this.textureInputs ?? [...slots.keys()].map((id) => this.capData(src[id], Math.min(dataMaxSize, maxSize)))) : null;
     const copy = this.rt.buildSceneCopy({
       meshes: s.meshes,
       instances: s.instances.map((instance, i) => ({ instanceIndex: i, meshIndex: instance.mesh, objectToWorld: instance.matrixWorld, material: instance.material })),
@@ -710,6 +718,19 @@ export class RaytracerTraceProvider implements TraceProvider {
       });
     }
     return copy;
+  }
+
+  /**
+   * W113: a linear (data) texture larger than `cap` resampled to its bucket size under `cap`, what the scene copy itself does
+   * to a texture over `maxSize` (`bucketSize` 'nearest', then `resampleTexture`), so a capped map is the bytes it would be with
+   * `maxSize: cap`. Base colour and emissive (sRGB) keep `maxSize`.
+   */
+  private capData(t: BvhTraceTexture, cap: number): BvhTraceTexture {
+    if (t.colorSpace !== 'linear') return t;
+    cap = 2 ** Math.floor(Math.log2(Math.max(1, cap))); // a power of two (rounded down), as the buckets are
+    const w = this.rt.bucketSize(t.width, 'nearest', cap), h = this.rt.bucketSize(t.height, 'nearest', cap);
+    if (w === this.rt.bucketSize(t.width, 'nearest', Infinity) && h === this.rt.bucketSize(t.height, 'nearest', Infinity)) return t;
+    return { ...t, width: w, height: h, data: this.rt.resampleTexture(t, w, h) };
   }
 
   code(slot: BindingSlot) {

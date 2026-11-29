@@ -1,0 +1,4 @@
+{"pose":"hero","name":"rm1024","rows":{"frame":[141,145.9,8.71],"glossy":[149.5,155.9,11.83]}}
+{"pose":"hero","name":"rm512","rows":{"frame":[141,145.9,8.71],"glossy":[149.5,155.9,11.83]}}
+{"pose":"hero","name":"rmOff","rows":{"frame":[141,146,8.75],"glossy":[149.5,156,11.89]}}
+result {"errors":[]}

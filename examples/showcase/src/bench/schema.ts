@@ -318,6 +318,10 @@ export const SETTINGS: Setting[] = [
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { roughnessMetalness } })',
     tradeoff: 'W110 (T18, D5761): traced hits read the metallic-roughness map at their uv (same buckets and cone as the base colour) instead of the map\'s mean per mesh.',
   }),
+  num('rtDataMax', 'rt', 'Roughness / metalness map size cap', 64, 4096, 64, 512, {
+    apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { dataMaxSize } })',
+    tradeoff: 'W113 (D5761): the largest stored side of the metallic-roughness maps at traced hits (a power of two, at most the base colour\'s 1024). 512 (default): Sponza\'s maps take ~20 MB instead of ~80; their reads go through the 0.05 cone, so the finer level is rarely reached. 1024: as W110.',
+  }),
   bool('rtEmissiveMap', 'rt', 'Emissive maps at traced hits (opt-in)', false, {
     apply: 'rebuild', appliesTo: RT, api: 'createRaytracerTraceProviderFromObjects({ textures: { emissive: true } })',
     tradeoff: 'W110 (T18, D5761): traced hits read the emissive map at their uv instead of its mean. carConcept w50 vs the PT: the changed px 39.3 -> 27.4 MAD, the wheel region 31.2 -> 24.0; but the wheel region\'s orbit flicker +13 % (d2 +9 %), so off by default (the maintainer\'s flicker rule).',
