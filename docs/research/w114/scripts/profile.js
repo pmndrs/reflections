@@ -2,7 +2,7 @@
 // for the PT and each config's ours-raw mean, so the energy and its position can be compared row by row.
 // Prelude: CONFIGS = [[name, {benchKey: value}], ...], optional ROUGH (one value), SAMPLES, SCENE, METHOD.
 const method = typeof METHOD !== 'undefined' ? METHOD : 'ours-raw';
-const BASE = { aa: null, 's.hitColorFilter': null, 's.hitColorConeScale': null, 's.mirrorBias': null, 's.mirrorBiasCompensate': null, lobeFilter: null };
+const BASE = { aa: null, 's.hitColorFilter': null, 's.hitColorConeScale': null, 's.mirrorBias': null, 's.mirrorBiasCompensate': null, 's.hitColorPyramidOddSizes': null, lobeFilter: null };
 const srgb = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const prof = (d, stride, W, H, x0, x1) => {
   const out = new Float64Array(H);

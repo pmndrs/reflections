@@ -144,6 +144,8 @@ export const MAX_COMPENSATED_BIAS = 0.99;
 
 /** Levels of the hit-colour pyramid (W72): mip 0 (a converting copy) plus seven reductions, so cones up to 128 px wide (6 levels capped the r 0.35 sphere at 32 px: raw fireflies 1.72 % vs 1.22 % at 8, line spread unchanged). */
 export const HIT_COLOR_PYRAMID_LEVELS = 8;
+/** W114 (T76, D5800): the hit-colour pyramid's odd-size policy when `hitColorPyramidOddSizes` is unset: area-weighted. */
+export const DEFAULT_HIT_COLOR_PYRAMID_ODD_SIZES = 'box' as const;
 
 /**
  * W72 (X2 #6, D5021, D5022): how a glossy pixel's lobe (alpha) is split between the ray's sample
@@ -378,6 +380,15 @@ export interface ScreenSpaceReflectionsSettings {
   hitColorFilter?: 'off' | 'cone';
   /** W72 (D5020): scales the cone's width (1 = the reflected lobe's full width at half maximum). Default 1. */
   hitColorConeScale?: number;
+  /**
+   * W114 (T76, D5800): how the hit-colour pyramid reduces a level of odd size (with `hitColorFilter: 'cone'`).
+   * 'box' (default): area-weighted (each texel in proportion to its overlap), so every level keeps the
+   * image's energy and a thin bright line keeps its share at any mip. 'exact' (before W114): the
+   * downsampler's render-pass parity, one bilinear tap per texel, which skips whole rows or columns at
+   * odd steps (at 960x540 from the height's 135 -> 67, level 3: a 3 px line keeps 39 % there, 14 % at
+   * level 4, 4.5 % at 5; at 1080p from level 4), so the cone lost a thin light's reflection.
+   */
+  hitColorPyramidOddSizes?: 'box' | 'exact';
   /**
    * W72 (X2 #6, D5022; needs `hitColorFilter: 'cone'` and f > 0, ignored without): `mirrorBias` f narrows the
    * sampled lobe to alpha x sqrt(1 - f) instead of truncating it, and the cone and `hitLobeFilter`
@@ -857,7 +868,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     coneState[which] = 'failed';
     if (!coneWarned) { coneWarned = true; console.warn("ssr: hitColorFilter 'cone' is unavailable; running as 'off'.", e); }
   };
-  function startConeBuild(which: 'plain' | 'reuse', sourceFormat: GPUTextureFormat) {
+  function startConeBuild(which: 'plain' | 'reuse', source: GPUTexture, oddSizes: 'box' | 'exact') {
     const reuse = which === 'reuse';
     const code = intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, reuse, true, useSample);
     const entries = [...intersectEntries, ...(reuse ? [bufEntry(19)] : []), ...coneEntries];
@@ -880,7 +891,9 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
       ]);
     } catch (e) { coneFail(which, e); return; }
     const bgl = device.createBindGroupLayout({ label: `ssr intersect (cone${reuse ? ', ray reuse' : ''})`, entries });
-    coneWarm ??= warmDownsampler(device, 'rgba16float', W, H, hitColorLevels, sourceFormat);
+    // W114: the downsampler warms its own plan for the pyramid (kept while the variant builds) and this source
+    hitColorPyramid ??= tex('hit colour pyramid', 'rgba16float', W, H, hitColorLevels);
+    coneWarm ??= warmDownsampler(device, hitColorPyramid, source, oddSizes);
     const entry: { promise: Promise<CachedConePipe>; value?: CachedConePipe } = {
       promise: Promise.all([device.createComputePipelineAsync(pipeDescriptor(`intersect (${variant}, cone${reuse ? ', ray reuse' : ''})`, code, layoutsWith(bgl))), coneWarm])
         .then(([pipe]) => (entry.value = { bgl, pipe })),
@@ -893,10 +906,10 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     }).catch((e) => { cache!.delete(key); coneFail(which, e); });
   }
   /** The cone variant for this frame, or null (not built yet, or unavailable): run as 'off'. */
-  function ensureCone(reuse: boolean, sourceFormat: GPUTextureFormat): ConePipe | null {
+  function ensureCone(reuse: boolean, source: GPUTexture, oddSizes: 'box' | 'exact'): ConePipe | null {
     const which = reuse ? 'reuse' : 'plain';
     if (!conePipes[which]) {
-      if (coneState[which] === 'idle') startConeBuild(which, sourceFormat);
+      if (coneState[which] === 'idle') startConeBuild(which, source, oddSizes);
       if (!conePipes[which]) return null; // W76 review: a cached variant is set synchronously
     }
     hitColorPyramid ??= tex('hit colour pyramid', 'rgba16float', W, H, hitColorLevels);
@@ -1025,8 +1038,10 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     // W72 (D5020): the hit-colour source (last frame's where 'off' hits read it, else this frame's scene
     // colour, the re-shade's diffuse) and the cone variant; not ready = this frame runs as 'off'
     const coneSource = useHistory && (settings.hitShading ?? 'reshade') === 'off' ? inputs.history! : inputs.color;
-    const K = settings.hitColorFilter === 'cone' ? ensureCone(!!R, coneSource.format) : null;
-    if (!K && hitColorPyramid) { downsamplerFor(device).release(hitColorPyramid); hitColorPyramid.destroy(); hitColorPyramid = null; }
+    const pyramidOddSizes = settings.hitColorPyramidOddSizes ?? DEFAULT_HIT_COLOR_PYRAMID_ODD_SIZES;
+    const K = settings.hitColorFilter === 'cone' ? ensureCone(!!R, coneSource, pyramidOddSizes) : null;
+    const coneBuilding = settings.hitColorFilter === 'cone' && coneState[R ? 'reuse' : 'plain'] === 'pending';
+    if (!K && !coneBuilding && hitColorPyramid) { downsamplerFor(device).release(hitColorPyramid); hitColorPyramid.destroy(); hitColorPyramid = null; }
     outputs.hitColorPyramid = K && coneSource === inputs.color ? hitColorPyramid! : undefined;
     outputs.hitColorFilterActive = !!K;
     // without the cone (building, or unavailable) compensation has no filter to hand the bias to: the full lobe
@@ -1103,9 +1118,10 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     pass('blue noise', (p) => { p.setPipeline(noisePipe); p.setBindGroup(0, noiseGroup); p.dispatchWorkgroups(16, 16); });
     pass('indirect args', (p) => { p.setPipeline(argsPipe); p.setBindGroup(0, argsGroup); p.dispatchWorkgroups(1); });
     if (K) {
-      // W72 (D5020): the hit-colour source -> pyramid (level 0 a converting copy, then 2x2 averages)
+      // W72 (D5020): the hit-colour source -> pyramid (level 0 a converting copy, then 2x2 averages; odd sizes
+      // area-weighted by default, W114 D5800)
       const p = cmd.beginComputePass({ label: 'ssr hit colour pyramid', timestampWrites: timer?.pass('hit colour pyramid') });
-      downsamplerFor(device).encodePass(p, hitColorPyramid!, { source: { texture: coneSource }, reduction: 'average' });
+      downsamplerFor(device).encodePass(p, hitColorPyramid!, { source: { texture: coneSource }, reduction: 'average', oddSizes: pyramidOddSizes });
       p.end();
     }
     // W78 (D5140): no sample until a ray writes one

@@ -275,6 +275,11 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'W72 (D5020): scales the cone of Hit colour filter (1 = the reflected GGX lobe\'s full width at half maximum, 2.57 alpha). Only with the cone on. 2 widens the line spread (r 0.05 x1.22 -> 1.33): keep 1.',
     cost: 'free',
   }),
+  sel('s.hitColorPyramidOddSizes', 'sssr', 'Hit colour pyramid odd sizes', [['box', 'box (area-weighted: every level keeps the image\'s energy)'], ['exact', 'exact (one bilinear tap per texel: skips rows at odd steps; before W114)']], 'box', {
+    appliesTo: OURS_SSR, api: 'settings.hitColorPyramidOddSizes (DEFAULT_HIT_COLOR_PYRAMID_ODD_SIZES)',
+    tradeoff: 'W114 (T76, D5800): how the cone\'s pyramid reduces a level of odd size (at 960x540 the height\'s 135 -> 67 step, level 3; at 1080p level 4). `exact` (the downsampler\'s default, render-pass parity) skips whole rows there: a 3 px bright line keeps 39 / 14 / 4.5 % at levels 3 / 4 / 5, so the cone lost a thin light\'s reflection (raw AA off r 0.3: 2 % of the PT\'s peak). `box` keeps every level at the image\'s share. Only with the cone on.',
+    cost: 'see W114 in docs/research/w114 (the pyramid pass)',
+  }),
   bool('s.mirrorBiasCompensate', 'sssr', 'Compensate mirror bias', true, {
     appliesTo: OURS_SSR, api: 'settings.mirrorBiasCompensate (DEFAULT_MIRROR_BIAS_COMPENSATE; the RT pass follows the tracer, mirrorBiasSplit)',
     tradeoff: 'W72 (X2 #6, D5021-D5022; needs Hit colour filter cone): Mirror bias f narrows the sampled lobe to alpha sqrt(1 - f) instead of truncating it, and the cone and the lobe filter (SSR and RT) supply alpha sqrt(f): less noise at the same total width. At f 0.5 the line spread\'s r 0.15 reflection, lost at the defaults, comes back at x0.99 of the PT (AA off x0.95) and r 0.05 narrows x1.24 -> 1.18; truncation (no compensation) brings it back at x0.55 (too sharp). Grazing denoised MAD -0.7..-1.0 at 5-15 deg but blurrier. f 0.7 x0.93 (AA off x0.88).',
