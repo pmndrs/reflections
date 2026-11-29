@@ -1697,6 +1697,84 @@ async function rtDeformChecks(pages) {
   }
 }
 
+/**
+ * W120 (T20, D5920): traced hit shadows and three's castShadow. (1) The provider's shadow walk against THREE.Raycaster over the
+ * casters, with `&rtCastShadow=1` (non-casters let shadow rays through) and without (the shadow walk is the any-hit walk).
+ * (2) What reading castShadow moves: the final image per scene, castShadow read vs not (each pair after the same frames on a
+ * freshly loaded scene; the off config loaded twice gives the noise floor), and the trace pass's GPU ms with the masks in.
+ */
+const CAST_SHADOW_DIFF = `async (a, b) => {
+  const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+  const px = async (u) => { const i = await load(u); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+  const A = await px(a), B = await px(b);
+  let s = 0, m = 0, over2 = 0, over8 = 0;
+  for (let k = 0; k < A.length; k += 4) {
+    const d = Math.max(Math.abs(A[k] - B[k]), Math.abs(A[k + 1] - B[k + 1]), Math.abs(A[k + 2] - B[k + 2]));
+    s += (Math.abs(A[k] - B[k]) + Math.abs(A[k + 1] - B[k + 1]) + Math.abs(A[k + 2] - B[k + 2])) / 3; if (d > m) m = d; if (d > 2) over2++; if (d > 8) over8++;
+  }
+  const n = A.length / 4;
+  return { mean: s / n, max: m, over2: over2 / n, over8: over8 / n };
+}`;
+
+async function rtCastShadowChecks(pages) {
+  console.log('examples/ssr (?rt=1, castShadow):');
+  for (const cast of ['0', '1']) {
+    const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&view=grid&rt=1&probeRes=128&scene=mirrorWall&rtCastShadow=${cast}`);
+    pages.push(p);
+    const masks = await p.T('window.__p.rtMasks');
+    for (const kind of ['scene', 'camera']) {
+      const o = await p.T(`window.__p.rtShadowCasterOracle(4096, '${kind}')`);
+      const detail = `${o.nonCasters}/${o.meshes} meshes don't cast; any-hit ${o.anyAgree}/${o.rays} agree with all meshes, shadow walk ${o.shadowAgree}/${o.rays} with the casters, ${o.shadowIsAny}/${o.rays} = any-hit; rays past non-casters only: ${o.onlyNonCastersPass}/${o.onlyNonCasters} let through; masks ${JSON.stringify(masks)}`;
+      if (cast === '1') check(`rt castShadow read (${kind} rays): shadow rays skip non-casters, see casters`, o.nonCasters > 0 && o.onlyNonCasters > 20 && o.onlyNonCastersPass >= o.onlyNonCasters * 0.99 && o.shadowAgree >= o.rays * 0.995 && o.anyAgree >= o.rays * 0.995 && masks.shadowMasks, detail);
+      else check(`rt castShadow not read (default, ${kind} rays): the shadow walk is the any-hit walk, masks compiled out`, o.shadowIsAny === o.rays && !masks.rayMasks, detail);
+    }
+    p.close();
+  }
+  if (!args.includes('--rt-cast-shadow-ab')) return;
+  // (2) the A/B: what reading castShadow moves, per scene (final view, 8 frames after a load), and its GPU cost
+  const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&view=final&rt=1`);
+  pages.push(p);
+  const assets = await p.T('window.__p.assets()');
+  const ids = ['mirrorWall', 'offscreen', 'contact', 'roughnessRamp', 'boxRoom', 'moving', 'explainer', 'rooms', 'facingMirrors', ...['carConcept', 'toyCar', 'chess', 'sponza'].filter((a) => assets.includes(a))];
+  const rows = [];
+  for (const id of ids) {
+    const shots = {};
+    for (const [name, on] of [['off', false], ['on', true], ['off2', false]]) {
+      await p.T(`window.__p.setRtCastShadow(${on})`);
+      await p.T(`window.__p.load(${JSON.stringify(id)})`);
+      await p.T("window.__p.setView('final')");
+      await p.T('window.__p.step(8)');
+      shots[name] = await p.T('window.__p.shot()');
+      if (name === 'on') shots.masks = await p.T('window.__p.rtMasks');
+      // the traced radiance itself, one frame at a pinned frame index (no denoiser, no history): off is kept, on and off2 compared
+      shots[`rad_${name}`] = await p.T(`window.__p.rtRadianceAB(${JSON.stringify(name === 'off' ? 'keep' : 'diff')})`);
+    }
+    const ra = shots.rad_on, rn = shots.rad_off2;
+    console.log(`  ${id}: traced radiance (pinned frame), castShadow read vs not: ${ra.pixels} traced px, ${(ra.brighter * 100).toFixed(3)} % brighter / ${(ra.darker * 100).toFixed(3)} % darker by > 1 %, mean ${ra.meanA.toFixed(4)} -> ${ra.meanB.toFixed(4)} (reload: ${(rn.brighter * 100).toFixed(3)} / ${(rn.darker * 100).toFixed(3)} %)`);
+    const ab = await p.T(`(${CAST_SHADOW_DIFF})(${JSON.stringify(shots.off)}, ${JSON.stringify(shots.on)})`);
+    const noise = await p.T(`(${CAST_SHADOW_DIFF})(${JSON.stringify(shots.off)}, ${JSON.stringify(shots.off2)})`);
+    rows.push({ id, masks: shots.masks, ab, noise, radiance: { on: ra, reload: rn } });
+    console.log(`  ${id}: castShadow read vs not: mean ${ab.mean.toFixed(4)}/255, max ${ab.max}, px > 2/255 ${(ab.over2 * 100).toFixed(3)} %, > 8/255 ${(ab.over8 * 100).toFixed(3)} % (noise: mean ${noise.mean.toFixed(4)}, max ${noise.max}, > 2/255 ${(noise.over2 * 100).toFixed(3)} %); masks ${JSON.stringify(shots.masks)}`);
+    if (ab.over8 > noise.over8 + 1e-4) savePng(`w120-castshadow-${id}-on.png`, shots.on), savePng(`w120-castshadow-${id}-off.png`, shots.off);
+  }
+  p.close();
+  // GPU ms of the trace pass at 1080p (loop stopped, median of 20), castShadow read vs not, on scenes with non-casters
+  const timing = [];
+  for (const id of rows.filter((r) => r.masks?.shadowMasks).map((r) => r.id).slice(0, 4)) {
+    const t = {};
+    for (const cast of ['0', '1', '0']) {
+      const b = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&timing&w=1920&h=1080&rt=1&scene=${id}&rtCastShadow=${cast}`);
+      const r = await b.T('window.__p.time(20)');
+      b.close();
+      (t[cast] ??= []).push(r.ms['rt trace']);
+    }
+    timing.push({ id, off: t['0'], on: t['1'] });
+    console.log(`  ${id} 'rt trace' at 1080p: castShadow not read ${t['0'].map((x) => x?.toFixed(3)).join(' / ')} ms, read ${t['1'][0]?.toFixed(3)} ms`);
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, 'w120-castshadow.json'), JSON.stringify({ rows, timing }, null, 1));
+}
+
 async function rtMaterialsAlone(pages) {
   console.log('examples/ssr (?rt=1, multiMaterial):');
   const oracleOk = (o) => o.agree / o.rays > 0.995 && [o.triangle, o.instance, o.material].every((k) => k >= o.compared * 0.995);
@@ -4371,8 +4449,9 @@ async function main() {
         fs.writeFileSync(path.join(OUT, 'seam-pt.json'), JSON.stringify(rows, null, 1));
       }
     }
-    if (runs('ssr-rt')) { await ssrRtChecks(pages); await lobeOcclusionChecks(pages); await rtDeformChecks(pages); } // W107 (T14, D5700); W120 (T20)
+    if (runs('ssr-rt')) { await ssrRtChecks(pages); await lobeOcclusionChecks(pages); await rtDeformChecks(pages); await rtCastShadowChecks(pages); } // W107 (T14, D5700); W120 (T20)
     if (only === 'rt-deform') await rtDeformChecks(pages); // W120 (T20, D5921): traced skinned / morphed meshes alone (also part of ssr-rt)
+    if (only === 'rt-cast-shadow') await rtCastShadowChecks(pages); // W120 (T20, D5920): castShadow at traced hits (--rt-cast-shadow-ab: the pixel / GPU ms A/B)
     if (only === 'halo-options') await haloOptionChecks(pages); // W52 (D3640-D3642)
     if (only === 'lobe-mix-motion') await lobeMixMotionChecks(pages); // W115 (T13, D5820)
     if (only === 'ssr-exp-x1') await x1Checks(pages); // W71 (X1, D5000-D5003): defaults identical on examples/ssr

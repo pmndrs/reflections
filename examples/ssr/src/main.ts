@@ -89,7 +89,7 @@ const bvhBuilder = (q.get('bvhBuilder') ?? 'auto') as BvhBuilderPreference;
 /** `&bvhRayMasks=1`: @pmndrs/bvh's walk with its instance-mask test compiled in (W48; default off, D3591; W120: on by itself with `&rtCastShadow=1` and a non-caster). */
 const bvhRayMasks = q.get('bvhRayMasks') === '1';
 /** W120 (T20, D5920): `&rtCastShadow=1`: meshes with `castShadow = false` let traced hit shadow rays through (the provider's `castShadow`). */
-const rtCastShadow = q.get('rtCastShadow') === '1';
+let rtCastShadow = q.get('rtCastShadow') === '1';
 /** W82 (T70): `&rtShade=1` shades traced hits with @pmndrs/raytracer's rtShade instead of the probes. */
 const rtShade = q.get('rtShade') === '1';
 /** W89 (D5450): `&rtPacking=split` binds the scene copy as table + data (5 storage buffers) instead of packed (4). */
@@ -911,6 +911,35 @@ async function main() {
       tileCapCheck: () => tileCapCheck(),
       rtOracle: (n?: number, rays?: RayKind) => rtOracle(n, rays),
       rtDeformCheck: (t?: number, n?: number) => rtDeformCheck(t, n),
+      rtShadowCasterOracle: (n?: number, rays?: RayKind) => rtShadowCasterOracle(n, rays),
+      /**
+       * W120: the traced pass's radiance and hit source for one frame at a pinned frame index (as rtShadowEffect), kept with
+       * `keep`, or compared with the kept one: over px traced in both (source 1), the share brighter / darker by > 1 %.
+       */
+      async rtRadianceAB(mode: 'keep' | 'diff') {
+        const rt = ssr.traced!, core = ssr.tracer!;
+        const keepFrame = (ssr.settings as N).frameIndex;
+        (ssr.settings as N).frameIndex = 7;
+        frame(); await idle();
+        const [src, rad] = await Promise.all([readTexture(device, rt.source), readTexture(device, core.outputs.radiance)]);
+        if (keepFrame === undefined) delete (ssr.settings as N).frameIndex; else (ssr.settings as N).frameIndex = keepFrame;
+        const w = window as N;
+        if (mode === 'keep') { w.__rtKept = { src, rad }; return { kept: true }; }
+        const a = w.__rtKept as { src: Float32Array; rad: Float32Array };
+        const lum = (r: Float32Array, i: number) => (r[i * 4] + r[i * 4 + 1] + r[i * 4 + 2]) / 3;
+        let n = 0, darker = 0, brighter = 0, s0 = 0, s1 = 0;
+        for (let i = 0; i < W * H; i++) {
+          if (Math.round(a.src[i]) !== 1 || Math.round(src[i]) !== 1) continue;
+          const x = lum(a.rad, i), y = lum(rad, i);
+          n++; s0 += x; s1 += y;
+          if (y < x * 0.99 - 1e-6) darker++;
+          if (y > x * 1.01 + 1e-6) brighter++;
+        }
+        return { pixels: n, darker: n ? darker / n : 0, brighter: n ? brighter / n : 0, meanA: n ? s0 / n : 0, meanB: n ? s1 / n : 0 };
+      },
+      /** W120: `&rtCastShadow` at run time; takes effect at the next `load()` (the provider is built there). */
+      setRtCastShadow(on: boolean) { rtCastShadow = on; },
+      get rtMasks() { return provider ? { rayMasks: (provider as N).rayMasks, shadowMasks: (provider as N).shadowMasks } : null; },
       /** W120: CPU ms of `refit()` on the deforming scene over `n` poses (median, min; the pose part; the scene copy's path). */
       refitTime(n = 30) {
         const total: number[] = [], pose: number[] = [];
@@ -2055,6 +2084,46 @@ ${provider.code({ group: 1, firstBinding: 0 })}
   }
 
   const relErr = (a: number, b: number) => Math.abs(a - b) / Math.max(b, 1e-2);
+
+  /**
+   * W120 (T20, D5920): the provider's shadow walk (`traceAnyShadow`, what hit shadow rays use) against THREE.Raycaster over
+   * the meshes that cast shadows (`castShadow`), and its any-hit walk (`traceAny`) over all of them, on the same rays.
+   * With `&rtCastShadow=1` the shadow walk skips the non-casters; without, it is `traceAny`.
+   */
+  async function rtShadowCasterOracle(n = 4096, kind: RayKind = 'scene') {
+    if (!provider) throw new Error('rtShadowCasterOracle needs ?rt=1');
+    const meshes = traceMeshes(kit!.scene), casters = meshes.filter((m) => m.castShadow);
+    const { origins, dirs } = makeRays(n, kind);
+    const code = `${HIT_WGSL}
+@group(0) @binding(0) var<storage, read> rayO: array<vec4f>;
+@group(0) @binding(1) var<storage, read> rayD: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> outR: array<vec4f>;
+${provider.code({ group: 1, firstBinding: 0 })}
+${provider.capabilities.anyHitShadow ? '' : 'fn traceAnyShadow(o: vec3f, d: vec3f, t: f32) -> bool { return traceAny(o, d, t); }'}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= arrayLength(&rayO)) { return; }
+  let o = rayO[id.x].xyz;
+  let d = rayD[id.x].xyz;
+  outR[id.x] = vec4f(select(0.0, 1.0, traceAny(o, d, 1000.0)), select(0.0, 1.0, traceAnyShadow(o, d, 1000.0)), 0.0, 0.0);
+}`;
+    const f = await runRayKernel(provider, code, origins, dirs, n * 16);
+    const sides = new Map<THREE.Material, THREE.Side>();
+    for (const m of meshes) for (const mat of ([] as THREE.Material[]).concat(m.material)) { sides.set(mat, mat.side); mat.side = THREE.DoubleSide; }
+    const rc = new THREE.Raycaster();
+    rc.far = 1000;
+    let anyAgree = 0, shadowAgree = 0, shadowIsAny = 0, onlyNonCasters = 0, onlyNonCastersPass = 0;
+    for (let i = 0; i < n; i++) {
+      rc.set(new THREE.Vector3(origins[i * 4], origins[i * 4 + 1], origins[i * 4 + 2]), new THREE.Vector3(dirs[i * 4], dirs[i * 4 + 1], dirs[i * 4 + 2]));
+      const all = rc.intersectObjects(meshes, false).length > 0, cast = rc.intersectObjects(casters, false).length > 0;
+      const gAny = f[i * 4] > 0.5, gShadow = f[i * 4 + 1] > 0.5;
+      if (gAny === all) anyAgree++;
+      if (gShadow === cast) shadowAgree++;
+      if (gShadow === gAny) shadowIsAny++;
+      if (all && !cast) { onlyNonCasters++; if (!gShadow) onlyNonCastersPass++; }
+    }
+    for (const [mat, sd] of sides) mat.side = sd;
+    return { rays: n, kind, meshes: meshes.length, nonCasters: meshes.length - casters.length, anyAgree, shadowAgree, shadowIsAny, onlyNonCasters, onlyNonCastersPass };
+  }
 
   /**
    * W120 (T20, D5921): traced geometry follows skinned and morphed meshes. Poses the kit at time `t` (away from the pose the
