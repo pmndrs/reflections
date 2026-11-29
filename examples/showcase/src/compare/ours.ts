@@ -208,6 +208,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
       ...(params.has('probeRes') ? { resolution: Number(params.get('probeRes')) } : {}),
       ...(layout && layout.name !== 'shipped' ? { resolution: layout.resolution } : {}),
       ...(params.has('bounces') ? { bounces: Number(params.get('bounces')) } : {}), // default 2 (D4300)
+      // W122 (T26, D5960): ?bounceLookup=0 leaves scene.environmentNode alone in the bounce passes (before W122)
+      ...(params.get('bounceLookup') === '0' ? { bounceLookup: false } : {}),
       near: kit.bake.near, far: kit.bake.far,
       // W55 experiment: ?carProbeCapture=noWheels leaves the wheels out of every capture (bake's exclude is set-wide)
       ...(params.get('carProbeCapture') === 'noWheels' ? { exclude: carWheels(kit) } : {}),

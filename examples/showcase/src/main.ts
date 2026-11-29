@@ -309,6 +309,7 @@ async function main() {
 
   // ---- probes ----------------------------------------------------------------------------------------
   /** `?bounces=` (default the package's 2, D4300; 1 halves the bake where no mirror or glossy surface faces another). */
+  // `?bounceLookup=0` (W122, T26, D5960): the bounce passes leave scene.environmentNode alone (before W122 they repeated the first pass)
   let bounces: number | undefined = q.has('bounces') ? Number(q.get('bounces')) : undefined;
   /** W102 (T22): the set's face size when a layout names one (oneSize128: 128, the environment slot too). */
   let layoutResolution: number | undefined;
@@ -320,7 +321,7 @@ async function main() {
     // the probes would make the floor near the model darker than the floor outside the probe box)
     const sc = kit.scene, keep = [sc.backgroundIntensity, sc.backgroundBlurriness] as const;
     if (sc.background === sc.environment) { sc.backgroundIntensity = sc.environmentIntensity; sc.backgroundBlurriness = 0; }
-    probes.bake(renderer, kit.scene, { ...(q.has('probeRes') ? { resolution: Number(q.get('probeRes')) } : {}), ...(layoutResolution !== undefined ? { resolution: layoutResolution } : {}), ...(bounces !== undefined ? { bounces } : {}), near: kit.bake.near, far: kit.bake.far });
+    probes.bake(renderer, kit.scene, { ...(q.has('probeRes') ? { resolution: Number(q.get('probeRes')) } : {}), ...(layoutResolution !== undefined ? { resolution: layoutResolution } : {}), ...(bounces !== undefined ? { bounces } : {}), ...(q.get('bounceLookup') === '0' ? { bounceLookup: false } : {}), near: kit.bake.near, far: kit.bake.far });
     [sc.backgroundIntensity, sc.backgroundBlurriness] = keep;
     nextNodeFrame();
     if (helper) helper.visible = state.helpers;

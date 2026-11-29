@@ -1,0 +1,19 @@
+W122 (T26) on main 684e03b + W122, examples/ssr, headless Chrome WebGPU (M-series), port 5446.
+
+1. Environment slot vs three's PMREM of mirrorWall's sky (scripts/t26-mips.js; mean luma over 6 faces per mip):
+   ?probeRes=256 env slot 0.1199 0.1197 0.1194 0.1194 0.1197 0.1200 | PMREM (256) 0.1199 0.1197 0.1194 0.1194 0.1197 0.1201
+   ?probeRes=128 env slot 0.1199 0.1196 0.1194 0.1196 0.1200        | PMREM (256) as above
+   roughness-1 mip per face, both: 0.1182/0.1183 0.1262 0.1628 0.0648 0.1321 0.1162; ratio 0.9992; per-texel MAD 0 on every face
+   (x-mirrored compare 0.0005-0.011: same convention). The irradiances are the same: nothing to fix in the prefilter, SH or lod.
+
+2. Re-bake with the probe node installed vs the page's bake (scripts/t26-rebake.js; probe slot mean luma mip0 / last mip):
+   256 px: page s0 0.4086/0.3203; re-bake bounces 1 (node on) the same; node removed the same; bounces 2 0.4446/0.3574
+   128 px: page s0 0.3218/0.2670; re-bake bounces 1 the same; bounces 2 0.3497/0.2953
+   -> W31's ~8 luma is not reproducible on main: captures lit through the env slot = captures lit through PMREM, bit for bit.
+
+3. The seam (scripts/t26-seam.js, t26-bounce.js; ssr/?manual&denoise=1, mirrorWall floor r 0.3, rmin 0.05 rmax 0.45):
+   before W122: page bake step 27.62 bias -25.27; re-bake (node on) b1 28.00 / -25.75, b2 6.87 / +1.97, b3 6.91 / +2.89
+   re-bake without the node (PMREM-lit) b1 28.03 / -25.76; floor at its own roughness again 27.58 / -25.26
+   -> the page's first bake has scene.environmentNode = null (the node needs a baked set), so its default 2nd bounce
+      (D4300) saw PMREM again: bounces did nothing on any first bake (examples, Reflections.bake()).
+   with W122 (bounceLookup, default on): page bake step 6.90 bias +2.27; ?bounceLookup=0 27.62 / -25.27 (before)

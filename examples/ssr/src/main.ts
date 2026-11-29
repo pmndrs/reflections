@@ -493,6 +493,8 @@ async function main() {
   const bakeOptions = (extra: Partial<BakeOptions> = {}): BakeOptions => ({
     ...(q.has('probeRes') ? { resolution: Number(q.get('probeRes')) } : {}),
     ...(q.has('bounces') ? { bounces: Number(q.get('bounces')) } : {}),
+    // W122 (T26, D5960): ?bounceLookup=0 leaves scene.environmentNode alone in the bounce passes (before W122 they repeated the first)
+    ...(q.get('bounceLookup') === '0' ? { bounceLookup: false } : {}),
     near: 0.05, far: 60, ...extra,
   });
 

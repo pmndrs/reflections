@@ -45,7 +45,7 @@ import {
   probeIrradianceRow, probeTableRows, type ProbeLayout, type ProbeLodMapping, type ProbeLookupOptions as CoreLookupOptions, type ProbeVolume,
 } from '@pmndrs/reflections-core';
 import { PROBE_LOOKUP_EXPERIMENT } from '@pmndrs/reflections-core/probes/lookup';
-import { probeOrigin, probeWorldOffset, probeWorldRotation, probeWorldScale, type ReflectionProbes } from './ReflectionProbes';
+import { probeOrigin, probeWorldOffset, probeWorldRotation, probeWorldScale, registerBounceLookup, type ReflectionProbes } from './ReflectionProbes';
 import { watchTextureLimits } from './stageLimits';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -594,6 +594,8 @@ export class ReflectionProbesNode extends THREE.Node {
 /** TSL function: environment radiance from a baked probe set, for `scene.environmentNode`. */
 export const reflectionProbes = (probes: ReflectionProbes, options: Omit<ProbeLookupOptions, 'position' | 'direction' | 'roughness' | 'coverage'> = {}) =>
   nodeObject(new ReflectionProbesNode(probes, options));
+// the lookup a bake's bounce passes install when the scene has none (W122, BakeOptions.bounceLookup)
+registerBounceLookup((probes) => reflectionProbes(probes) as never);
 
 /**
  * TSL function: radiance from a baked probe set at world position `position`, along world direction
