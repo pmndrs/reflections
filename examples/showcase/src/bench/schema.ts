@@ -277,8 +277,8 @@ export const SETTINGS: Setting[] = [
   }),
   sel('s.hitColorPyramidOddSizes', 'sssr', 'Hit colour pyramid odd sizes', [['box', 'box (area-weighted: every level keeps the image\'s energy)'], ['exact', 'exact (one bilinear tap per texel: skips rows at odd steps; before W114)']], 'box', {
     appliesTo: OURS_SSR, api: 'settings.hitColorPyramidOddSizes (DEFAULT_HIT_COLOR_PYRAMID_ODD_SIZES)',
-    tradeoff: 'W114 (T76, D5800): how the cone\'s pyramid reduces a level of odd size (at 960x540 the height\'s 135 -> 67 step, level 3; at 1080p level 4). `exact` (the downsampler\'s default, render-pass parity) skips whole rows there: a 3 px bright line keeps 39 / 14 / 4.5 % at levels 3 / 4 / 5, so the cone lost a thin light\'s reflection (raw AA off r 0.3: 2 % of the PT\'s peak). `box` keeps every level at the image\'s share. Only with the cone on.',
-    cost: 'see W114 in docs/research/w114 (the pyramid pass)',
+    tradeoff: 'W114 (T76, D5800): how the cone\'s pyramid reduces a level of odd size (at 960x540 the height\'s 135 -> 67 step, level 3; at 1080p level 4). `exact` (the downsampler\'s default, render-pass parity) skips whole rows there: a 3 px bright line keeps 39 / 14 / 4.5 % at levels 3 / 4 / 5, so the cone lost a thin light\'s reflection (raw AA off r 0.3: 2 % of the PT\'s peak). `box` keeps every level at the image\'s share: line spread r 0.3 denoised lost -> x1.15 (52 %), raw AA off 2 -> 67 %; r 0.15 denoised x1.03 (16 %) -> x1.15 (71 %). No display flicker rise on the T1 scenes; error vs PT unchanged on carConcept, toyCar, chess, Sponza. Only with the cone on.',
+    cost: 'W114 (1080p, loop stopped, alternating): hit colour pyramid 0.183 -> 0.191 ms (mirrorWall), 0.252 -> 0.275 ms (carConcept + RT); 1440p 0.359 -> 0.358 ms',
   }),
   bool('s.mirrorBiasCompensate', 'sssr', 'Compensate mirror bias', true, {
     appliesTo: OURS_SSR, api: 'settings.mirrorBiasCompensate (DEFAULT_MIRROR_BIAS_COMPENSATE; the RT pass follows the tracer, mirrorBiasSplit)',
