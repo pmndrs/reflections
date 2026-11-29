@@ -1664,6 +1664,39 @@ async function rtMaterialAssetSurvey(p, label) {
 }
 
 /** `--only rt-materials`: {@link rtMaterialChecks} on the provider's trees from each builder (auto, tinybvh), each on its own page. */
+/**
+ * W120 (T20, D5921): traced geometry follows skinned and morphed meshes. examples/ssr's `deforming` scene (a skinned column,
+ * a morphing sphere) posed away from its build pose: the provider's first hits against THREE.Raycaster (which skins and
+ * morphs on the CPU) on camera rays and floor-reflected rays that meet a deforming mesh; the same rays on a provider built
+ * with `deforming: false` (the bind pose, as before W120) must disagree. Also the pose's CPU cost, and no GPU errors.
+ */
+async function rtDeformChecks(pages) {
+  console.log('examples/ssr (?rt=1, deforming):');
+  for (const builder of ['auto', 'tinybvh']) {
+    const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&view=grid&rt=1&bvhBuilder=${builder}&probeRes=128&scene=deforming`);
+    pages.push(p);
+    const before = results.logs.length;
+    const bvh = await p.T('window.__p.bvh');
+    const rows = [];
+    for (const t of [2.2, 4.0]) {
+      const r = await p.T(`window.__p.rtDeformCheck(${t}, 4096)`);
+      rows.push(r);
+      const fmt = (o) => `${o.agree}/${o.rays} agree (${(o.share * 100).toFixed(1)} %; ${o.camera} camera + ${o.floor} floor rays, rel err p50 ${o.p50Rel.toExponential(1)} p90 ${o.p90Rel.toExponential(1)}; shading normal vs face normal ${o.normalMeanDeg.toFixed(1)} deg mean)`;
+      check(`rt deforming (${bvh.builder}) t=${t}: traced skinned / morphed meshes match the drawn pose`,
+        r.live.rays > 200 && r.live.share > 0.99 && r.bindPose.share < 0.9 && r.refit?.posed === 2 && r.live.normalMeanDeg < 5 && r.bindNormals.normalMeanDeg > r.live.normalMeanDeg + 2,
+        `posed: ${fmt(r.live)}; bind pose (before W120): ${fmt(r.bindPose)}; posed positions with the bind pose's normals: ${fmt(r.bindNormals)}; meshes ${r.deforming.join(', ')}; refit ${r.refit?.ms.toFixed(2)} ms (pose ${r.refit?.poseMs.toFixed(2)} ms, copy ${r.refit?.copy}${r.pose?.why ? ` (${r.pose.why})` : ''}, ${r.pose?.triangles} tris)`);
+    }
+    const cost = await p.T('window.__p.refitTime(30)');
+    console.log(`  rt deforming (${bvh.builder}) refit() CPU: median ${cost.refitMs.toFixed(2)} ms (min ${cost.refitMinMs.toFixed(2)}), of which provider.setMeshPoses ${cost.poseMs.toFixed(2)} ms; scene copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}; ${cost.lastPose?.meshes} meshes, ${cost.lastPose?.triangles} tris`);
+    check(`rt deforming (${bvh.builder}): a pose without moved matrices patches the scene copy in place`, cost.copy === 'patched', `copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}`);
+    await p.T('window.__p.step(3)');
+    const st = await p.T('window.__p.stats()');
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+    check(`rt deforming (${bvh.builder}): renders posed, finite, no validation errors`, errs.length === 0 && st.nonFinite === 0, errs.length ? errs.slice(0, 2).join(' | ') : `${st.misses} misses -> ${JSON.stringify(st.rt)}`);
+    if (builder === 'auto') savePng('ssr-rt-deforming.png', await p.T('window.__p.shot()'));
+  }
+}
+
 async function rtMaterialsAlone(pages) {
   console.log('examples/ssr (?rt=1, multiMaterial):');
   const oracleOk = (o) => o.agree / o.rays > 0.995 && [o.triangle, o.instance, o.material].every((k) => k >= o.compared * 0.995);
@@ -4338,7 +4371,8 @@ async function main() {
         fs.writeFileSync(path.join(OUT, 'seam-pt.json'), JSON.stringify(rows, null, 1));
       }
     }
-    if (runs('ssr-rt')) { await ssrRtChecks(pages); await lobeOcclusionChecks(pages); } // W107 (T14, D5700)
+    if (runs('ssr-rt')) { await ssrRtChecks(pages); await lobeOcclusionChecks(pages); await rtDeformChecks(pages); } // W107 (T14, D5700); W120 (T20)
+    if (only === 'rt-deform') await rtDeformChecks(pages); // W120 (T20, D5921): traced skinned / morphed meshes alone (also part of ssr-rt)
     if (only === 'halo-options') await haloOptionChecks(pages); // W52 (D3640-D3642)
     if (only === 'lobe-mix-motion') await lobeMixMotionChecks(pages); // W115 (T13, D5820)
     if (only === 'ssr-exp-x1') await x1Checks(pages); // W71 (X1, D5000-D5003): defaults identical on examples/ssr

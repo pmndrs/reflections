@@ -348,3 +348,76 @@ export function thinPost(opts: SceneOptions = {}): KitScene {
     probes: [floorProbe({ position: [0, 2, 0], influenceSize: [16, 4.2, 16], projectionSize: [16, 4.2, 12], projectionOffset: [0, 0, 3] })],
   };
 }
+
+/**
+ * W120 (T20, D5921): geometry that deforms on the GPU, over a mirror floor: a skinned column (four bones, bending side to
+ * side), a morphing sphere (one morph target: squashed and widened) and a static box for reference. The traced reflection
+ * must follow the drawn pose: the trace provider refits these meshes' trees from their CPU-posed vertices each `refit()`.
+ * A regression scene (`__p.rtDeformCheck`); not in `SCENES` (`examples/ssr/?scene=deforming&rt=1`).
+ */
+export function deforming(opts: SceneOptions = {}): KitScene {
+  const scene = newScene();
+  useSky(scene, new THREE.Vector3(3, 6, 6));
+  floor(scene, mirror(0), 16);
+  const wall = add(scene, new THREE.Mesh(new THREE.PlaneGeometry(10, 4), std(0xffffff, 0.75, 0, { map: patternTexture() })), [0, 2, -3]);
+  wall.castShadow = false;
+  // the column: 2 m tall, its base at y = 0, four bones 0.5 m apart, each vertex weighted between the two bones it lies between
+  const height = 2, segments = 4, boneLength = height / segments;
+  const geometry = new THREE.CylinderGeometry(0.22, 0.28, height, 32, 32);
+  geometry.translate(0, height / 2, 0);
+  const pos = geometry.getAttribute('position');
+  const skinIndex: number[] = [], skinWeight: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / boneLength;
+    const b = Math.min(segments - 1, Math.floor(y)), w = Math.min(1, y - b);
+    skinIndex.push(b, Math.min(segments - 1, b + 1), 0, 0);
+    skinWeight.push(1 - w, w, 0, 0);
+  }
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4));
+  const bones: THREE.Bone[] = [];
+  for (let i = 0; i < segments; i++) {
+    const bone = new THREE.Bone();
+    bone.position.y = i === 0 ? 0 : boneLength;
+    if (i) bones[i - 1].add(bone);
+    bones.push(bone);
+  }
+  const column = new THREE.SkinnedMesh(geometry, std(0xd1495b, 0.4));
+  column.name = 'skinned column';
+  column.add(bones[0]);
+  add(scene, noProbe(column), [-1.4, 0, -1.2]);
+  column.updateMatrixWorld(true);
+  column.bind(new THREE.Skeleton(bones));
+  // the sphere: one morph target, wider and flatter (its bottom stays on the floor), absolute (not relative), with its own
+  // normals. Only the morph moves it: its world matrix stays, so a refit re-poses it without rebuilding the scene copy.
+  const sphereGeometry = new THREE.SphereGeometry(0.45, 48, 24);
+  sphereGeometry.translate(0, 0.45, 0);
+  const squashed = sphereGeometry.clone();
+  const sp = squashed.getAttribute('position');
+  for (let i = 0; i < sp.count; i++) sp.setXYZ(i, sp.getX(i) * 1.6, sp.getY(i) * 0.5, sp.getZ(i) * 1.6);
+  squashed.computeVertexNormals();
+  sphereGeometry.morphAttributes.position = [sp];
+  sphereGeometry.morphAttributes.normal = [squashed.getAttribute('normal')];
+  const sphere = new THREE.Mesh(sphereGeometry, std(0x00798c, 0.3));
+  sphere.name = 'morphed sphere';
+  sphere.updateMorphTargets();
+  add(scene, noProbe(sphere), [1.2, 0, -1.0]);
+  add(scene, noProbe(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), std(0xedae49, 0.5))), [0.1, 0.3, -2.0], 0.4);
+  studioLights(scene, [3, 6, 6], 2.2);
+  const update = (t: number) => {
+    const bend = 0.45 * Math.sin(t * 1.3);
+    bones.forEach((b, i) => { b.rotation.z = i ? bend : 0; b.rotation.x = i ? 0.15 * Math.cos(t * 0.9) : 0; });
+    sphere.morphTargetInfluences![0] = 0.5 - 0.5 * Math.cos(t * 1.1);
+  };
+  update(0);
+  const views = {
+    default: { pos: [0, 1.6, 4.4] as Vec3, target: [0, 0.8, -1.2] as Vec3 },
+    // low over the mirror floor: the floor reflects the column's and the sphere's undersides, which the screen can't see
+    low: { pos: [0.2, 0.35, 2.4] as Vec3, target: [0, 0.4, -1.2] as Vec3 },
+  };
+  return {
+    id: 'deforming', title: 'Skinned and morphed meshes over a mirror floor (traced poses)', scene, camera: makeCamera(views.default, opts.aspect),
+    target: new THREE.Vector3(...views.default.target), views, update,
+    probes: [floorProbe({ position: [0, 2, 0], influenceSize: [16, 4.2, 16], projectionSize: [16, 4.2, 12], projectionOffset: [0, 0, 3] })],
+  };
+}

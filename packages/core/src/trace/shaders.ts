@@ -181,6 +181,14 @@ fn traceLightVisible(hitP: vec3f, N: vec3f, L: vec3f, tMax: f32) -> bool {
   let origin = hitP + N * (P.normalOffset * length(hitP - P.cameraPosition));
   return !traceAny(origin, L, tMax);
 }
+// W120 (D5920): the same query for a light's shadow: only instances that cast shadows block it (the provider's
+// traceAnyShadow; every instance with providers that have no masks). The specular visibility rays keep traceLightVisible.
+fn traceLightShadowVisible(hitP: vec3f, N: vec3f, L: vec3f, tMax: f32) -> bool {
+  if (rtLobeVisibility == RT_VIS_SCREEN) { return hitScreenVisible(hitP, N, L); }
+  if (P.hitShadows == 0u || rtLobeVisibility == RT_VIS_NONE) { return true; }
+  let origin = hitP + N * (P.normalOffset * length(hitP - P.cameraPosition));
+  return !traceAnyShadow(origin, L, tMax);
+}
 
 // The depth-buffer march's view of this pass (SCREEN_VISIBILITY_WGSL).
 fn hsoProject(p: vec3f) -> vec3f {

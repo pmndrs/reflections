@@ -60,6 +60,12 @@ export interface TraceProviderCapabilities {
    */
   readonly anyHit?: boolean;
   /**
+   * W120 (D5920): the provider defines `fn traceAnyShadow(origin: vec3f, dir: vec3f, tMax: f32) -> bool`, `traceAny` over the
+   * instances that cast shadows only (three's `castShadow`): what the hit shading's directional-light shadow rays use.
+   * Otherwise the pass supplies it as `traceAny` (every instance casts). Default false.
+   */
+  readonly anyHitShadow?: boolean;
+  /**
    * The provider defines `fn traceHitShadingNormal(hit: Hit) -> vec3f`: the interpolated vertex
    * normal at the hit in world space (any length, any side; vec3f(0) where the mesh has no normals).
    * The pass shades with it, turned to the side of the ray-facing geometric normal. Otherwise the
@@ -206,6 +212,11 @@ fn traceHitShadingNormal(hit: Hit) -> vec3f { return vec3f(0.0); }
 /** `traceAny` for providers without an any-hit walk: the closest-hit walk, hit or not. */
 export const DEFAULT_TRACE_ANY_WGSL = /* wgsl */ `
 fn traceAny(origin: vec3f, dir: vec3f, tMax: f32) -> bool { return traceFirstHit(origin, dir, tMax).t >= 0.0; }
+`;
+
+/** W120: `traceAnyShadow` for providers without shadow-caster masks: every instance casts (`traceAny`). */
+export const DEFAULT_TRACE_ANY_SHADOW_WGSL = /* wgsl */ `
+fn traceAnyShadow(origin: vec3f, dir: vec3f, tMax: f32) -> bool { return traceAny(origin, dir, tMax); }
 `;
 
 /**

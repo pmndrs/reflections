@@ -10,14 +10,18 @@
 //   (material array + geometry groups) stays one mesh and instance, each triangle carrying its
 //   group's material (`triangleMaterials`, W49, D1701 / D1702), as @pmndrs/bvh's own `/three` folds
 //   it; the instance carries the first material, for triangles no group draws.
-// - Positions are read through the attribute (interleaved, normalized and non-f32 work); morph
-//   targets and skinning are not applied (D1703).
+// - Positions are read through the attribute (interleaved, normalized and non-f32 work). W120 (T20, D5921): a skinned or
+//   morphed mesh (`deforming`, default: every SkinnedMesh and every mesh with morph influences) is read in its current pose
+//   (./deform.ts), gets a mesh tree of its own (not shared with other meshes of its geometry) and is listed in `deforming`,
+//   so the provider can follow its later poses (`refit()`). Before W120 the bind pose was traced (D1703).
+// - W120 (D5920): `castShadow` (opt-in) carries three's `castShadow` into the instances, so non-casters let hit shadow rays through.
 // - Vertex normals (the `normal` attribute, read the same way) shade traced hits (D1700); a
 //   geometry without them is shaded flat.
 import * as THREE from 'three/webgpu';
 import { BVH_TRIANGLE_MATERIAL_NONE, type BvhMeshGeometry, type BvhTraceInstance, type BvhTraceMaterial, type BvhTraceScene, type BvhTraceTexture } from '@pmndrs/reflections-core';
 import { defaultHitMaterial, hitMaterialSource, textureMeanColor, textureTexels, type HitMaterial, type HitMaterialSource } from './hitMaterial';
 import { isMultiMaterial, triangleMaterialIndices } from './materialGroups';
+import { deformedVertices, isDeforming } from './deform';
 
 export interface TraceSceneFromObjectsOptions {
   /**
@@ -29,6 +33,18 @@ export interface TraceSceneFromObjectsOptions {
   filter?: (mesh: THREE.Mesh) => boolean;
   /** Pass the geometries' vertex normals for the shading normal (D1700). Default true. */
   shadingNormals?: boolean;
+  /**
+   * W120 (T20, D5921): which meshes are traced in their current pose and followed by `refit()`. Default true: skinned meshes
+   * and meshes with morph targets (`isDeforming`); false: none (the bind pose, as before W120); a function: those it accepts
+   * among them. InstancedMesh is never followed.
+   */
+  deforming?: boolean | ((mesh: THREE.Mesh) => boolean);
+  /**
+   * W120 (T20, D5920): read three's `castShadow`: a mesh with `castShadow = false` lets hit shadow rays through (core's
+   * `BvhTraceInstance.castShadow`). Default false: every traced mesh casts (D2600), as before W120. On, a scene with a
+   * non-caster compiles the instance-mask test into the walk (1-6 % of the trace pass, D3591).
+   */
+  castShadow?: boolean;
 }
 
 /** What {@link bvhTraceSceneFromObjects} built, with the three objects behind each instance. */
@@ -36,6 +52,8 @@ export interface ThreeBvhTraceScene {
   scene: BvhTraceScene;
   /** The mesh behind each instance, and its InstancedMesh index (-1 for a plain mesh). */
   sources: { mesh: THREE.Mesh; instanceId: number }[];
+  /** W120: the deforming meshes (skinned / morphed) and their mesh tree (index into `scene.meshes`), in the pose they were built in. */
+  deforming: { mesh: THREE.Mesh; tree: number }[];
   /** What made each entry of `scene.materials`: the (first) mesh asked and which of its materials. */
   materialSources: ({ mesh: THREE.Mesh } & HitMaterialSource)[];
   /**
@@ -55,11 +73,11 @@ function vec3Array(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute):
   return out;
 }
 
-function geometryInput(geometry: THREE.BufferGeometry, shadingNormals: boolean): BvhMeshGeometry {
+function geometryInput(geometry: THREE.BufferGeometry, shadingNormals: boolean, posed?: { positions: Float32Array; normals: Float32Array | null }): BvhMeshGeometry {
   const position = geometry.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
-  let positions = vec3Array(position);
+  let positions = posed ? posed.positions : vec3Array(position);
   const normal = shadingNormals ? geometry.getAttribute('normal') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined : undefined;
-  const normals = normal && normal.count === position.count && normal.itemSize >= 3 ? vec3Array(normal) : null;
+  const normals = normal && normal.count === position.count && normal.itemSize >= 3 ? (posed?.normals ?? vec3Array(normal)) : null;
   const index = geometry.getIndex();
   let indices: Uint16Array | Uint32Array | null = null;
   if (index) indices = index.array instanceof Uint16Array || index.array instanceof Uint32Array ? index.array : Uint32Array.from(index.array as ArrayLike<number>);
@@ -75,6 +93,8 @@ function geometryInput(geometry: THREE.BufferGeometry, shadingNormals: boolean):
  */
 export function bvhTraceSceneFromObjects(objects: THREE.Object3D | THREE.Object3D[], options: TraceSceneFromObjectsOptions = {}): ThreeBvhTraceScene {
   const filter = options.filter ?? defaultFilter;
+  const deformingOf = (mesh: THREE.Mesh) => options.deforming !== false && isDeforming(mesh) && (typeof options.deforming !== 'function' || options.deforming(mesh));
+  const deforming: ThreeBvhTraceScene['deforming'] = [];
   const materialOf = options.material ?? defaultHitMaterial;
   const meshes: BvhMeshGeometry[] = [];
   // the mesh tree per geometry and, for a multi-material mesh, the entries its groups take ('' for none)
@@ -193,12 +213,15 @@ export function bvhTraceSceneFromObjects(objects: THREE.Object3D | THREE.Object3
       if ([...groups.values()].some((id) => id !== material)) signature = [...groups].sort((a, b) => a[0] - b[0]).map(([i, id]) => `${i}:${id}`).join(',');
     }
     meshMaterials.set(mesh, { instance: material, groups });
-    let trees = meshIds.get(mesh.geometry);
-    if (!trees) meshIds.set(mesh.geometry, trees = new Map());
+    // W120: a deforming mesh has a tree of its own (its pose is its own), in its current pose
+    const deforms = deformingOf(mesh);
+    let trees = deforms ? undefined : meshIds.get(mesh.geometry);
+    if (!trees) { trees = new Map(); if (!deforms) meshIds.set(mesh.geometry, trees); }
     let mi = trees.get(signature);
     if (mi === undefined) {
       mi = meshes.length;
-      const input = geometryInput(mesh.geometry, options.shadingNormals !== false);
+      const input = geometryInput(mesh.geometry, options.shadingNormals !== false, deforms ? deformedVertices(mesh) : undefined);
+      if (deforms) deforming.push({ mesh, tree: mi });
       let triangleMaterials: Uint16Array | null = null;
       if (signature && tri && groups) {
         triangleMaterials = new Uint16Array(tri.length).fill(BVH_TRIANGLE_MATERIAL_NONE);
@@ -210,14 +233,15 @@ export function bvhTraceSceneFromObjects(objects: THREE.Object3D | THREE.Object3
     }
     if (texturedMaterials.has(material) || (groups && [...groups.values()].some((id) => texturedMaterials.has(id)))) needUvs.add(mi);
     const inst = mesh as THREE.InstancedMesh;
+    const cast = options.castShadow && !mesh.castShadow ? { castShadow: false } : {};
     if (inst.isInstancedMesh) {
       for (let i = 0; i < inst.count; i++) {
         inst.getMatrixAt(i, m);
-        instances.push({ mesh: mi, matrixWorld: new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, m).elements, material });
+        instances.push({ mesh: mi, matrixWorld: new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, m).elements, material, ...cast });
         sources.push({ mesh, instanceId: i });
       }
     } else {
-      instances.push({ mesh: mi, matrixWorld: mesh.matrixWorld.elements.slice(), material });
+      instances.push({ mesh: mi, matrixWorld: mesh.matrixWorld.elements.slice(), material, ...cast });
       sources.push({ mesh, instanceId: -1 });
     }
   };
@@ -235,5 +259,5 @@ export function bvhTraceSceneFromObjects(objects: THREE.Object3D | THREE.Object3
     const e = meshMaterials.get(mesh);
     return e && (e.groups?.get(materialIndex) ?? e.instance);
   };
-  return { scene: { meshes, instances, materials, ...(textures.length ? { textures } : {}) }, sources, materialSources, materialIdOf };
+  return { scene: { meshes, instances, materials, ...(textures.length ? { textures } : {}) }, sources, deforming, materialSources, materialIdOf };
 }

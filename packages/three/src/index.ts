@@ -44,6 +44,7 @@ export { screenSpaceComposite, type ScreenSpaceComposite, type ScreenSpaceCompos
 export { defaultHitMaterial, hitMaterialSource, textureMeanColor, type HitMaterial, type HitMaterialSource } from './trace/hitMaterial';
 export type { ScreenSpaceTraceOptions } from './sssr/ScreenSpaceReflectionsPass';
 export { bvhTraceSceneFromObjects, type TraceSceneFromObjectsOptions, type ThreeBvhTraceScene } from './trace/traceSceneFromObjects';
+export { deformedVertices, isDeforming, type DeformBuffers } from './trace/deform'; // W120 (T20, D5921)
 export {
   createRaytracerTraceProviderFromObjects, sunFromObjects, type RaytracerFromObjectsOptions, type ThreeRaytracerTraceProvider,
 } from './trace/RaytracerTraceProvider';

@@ -14,7 +14,7 @@ import { dedupeWgslChunks } from '../probes/layouts';
 import { mat4Invert, mat4Mul } from '../sssr/math';
 import { PassTimer } from '../sssr/timer';
 import { checkStageLimits, countStageBindings } from '../limits';
-import { DEFAULT_HIT_LOBE_FILTER, DEFAULT_HIT_LOBE_OCCLUSION_LENGTH, DEFAULT_HIT_MATERIAL_WGSL, DEFAULT_HIT_SPECULAR_WGSL, DEFAULT_SHADING_NORMAL_WGSL, DEFAULT_TRACE_ANY_WGSL, fallbackHitShading, type HitShading, type TraceProvider } from './provider';
+import { DEFAULT_HIT_LOBE_FILTER, DEFAULT_HIT_LOBE_OCCLUSION_LENGTH, DEFAULT_HIT_MATERIAL_WGSL, DEFAULT_HIT_SPECULAR_WGSL, DEFAULT_SHADING_NORMAL_WGSL, DEFAULT_TRACE_ANY_SHADOW_WGSL, DEFAULT_TRACE_ANY_WGSL, fallbackHitShading, type HitShading, type TraceProvider } from './provider';
 import { RT_BEGIN_WGSL, RT_FILL_MARK_WGSL, RT_FILL_SCATTER_WGSL, RT_PARAMS_SIZE, RT_SOURCE_HISTORY_WGSL, RT_STATE, RT_STATE_HEADER, rtFillGatherWgsl, rtTraceWgsl } from './shaders';
 import { BILATERAL_FILL_WGSL, bilateralFillWeightWords, resolveBilateralFillWeights } from '../bilateral/fill';
 
@@ -353,7 +353,7 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
       fallbackWgsl: fallback.wgsl,
       providerWgsl: provider.code({ group: 2, firstBinding: 0 }),
       materialWgsl: (provider.capabilities.hitMaterial ? '' : DEFAULT_HIT_MATERIAL_WGSL) + (provider.capabilities.hitSpecular ? '' : DEFAULT_HIT_SPECULAR_WGSL),
-      anyHitWgsl: provider.capabilities.anyHit ? '' : DEFAULT_TRACE_ANY_WGSL,
+      anyHitWgsl: (provider.capabilities.anyHit ? '' : DEFAULT_TRACE_ANY_WGSL) + (provider.capabilities.anyHitShadow ? '' : DEFAULT_TRACE_ANY_SHADOW_WGSL),
       shadingNormalWgsl: provider.capabilities.shadingNormal ? '' : DEFAULT_SHADING_NORMAL_WGSL,
       hitShadingWgsl: shading.wgsl,
     });

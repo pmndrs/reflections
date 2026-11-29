@@ -248,6 +248,7 @@ ${DEFAULT_HIT_SPECULAR_WGSL}
 // No BVH in a screen-space pass: every light is visible; a lobe is unless the intersect pass's
 // depth-buffer march says otherwise (hitShadeOcclusion 'screen', W52, D3642).
 fn traceLightVisible(P_world: vec3f, N: vec3f, L: vec3f, tMax: f32) -> bool { return screenSpaceLobeVisible(P_world, N, L); }
+fn traceLightShadowVisible(P_world: vec3f, N: vec3f, L: vec3f, tMax: f32) -> bool { return screenSpaceLobeVisible(P_world, N, L); }
 fn rtHitSpecularOn() -> bool { return true; }
 ${own}
 ${shadeLobeWgslFor(own)}`;

@@ -14,12 +14,18 @@ import {
   type RaytracerTraceProviderOptions,
 } from '@pmndrs/reflections-core';
 import { bvhTraceSceneFromObjects, type TraceSceneFromObjectsOptions, type ThreeBvhTraceScene } from './traceSceneFromObjects';
+import { deformedVertices, type DeformBuffers } from './deform';
 
 export interface RaytracerFromObjectsOptions extends RaytracerTraceProviderOptions, TraceSceneFromObjectsOptions {
   /** The environment `traceHitShade` samples. Default none (black). */
   environment?: RaytracerEnvironment | null;
   /** The sun. Default: the brightest visible DirectionalLight under `objects` (null: none). */
   sun?: RaytracerSun | null;
+  /**
+   * W120 (T20, D5921): `refit()` re-poses the deforming meshes (skinned / morphed, `deforming`) on every `poseEvery`-th call.
+   * Default 1 (every call). Each pose costs a CPU pass over the mesh's vertices and triangles plus an upload of its tree.
+   */
+  poseEvery?: number;
 }
 
 /** The brightest visible DirectionalLight under `objects` as a sun (direction it travels, irradiance), or null. */
@@ -47,8 +53,14 @@ export function sunFromObjects(objects: THREE.Object3D | THREE.Object3D[]): Rayt
 export interface ThreeRaytracerTraceProvider extends ThreeBvhTraceScene {
   provider: RaytracerTraceProvider;
   scene: BvhTraceScene;
-  /** Objects moved (same meshes, current world matrices): new top level and scene copy, mesh trees untouched. */
+  /**
+   * Objects moved (same meshes, current world matrices): new top level and scene copy, mesh trees untouched. W120: the
+   * deforming meshes (skinned / morphed) are posed too (their trees refit, see `poseEvery`), and the scene copy is
+   * rebuilt only when a world matrix changed since the last call. Call it after `scene.updateMatrixWorld()`.
+   */
   refit(): void;
+  /** W120: what the last `refit()` did: CPU ms, meshes posed, whether matrices moved. */
+  readonly lastRefit: { ms: number; posed: number; moved: boolean; poseMs: number; copy: 'patched' | 'rebuilt' | null } | null;
 }
 
 /**
@@ -68,16 +80,39 @@ export async function createRaytracerTraceProviderFromObjects(
   const scene: BvhTraceScene = { ...built.scene, lights: { sun, environment: options.environment ?? null } };
   const provider = await createRaytracerTraceProvider(device, scene, options);
   const m = new THREE.Matrix4();
-  return {
+  const poseEvery = Math.max(1, Math.floor(options.poseEvery ?? 1));
+  const buffers = built.deforming.map((): DeformBuffers => ({}));
+  // the matrices the scene copy was last built with (W120: an unchanged set skips the copy's rebuild)
+  let last = Float32Array.from(scene.instances.flatMap((i) => Array.from(i.matrixWorld)));
+  let calls = 0;
+  const result: ThreeRaytracerTraceProvider = {
     ...built,
     scene,
     provider,
+    lastRefit: null,
     refit() {
-      provider.setTransforms(built.sources.map(({ mesh, instanceId }) => {
+      const t0 = performance.now();
+      let posed = 0, poseMs = 0, copy: 'patched' | 'rebuilt' | null = null;
+      if (built.deforming.length && calls++ % poseEvery === 0) {
+        provider.setMeshPoses(built.deforming.map(({ mesh, tree }, i) => ({ mesh: tree, ...deformedVertices(mesh, buffers[i]) })));
+        posed = built.deforming.length;
+        poseMs = provider.lastPose?.ms ?? 0;
+        copy = provider.lastPose?.copy ?? null;
+      }
+      const matrices = built.sources.map(({ mesh, instanceId }) => {
         if (instanceId < 0) return mesh.matrixWorld.elements;
         (mesh as THREE.InstancedMesh).getMatrixAt(instanceId, m);
         return new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, m).elements;
-      }));
+      });
+      let moved = false;
+      for (let i = 0; i < matrices.length && !moved; i++) for (let k = 0; k < 16; k++) if (Math.fround(matrices[i][k]) !== last[i * 16 + k]) { moved = true; break; }
+      if (moved) {
+        provider.setTransforms(matrices);
+        last = Float32Array.from(matrices.flatMap((e) => Array.from(e)));
+        copy = 'rebuilt';
+      }
+      (result as { lastRefit: ThreeRaytracerTraceProvider['lastRefit'] }).lastRefit = { ms: performance.now() - t0, posed, moved, poseMs, copy };
     },
   };
+  return result;
 }

@@ -67,7 +67,7 @@ fn hitLights(P: vec3f, N: vec3f) -> vec3f {
     let l = hitEnv.dirDirection[i].xyz;
     let nl = dot(N, l);
     if (nl <= 0.0) { continue; }
-    if (!traceLightVisible(P, N, l, HIT_SHADOW_RAY_LENGTH)) { continue; }
+    if (!traceLightShadowVisible(P, N, l, HIT_SHADOW_RAY_LENGTH)) { continue; }
     E += hitEnv.dirColor[i].rgb * nl;
   }
   for (var i = 0u; i < min(hitEnv.counts.y, ${HIT_MAX_HEMISPHERE}u); i++) {
