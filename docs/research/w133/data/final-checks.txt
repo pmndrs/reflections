@@ -1,0 +1,11 @@
+probes: PASS 50 
+probe-core: PASS 37 
+probe-pair: PASS 9 
+ssr: PASS 38 
+ssr-rt: PASS 49 
+hybrid: PASS 21 
+showcase: PASS 10 
+quickstart: PASS 55 
+regressions: PASS 67 
+bench: PASS 10 
+showcase-compare: PASS 7 
