@@ -923,14 +923,14 @@ async function main() {
           reflMotion = was; aa.setReflectionMotion(hybrid.composite(), reflMotion); aa.reset();
         }
       },
-      /** W131: GPU ms of the AA's velocity pass in `mode` (mean of `n`; needs ?gpuTime). */
+      /** W131: GPU ms of the AA's motion inputs (velocity, reactive) in `mode` (mean of `n`; needs ?gpuTime). */
       async reflectionMotionTime(mode: ReflectionMotionOptions['mode'], n = 50) {
         stopLoop();
         const was = reflMotion;
         aa.setReflectionMotion(hybrid.composite(), { ...reflMotion, mode });
         for (let i = 0; i < 4; i++) frame();
         await idle();
-        const ms = await aa.timeVelocity(n);
+        const ms = await aa.timeMotionInputs(n);
         reflMotion = was; aa.setReflectionMotion(hybrid.composite(), reflMotion); aa.reset();
         return ms;
       },

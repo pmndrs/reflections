@@ -95,6 +95,13 @@ W115: how late last frame's signals are in motion. The camera orbits about the t
 - Returns `{ regions: { <r>: { px, mean, msd, pctOver } }, heat? }`: mean |mean A − mean B| (8-bit luma), its mean square, % px over `threshold`.
 - `msd` = noise variance + lag²: run `deg: 0` too and take the difference. Use it without the denoiser and AA (their own catch-up would count). With consecutive frame indices the SSSR's blue noise correlates frame to frame at a pixel, which motion alone breaks: fix the index (exact, but screen-locked noise) or randomise it.
 
+### `motionSmear({ warm = 32, deg = 0.5, frames = 24, repeats = 2, threshold = 2, heat, gain = 16, regions })`
+
+W131: smear and ghosting in continuous motion, with every temporal pass on (the upscaler's and the denoiser's reprojection are what it measures). Each repeat resets, renders `warm` frames at the view, then orbits about the target at `deg` per frame for `frames` frames. The last moving frame (A) is compared with the end pose rendered from a reset for the same number of frames without moving (B: same jitter phase, same history length).
+
+- Returns `{ regions: { <r>: { px, mean, msd, pctOver } }, heat? }`: mean |mean A − mean B| over the repeats (8-bit luma), its mean square, % px over `threshold` (`--only reflection-motion` uses 8: a ghost).
+- `deg: 0` is the floor (both frames still: the frame index's noise). Most of a moving reading is the AA's own blur in motion, which direct detail shows as well: compare configs, not absolute values.
+
 ### `all({ regions, restDrift, orbitFlicker, quadEnergy, edgePan, speckle, energy })`
 
 Every metric above. Pass options per metric, or `false` to skip one. Returns `{ host, size, restDrift, orbitFlicker, ... }`, where `host` describes the page (scene, AA mode and ratio, render size, denoiser, RT, hit colour / bench settings).

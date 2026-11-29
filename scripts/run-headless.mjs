@@ -2111,6 +2111,30 @@ async function hitRecursionChecks(pages) {
 }
 
 /**
+ * W131 (T7, D6140): the upscaler's reflection motion (examples/ssr `?reflMotion=`). mirrorWall with the upscaler: the
+ * surface point through last frame's view-projection must reproduce the G-buffer's motion vectors (the projection is
+ * right), the virtual point must differ; then the page with `reflMotion=velocity` and `reactive` renders with no GPU error.
+ * The smear / flicker measurement is `--only reflection-motion` / `--only flicker`.
+ */
+async function reflectionMotionChecks(pages) {
+  const pg = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&aa=upscaler&scene=mirrorWall`);
+  pages.push(pg);
+  const r = await pg.T('window.__p.reflectionMotionCheck()');
+  check('reflection motion (W131): the surface point through last frame\'s view-projection = the G-buffer\'s motion (< 0.05 px); the virtual image moves differently',
+    r.surface.movingPx > 1000 && r.surface.maxPx < 0.05 && r.reflection.meanPx > 0.5, `surface max ${r.surface.maxPx.toFixed(4)} px over ${r.surface.movingPx} moving px; virtual mean ${r.reflection.meanPx.toFixed(2)} px`);
+  pg.close();
+  for (const mode of ['velocity', 'reactive']) {
+    const before = results.logs.length;
+    const p2 = await openPage(`http://127.0.0.1:${PORT}/ssr/?scene=facingMirrors&reflMotion=${mode}`);
+    pages.push(p2);
+    const st = await p2.T(`(async () => { const P = window.__p; P.stop(); await P.step(30); return { errors: P.gpuErrors.length, mode: P.aa.reflectionMotion }; })()`);
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    check(`reflection motion (W131): ?reflMotion=${mode} renders with the upscaler, no GPU errors`, st.mode === mode && st.errors === 0 && errs.length === 0, JSON.stringify(st) + (errs[0] ? '; ' + errs[0] : ''));
+    p2.close();
+  }
+}
+
+/**
  * `--only hit-recursion-lag` (W124, T15, D6000): ghosting in motion. examples/ssr facingMirrors (and HITREC_LAG_SCENES),
  * hit colour 'final', denoiser and AA off, a fixed frame index: metrics.motionLag (each moving frame vs the same pose
  * rendered again; 0.5 and 2 deg per frame, 16 poses) with the recursion 0 and 1, RT off and on. The recursion is the
@@ -4975,7 +4999,7 @@ async function main() {
     if (runs('regressions')) await regressionChecks(pages);
     if (runs('scenes')) pages.push(...(await checkScenes()));
     if (runs('sssr-core')) await sssrCoreChecks(pages);
-    if (runs('ssr')) { await ssrChecks(pages); await hitRecursionChecks(pages); } // W124 (T15, D6000)
+    if (runs('ssr')) { await ssrChecks(pages); await hitRecursionChecks(pages); await reflectionMotionChecks(pages); } // W124 (T15, D6000); W131 (T7, D6140)
     if (runs('hybrid')) await hybridChecks(pages);
     if (only === 'hit-color-filter') await hitColorFilterChecks(pages); // W72: hitColorFilter / mirrorBiasCompensate alone (also part of ssr)
     if (only === 'mirror-bias') await mirrorBiasChecks(pages); // W32: the mirrorBias check alone (also part of ssr)

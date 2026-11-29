@@ -126,7 +126,7 @@ export function reflectionMotionFromQuery(q: URLSearchParams): ReflectionMotionO
 }
 
 /** The composite nodes the reflection motion reads (HybridReflections' `composite()`). */
-export interface ReflectionMotionComposite { weight: N; specular: N; final: N; geometry: N; hitDistance: N; roughness: N; ssrWeight: N }
+export interface ReflectionMotionComposite { weight: N; lit: N; denoised: N; confidence: N; geometry: N; hitDistance: N; roughness: N }
 
 export interface DisplayAAOptions {
   mode: AAMode;
@@ -279,12 +279,13 @@ export class DisplayAA {
    * again); null or mode 'off': the surface's motion vectors only (as before W131).
    */
   setReflectionMotion(c: ReflectionMotionComposite | null, o: ReflectionMotionOptions) {
+    const was = this.reflectionMotion;
     this.reflection = c && o.mode !== 'off' ? { c, o } : null;
     const v = this.reflection?.o.mode === 'velocity' ? this.reflectionNodes(c!, o).velocity : this.surfaceVelocity;
     this.velocityMaterial.fragmentNode = vec4(v, 0, 1);
     this.velocityMaterial.needsUpdate = true;
     this.buildReactive();
-    this.pendingReset = true;
+    if (this.reflectionMotion !== was) this.pendingReset = true;
   }
 
   get reflectionMotion(): ReflectionMotionMode { return this.reflection?.o.mode ?? 'off'; }
@@ -292,9 +293,11 @@ export class DisplayAA {
   /**
    * The virtual image's motion: the point at the hit distance behind the surface along the view ray (a miss: the
    * direction, a point at infinity) through last frame's view-projection; NDC current - previous like the upscaler's
-   * velocity. Blended by the reflection's share of the pixel (luma of weight x specular over the final colour) times a
-   * roughness fade (rough reflections are blurred and their hit distance is noise). Camera motion only: a moving
-   * reflector or reflected object is not followed (FFX's hit reprojection neither).
+   * velocity. Blended by the reflection's share of the pixel (from texture reads: weight x the denoised signal against
+   * three's lit image), the hit's confidence and a roughness fade (rough reflections are blurred and their hit distance
+   * is noise); misses keep the surface's motion unless `misses: 'infinity'`. Camera motion only: a moving reflector or
+   * reflected object is not followed (FFX's hit reprojection neither). Planar-mirror geometry: on curved reflectors the
+   * virtual image is not at the hit distance along the view ray.
    */
   private reflectionNodes(c: ReflectionMotionComposite, o: ReflectionMotionOptions) {
     const at: N = uv();
@@ -309,11 +312,15 @@ export class DisplayAA {
     const ndc: N = vec2(at.x.mul(2).sub(1), at.y.mul(-2).add(1));
     const reflection: N = ndc.sub(clip.xy.div(clip.w.max(1e-6)));
     const luma = (x: N) => x.dot(vec3(0.2126, 0.7152, 0.0722));
-    const share: N = surfaceOnly.select(1, luma(c.weight.mul(c.specular)).div(luma(c.final.rgb).max(1e-4)).clamp(0, 1));
+    // the reflection's share of the pixel from texture reads only (the composite's own final / specular / SSR weight
+    // re-run its probe lookups: ~ the composite's cost again): the hit's specular (weight x the denoised signal) over
+    // itself plus three's lit image (its diffuse and its probe / environment specular, which the hit replaces)
+    const spec: N = luma(c.weight.mul(c.denoised));
+    const share: N = surfaceOnly.select(1, spec.div(spec.add(luma(c.lit)).max(1e-4)).mul(2).clamp(0, 1));
     const [r0, r1] = o.roughness ?? DEFAULT_REFLECTION_MOTION.roughness!;
     const fade: N = surfaceOnly.select(1, float(1).sub(smoothstep(r0, r1, float(c.roughness))));
-    // the hit's share of the reflection (the composite's SSR weight); misses per `o.misses`
-    const hitShare: N = surfaceOnly.select(1, t.greaterThan(0).select(float(c.ssrWeight).clamp(0, 1), o.misses === 'infinity' ? 1 : 0));
+    // the hit's share of the reflection (the tracer's confidence); misses per `o.misses`
+    const hitShare: N = surfaceOnly.select(1, t.greaterThan(0).select(float(c.confidence).clamp(0, 1), o.misses === 'infinity' ? 1 : 0));
     const w: N = c.geometry.and(clip.w.greaterThan(1e-6)).select(share.mul(fade).mul(hitShare), 0).toVar();
     const velocity: N = mix(this.surfaceVelocity, reflection, w);
     const m: N = texture(this.gbuffer.textures.motion!);
@@ -323,16 +330,19 @@ export class DisplayAA {
   }
 
   /**
-   * GPU ms of the velocity pass (the upscaler's motion input: the NDC conversion, plus the reflection motion when on),
-   * the mean of `n` renders (three's render timestamps; null without 'timestamp-query' / `trackTimestamp`).
+   * GPU ms of the upscaler's motion inputs: the velocity pass (the NDC conversion, plus the reflection motion when on)
+   * and the reactive pass when there is one, the mean of `n` renders (three's render timestamps; null without
+   * 'timestamp-query' / `trackTimestamp`).
    */
-  async timeVelocity(n = 50): Promise<number | null> {
+  async timeMotionInputs(n = 50): Promise<number | null> {
     const r = this.renderer;
     if (this.reflection) this.updateReflectionCamera();
     await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
     const prev = r.getRenderTarget();
-    r.setRenderTarget(this.velocity);
-    for (let i = 0; i < n; i++) this.velocityQuad.render(r);
+    for (let i = 0; i < n; i++) {
+      r.setRenderTarget(this.velocity); this.velocityQuad.render(r);
+      if (this.hasReactive) { r.setRenderTarget(this.reactiveRT); this.reactiveQuad.render(r); }
+    }
     r.setRenderTarget(prev);
     const ms = await r.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
     return typeof ms === 'number' && ms > 0 ? ms / n : null;
