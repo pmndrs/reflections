@@ -162,10 +162,7 @@ export interface ScreenSpaceCompositeOptions {
    * 0 = three's term back (nothing changes, the default before W132);
    * 1 = 'delta': the coat's probe term plus the base layer's correction (`specular - probeSpecular`, what the swap
    *     changed for the base: SSR / RT hits, occlusion), clamped at 0;
-   * 2 = 'base': the base layer's composited radiance (`specular`), at the base roughness and normal;
-   * 3 = 'trace': the coat's own screen-space / ray-traced reflection (`ScreenSpaceReflectionsPass.clearcoatTrace`,
-   *     `coatRadiance` / `coatConfidence`), and where it did not answer, 'base';
-   * 4 = 'traceProbe': the same, and where it did not answer, three's coat term.
+   * 2 = 'base': the base layer's composited radiance (`specular`), at the base roughness and normal.
    * Returned as `clearcoatReflection`. Without the target (or the estimate path) it does nothing.
    */
   clearcoatReflection?: N;
@@ -387,12 +384,7 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     const c = coatLookup();
     const inner = (): N => {
       const Pcc: N = c.probe.toVar();
-      // 3 / 4 (W132 step 2, D6161): the coat's own trace (ssr.clearcoatTrace) where it answered, else base / the coat probe
-      const traced: N = texture(ssr.coatRadiance, at).rgb;
-      const tracedConfidence: N = float(texture(ssr.coatConfidence, at).x).clamp(0, 1);
-      const tracedFallback: N = mode.greaterThan(3.5).select(Pcc, S);
-      const replacement: N = mode.greaterThan(2.5).select(traced.add(tracedConfidence.oneMinus().mul(tracedFallback)),
-        mode.greaterThan(1.5).select(S, Pcc.add(D).max(0)));
+      const replacement: N = mode.greaterThan(1.5).select(S, Pcc.add(D).max(0));
       return c.w.mul(replacement.sub(Pcc));
     };
     return mode.greaterThan(0.5).and(c.cc.greaterThan(0)).select(inner(), vec3(0));

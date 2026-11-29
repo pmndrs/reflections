@@ -18,8 +18,8 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import {
-  createClearcoatFrame, createHalfResolutionFrame, createScreenSpaceReflections, createTracedReflections, raytracerHitShading, halfResolutionSize, isReflectionsPresetName, PassTimer, REFLECTION_PRESET_NAMES, reflectionsPreset, screenSpaceInputsFromFrame,
-  type ClearcoatFrame, type FrameInputs, type ReflectionResolution, type ReflectionsPresetName, type HalfResolutionFrame, type HitLights, type ScreenSpaceReflections as CoreTracer,
+  createHalfResolutionFrame, createScreenSpaceReflections, createTracedReflections, raytracerHitShading, halfResolutionSize, isReflectionsPresetName, PassTimer, REFLECTION_PRESET_NAMES, reflectionsPreset, screenSpaceInputsFromFrame,
+  type FrameInputs, type ReflectionResolution, type ReflectionsPresetName, type HalfResolutionFrame, type HitLights, type ScreenSpaceReflections as CoreTracer,
   type ScreenSpaceReflectionsSettings, type RaytracerHitShading, type ScreenSpaceVariant, type TraceProvider, type TracedReflections,
   type TracedReflectionsSettings, type TracedReflectionsStats,
 } from '@pmndrs/reflections-core';
@@ -183,22 +183,6 @@ export class ScreenSpaceReflectionsPass {
   /** Trace rays for the misses (only does something with `options.trace`). */
   rayTracing: boolean;
   /**
-   * W132 (T31, D6161): trace the clear coat's own lobe too: a second screen-space tracer (and, with `rayTracing`, a second
-   * ray-traced pass over its misses) on a frame whose normal / roughness are the coat's (core `createClearcoatFrame`),
-   * coats up to {@link clearcoatMaxRoughness} only, hits coloured as the frame shows them (`hitShading: 'off'`). Writes
-   * {@link coatRadiance} / {@link coatConfidence}; the composite reads them with `clearcoatReflection` 3 ('trace').
-   * Needs the G-buffer's `clearcoat` target; full resolution only. Default false.
-   */
-  clearcoatTrace = false;
-  /** W132: the coat trace's perceptual roughness cut-off (rougher coats get no coat ray). Default 0.2. */
-  clearcoatMaxRoughness = 0.2;
-  /** W132: the coat trace's radiance (rgba16float, confidence x hit, w ray length); 0 where no coat ray ran. */
-  readonly coatRadiance: THREE.StorageTexture;
-  /** W132: the coat trace's confidence (r32float). */
-  readonly coatConfidence: THREE.StorageTexture;
-  /** W132: the coat trace's hit distance (r32float, 0 = none). */
-  readonly coatHitDistance: THREE.StorageTexture;
-  /**
    * Ray-traced pass settings, read every frame (core `TracedReflectionsSettings`; its defaults apply, e.g. lobe
    * occlusion at traced hits, `hitLobeOcclusionRays` 2, on since W117: set 0 to turn it off).
    */
@@ -262,12 +246,6 @@ export class ScreenSpaceReflectionsPass {
   private halfTimerDone: (() => void) | undefined;
   private lastTraceFrame: FrameInputs | null = null;
   private latchedMode: 'full' | 'half' = 'full';
-  /** W132: the coat trace's frame builder, tracer and traced pass (made on the first coat frame). */
-  private coatFrame: ClearcoatFrame | null = null;
-  private coatCore: CoreTracer | null = null;
-  private coatRt: TracedReflections | null = null;
-  private coatRan = false;
-  private coatShading: unknown = null;
 
   constructor(renderer: THREE.WebGPURenderer, options: ScreenSpaceReflectionsPassOptions = {}) {
     this.renderer = renderer;
@@ -288,9 +266,6 @@ export class ScreenSpaceReflectionsPass {
     this.hitDistance = make('ssr hit distance', w, h, THREE.FloatType, THREE.RedFormat);
     this.confidence = make('ssr confidence', w, h, THREE.FloatType, THREE.RedFormat);
     this.source = make('ssr rt source', w, h, THREE.FloatType, THREE.RedFormat);
-    this.coatRadiance = make('ssr coat radiance', w, h, THREE.HalfFloatType, THREE.RGBAFormat);
-    this.coatConfidence = make('ssr coat confidence', w, h, THREE.FloatType, THREE.RedFormat);
-    this.coatHitDistance = make('ssr coat hit distance', w, h, THREE.FloatType, THREE.RedFormat);
     this.rayTracing = !!options.trace;
     this.traceSettings = { ...options.trace?.settings };
   }
@@ -443,8 +418,6 @@ export class ScreenSpaceReflectionsPass {
       cmd.beginRenderPass({ colorAttachments: [{ view: this.gpu(this.source).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
       this.sourceDirty = false;
     }
-    // W132 (T31, D6161): the clear coat's own lobe, before the history copy below (its hits read last frame's too)
-    this.traceCoat(cmd, frame, half, useHistory ? history : undefined, hitShadingBindGroup, tracing);
     // after the traced pass read it: this frame's lit image becomes next frame's history
     if (source && !this.historySource) cmd.copyTextureToTexture({ texture: source }, { texture: history! }, size);
     // next frame's history: the lit copy above, or the app texture drawn after this frame
@@ -459,63 +432,6 @@ export class ScreenSpaceReflectionsPass {
     this.uniforms.cameraWorld.value.copy(cam.matrixWorld);
     this.uniforms.cameraPosition.value.setFromMatrixPosition(cam.matrixWorld);
     this.uniforms.viewProjection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-  }
-
-  /**
-   * W132 (T31, D6161): a second tracer on the coat's frame (core `createClearcoatFrame`): coat normal, coat roughness
-   * where the coat is at most `clearcoatMaxRoughness`, roughness 1 elsewhere (no ray). The hits take the frame's colour
-   * as it is (`hitShading: 'off'`: the re-shade would read the coat frame's roughness at the hit). The other settings
-   * are the main tracer's, minus what needs per-tracer history (hit source, recursion, variance, sample direction,
-   * back faces).
-   */
-  private traceCoat(cmd: GPUCommandEncoder, frame: FrameInputs, half: boolean, history: GPUTexture | undefined, hitShadingBindGroup: GPUBindGroup, tracing: boolean) {
-    const want = this.clearcoatTrace && !half && !!frame.textures.clearcoat;
-    if (!want) {
-      if (this.coatRan) {
-        for (const t of [this.coatRadiance, this.coatConfidence, this.coatHitDistance]) cmd.beginRenderPass({ colorAttachments: [{ view: this.gpu(t).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
-        this.coatRan = false;
-      }
-      return;
-    }
-    const device = this.device;
-    const { width: w, height: h } = frame;
-    const c = this.coatCore;
-    const same = c && c.width === w && c.height === h && c.depthInverted === frame.conventions.depthInverted
-      && c.outputs.radiance === this.gpu(this.coatRadiance) && c.outputs.confidence === this.gpu(this.coatConfidence) && c.outputs.hitDistance === this.gpu(this.coatHitDistance)
-      && (c.outputs.missList !== undefined) === !!this.rt && this.coatShading === this.hitShading!.shading;
-    if (!same) {
-      c?.destroy(); this.coatRt?.destroy(); this.coatRt = null;
-      for (const t of [this.coatRadiance, this.coatConfidence, this.coatHitDistance]) (t as unknown as { setSize(w: number, h: number): void }).setSize(w, h);
-      const sub = (this.options.subgroups ?? true) && device.features.has('subgroups' as GPUFeatureName);
-      this.coatCore = createScreenSpaceReflections(device, {
-        width: w, height: h, depthInverted: frame.conventions.depthInverted, variant: sub ? 'subgroups' : 'workgroup',
-        missList: !!this.rt, timestamps: false, hitSpecularShading: this.hitShading!.shading,
-        outputs: { radiance: this.gpu(this.coatRadiance), confidence: this.gpu(this.coatConfidence), hitDistance: this.gpu(this.coatHitDistance) },
-      });
-      if (this.rt && this.traceOptions) {
-        try {
-          this.coatRt = createTracedReflections(device, { width: w, height: h, provider: this.traceOptions.provider, hitShading: this.rtShade ?? this.hitShading!.shading, timestamps: false });
-        } catch { this.coatRt = null; }
-      }
-    }
-    this.coatShading = this.hitShading!.shading;
-    this.coatFrame ??= createClearcoatFrame(device);
-    const coatFrame = this.coatFrame.build(cmd, frame, { maxRoughness: this.clearcoatMaxRoughness })!;
-    const core = this.coatCore!;
-    const inputs = screenSpaceInputsFromFrame(coatFrame, core, { history, hitShadingBindGroup });
-    const rt = tracing && this.coatRt ? this.coatRt : null;
-    core.dispatch(cmd, inputs, {
-      frameIndex: frame.frameIndex, ...this.settings, hitColor: history ? 'history' : 'current', fallbackColor: [0, 0, 0],
-      hitShading: 'off', hitRecursion: 0, hitLobeFilterMixed: 1, backFaceDepth: false, temporalVarianceGuidedTracing: false,
-      missesTraced: !!rt, tracedMissRate: 'full',
-    });
-    if (rt) {
-      rt.dispatch(cmd, { tracer: core, inputs, hitShadingBindGroup: this.rtShade?.bindGroup ?? hitShadingBindGroup }, {
-        ...this.traceSettings, hitColor: history ? 'history' : 'current', hitShading: 'off', hitLobeFilterMixed: 1,
-        roughnessThreshold: this.settings.roughnessThreshold, fallbackColor: [0, 0, 0], tracedMissRate: 'full',
-      });
-    }
-    this.coatRan = true;
   }
 
   /** Forget last frame's colour (camera cut, scene switch); the next frame's hits use this frame's scene colour. */
@@ -701,8 +617,7 @@ export class ScreenSpaceReflectionsPass {
     this.half?.destroy();
     this.halfTimer?.destroy();
     this.blackEnvironment?.dispose();
-    this.coatCore?.destroy(); this.coatRt?.destroy(); this.coatFrame?.destroy();
-    for (const t of [this.radiance, this.hitDistance, this.confidence, this.source, this.coatRadiance, this.coatConfidence, this.coatHitDistance]) t.dispose();
+    for (const t of [this.radiance, this.hitDistance, this.confidence, this.source]) t.dispose();
     if (this.ownsGBuffer) this.gbuffer.dispose();
   }
 }

@@ -13,7 +13,6 @@ export const VIEWS = {
   offCoat: 'Reflections off, clear coat too (W132)',
   coat: "three's clear coat env term (W132)",
   coatDelta: 'Clear coat swap |change| (x4, W132)',
-  coatTrace: 'Clear coat trace: radiance x confidence (W132)',
   ibl: 'Probes / environment only',
   reflections: 'Reflection term only',
   source: 'Source per pixel',
@@ -79,7 +78,6 @@ export function buildDebugViews({ c, ssr, tone, T, roughnessThreshold, probesOn,
     // W132 (T31): both of three's environment terms out: the base layer's and the clear coat's own
     offCoat: T(c.geometry.select(c.lit.sub(c.weight.mul(c.probeSpecular)).sub(c.coatWeight.mul(c.coatProbe)).max(0), c.lit)),
     coat: onGeo(tone(c.coatWeight.mul(c.coatProbe))),
-    coatTrace: onGeo(tone(texture(ssr.coatRadiance, at).rgb)),
     coatDelta: (() => {
       const lum = (x: N): N => x.dot(vec3(0.2126, 0.7152, 0.0722));
       const d: N = lum(c.coatDelta), m: N = abs(d).mul(4);
