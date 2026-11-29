@@ -249,8 +249,8 @@ three r187's stock SSRNode, its TemporalReproject + RecurrentDenoise, and denois
 | Denoise flickerSuppression | `th.dn.flickerSuppression` | RecurrentDenoiseNode.flickerSuppression | 1; the example's | 0 .. 2 | live | three's recurrent denoiser weight (edge-stopping phi / filter radius / blend). |  | three-denoise |
 | Denoise adaptiveTrust | `th.dn.adaptiveTrust` | RecurrentDenoiseNode.adaptiveTrust | 1; the example's | 0 .. 2 | live | three's recurrent denoiser weight (edge-stopping phi / filter radius / blend). |  | three-denoise |
 | Denoise smooth disocclusions | `th.dn.smoothDisocclusions` | RecurrentDenoiseNode.smoothDisocclusions | on; the example's | on / off | live | Blurs freshly disoccluded px harder. |  | three-denoise |
-| FFX temporal stability (three side) | `th.ffx.tsf` | ffxReflections(..., { denoiser: { temporalStabilityFactor } }) | 0.7 | 0 .. 1 | rebuild | As ours', on three's SSR + FFX. |  | three-ffx |
-| FFX roughness gate (three side) | `th.ffx.roughnessThreshold` | ffxReflections(..., { denoiser: { roughnessThreshold } }) | 1 | 0 .. 1 | rebuild | As ours' (alpha); ffxReflections denoises every px by default. |  | three-ffx |
+| Denoiser temporal stability (three side) | `th.ffx.tsf` | ffxReflections(..., { denoiser: { temporalStabilityFactor } }) | 0.7 | 0 .. 1 | rebuild | As ours', on three's SSR + FFX. |  | three-ffx |
+| Denoiser roughness gate (three side) | `th.ffx.roughnessThreshold` | ffxReflections(..., { denoiser: { roughnessThreshold } }) | 1 | 0 .. 1 | rebuild | As ours' (alpha); ffxReflections denoises every px by default. |  | three-ffx |
 
 ## Path tracer (reference)
 
