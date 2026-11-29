@@ -1689,6 +1689,9 @@ async function rtDeformChecks(pages) {
     const cost = await p.T('window.__p.refitTime(30)');
     console.log(`  rt deforming (${bvh.builder}) refit() CPU: median ${cost.refitMs.toFixed(2)} ms (min ${cost.refitMinMs.toFixed(2)}), of which provider.setMeshPoses ${cost.poseMs.toFixed(2)} ms; scene copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}; ${cost.lastPose?.meshes} meshes, ${cost.lastPose?.triangles} tris`);
     check(`rt deforming (${bvh.builder}): a pose without moved matrices patches the scene copy in place`, cost.copy === 'patched', `copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}`);
+    // W123 (T72): Reflections refits every frame (autoRefit); with nothing moved a refit poses no mesh and rebuilds nothing
+    const still = await p.T('window.__p.refitStill()');
+    check(`rt deforming (${bvh.builder}): refit() with no pose or matrix change poses nothing (W123 pose keys)`, still?.posed === 0 && still.moved === false && still.copy === null, JSON.stringify(still));
     await p.T('window.__p.step(3)');
     const st = await p.T('window.__p.stats()');
     const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
@@ -4168,6 +4171,49 @@ async function quickstartAAChecks(pages) {
   check('examples/quickstart antialias off: no upscaler', k.aa === null, JSON.stringify(k.aa));
 }
 
+/**
+ * W123 (T72): `Reflections` `autoRefit` (default on). examples/quickstart `?rt=1&move=1` (the knot slides 1.6 m, the gold ball
+ * bounces): render() refits when a matrix moved and does nothing when none did; and the image at time T matches the same page with
+ * its BVH built from scratch at T far better than a page that never refits (`refit=0`: the knot's traced reflection stays at t = 0).
+ */
+async function quickstartRefitChecks(pages) {
+  const T = 5.236; // the knot's farthest point
+  console.log('examples/quickstart rt + move (autoRefit):');
+  const before = results.logs.length;
+  const shotAt = async (url, setT) => {
+    const p = await openPage(`http://127.0.0.1:${PORT}${url}`);
+    pages.push(p);
+    await p.T('window.__p.stop()');
+    if (setT !== undefined) await p.T(`window.__p.setTime(${setT})`);
+    return { p, png: await p.T('window.__p.shot(60)') };
+  };
+  const a = await shotAt('/quickstart/?manual&rt=1&move=1', 0);
+  await a.p.T(`window.__p.setTime(${T})`);
+  await a.p.T('window.__p.shot(1)');
+  const moved = await a.p.T('window.__p.info().refit');
+  await a.p.T('window.__p.shot(1)');
+  const still = await a.p.T('window.__p.info().refit');
+  check('examples/quickstart autoRefit: render() refits after the meshes moved (top level rebuilt), and is a no-op the next frame',
+    moved?.moved === true && moved.copy === 'rebuilt' && still?.moved === false && still.copy === null && still.posed === 0,
+    `moved: ${JSON.stringify(moved)}; still: ${JSON.stringify(still)}`);
+  const A = await a.p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-refit-auto.png', A);
+  const B = (await shotAt('/quickstart/?manual&rt=1&move=1&refit=0', T)).png;
+  savePng('examples-quickstart-refit-off.png', B);
+  // the reference: the same page (same probe), its BVH built from scratch at T
+  await a.p.T('window.__p.rebuildTrace()');
+  const C = await a.p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-refit-built-at-t.png', C);
+  const ac = await a.p.T(`(${DROP_IN_DIFF})(${JSON.stringify(A)}, ${JSON.stringify(C)})`);
+  const bc = await a.p.T(`(${DROP_IN_DIFF})(${JSON.stringify(B)}, ${JSON.stringify(C)})`);
+  const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+  check('examples/quickstart autoRefit: the moved scene matches one built at that pose; without refit it does not (stale traced knot)',
+    errs.length === 0 && ac.regionMean < bc.regionMean / 3 && bc.regionOver > 0.001,
+    `|auto - built at T| ${ac.regionMean.toFixed(3)} / 255 (${(ac.regionOver * 100).toFixed(2)} % px over 12); |refit=0 - built at T| ${bc.regionMean.toFixed(3)} / 255 (${(bc.regionOver * 100).toFixed(2)} % px over 12)${errs.length ? '; ' + errs[0] : ''}`);
+  const cost = await a.p.T('(() => { const r = window.__p.reflections; const ms = []; for (let i = 0; i < 200; i++) { r.trace.refit(); ms.push(r.trace.lastRefit.ms); } ms.sort((x, y) => x - y); return { median: ms[100], p90: ms[180] }; })()');
+  console.log(`  (info) refit() on the still quickstart scene (5 meshes): median ${cost.median.toFixed(4)} ms, p90 ${cost.p90.toFixed(4)} ms CPU`);
+}
+
 async function dropInChecks(pages, name, url, { frames = 30, maxFlicker = 0.5 } = {}) {
   console.log(`${name}:`);
   const slug = name.replace(/[^a-z0-9]+/gi, '-');
@@ -4606,6 +4652,7 @@ async function main() {
       await dropInChecks(pages, 'examples/quickstart probes only', '/quickstart/probes.html?manual');
       await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier, no anti-aliasing in the quick start (backlog)
       await quickstartAAChecks(pages); // W123 (T72): the drop-in's antialias option
+      await quickstartRefitChecks(pages); // W123 (T72): the drop-in refits the BVH to moving meshes (autoRefit)
       // W89 (D5450 / D5451): ray tracing on a renderer built without reflectionsRequiredLimits (WebGPU's default 8 storage buffers per
       // stage). The default provider (packed scene copy) fits: RT runs. A provider that binds one more (split) does not: RT turns
       // itself off with one console warning, SSR + probes go on (no validation error, no black frame).

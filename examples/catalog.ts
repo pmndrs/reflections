@@ -439,22 +439,22 @@ export const EXAMPLES: readonly ExampleEntry[] = [
     slug: 'rt/animated',
     path: 'features/rt/animated/',
     title: 'Ray tracing moving meshes',
-    summary: '`reflections.trace.refit()` each frame keeps the ray-traced reflections of moving meshes where the meshes are.',
+    summary: 'The BVH follows moving meshes (`trace.refit()`, which `reflections.render()` calls each frame), so their ray-traced reflections stay where the meshes are.',
     description:
       'A knot slides and turns and a ball bounces over a mirror floor. Screen space reflects what the camera sees of them. The rest (their undersides, and parts ' +
       'that are hidden or off screen) comes from rays traced against the BVH that `Reflections.create(..., { rayTracing: true })` builds once, from the meshes as they are at load. ' +
-      'Each frame the page moves the meshes, calls `scene.updateMatrixWorld()`, then calls `reflections.trace.refit()`, which copies every traced mesh\'s world matrix ' +
-      'into the BVH. **Refit covers rigid motion** (position, rotation, scale and instanced matrices), not changed geometry: skinned or morphing meshes and edited ' +
-      'vertices need a new build. The moving meshes are kept out of the probe (`userData.reflectionProbeExclude`), or it would hold their first pose.',
+      'Each frame the page moves the meshes and `reflections.render()` refits the BVH (`autoRefit`, on by default): `trace.refit()` copies every traced mesh\'s world matrix ' +
+      'into it when one moved and re-poses skinned and morphed meshes when their bones or morph weights moved; a still scene costs one matrix compare. ' +
+      '**Edited vertices** still need a new build. The moving meshes are kept out of the probe (`userData.reflectionProbeExclude`), or it would hold their first pose.',
     brief: {
       kind: 'feature',
-      shows: 'Why moving meshes need `trace.refit()` each frame. Without it, rays still hit them where they stood at load, so their reflections lag or ghost.',
+      shows: 'Why the BVH is refitted each frame. Without it (`autoRefit: false`), rays still hit the meshes where they stood at load, so their reflections lag or ghost.',
       tryThis: [
         'Untick Refit: the traced part of the knot\'s and the ball\'s reflections stays where they started',
         'Turn on Show traced pixels: those are the pixels a stale BVH gets wrong',
         'Untick Animate to hold a pose and compare',
       ],
-      compare: 'Untick Refit. The BVH then keeps the pose it was built with, and the reflections go stale.',
+      compare: 'Untick Refit (`reflections.autoRefit = false`). The BVH then keeps the pose it was built with, and the reflections go stale.',
     },
     category: 'features',
     status: 'experimental',

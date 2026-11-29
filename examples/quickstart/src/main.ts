@@ -7,7 +7,9 @@
 //
 // Needs: three >= 0.187 and a browser with WebGPU. `?rt=1` adds the ray-traced fallback (`@pmndrs/raytracer`),
 // `?denoise=0` turns the denoiser off, `?preset=performance`. W123 (T72), one URL key per drop-in option:
-// `?aa=upscaler|auto|off` the temporal anti-aliasing (`antialias`, @pmndrs/upscaler) and `&ratio=1.5` to render below the display size.
+// `?aa=upscaler|auto|off` the temporal anti-aliasing (`antialias`, @pmndrs/upscaler) and `&ratio=1.5` to render below the display size;
+// `?move=1` animates the knot and the gold ball (with `?rt=1` the BVH follows them: `autoRefit`, `&refit=0` turns it off;
+// `&t0=<s>` starts the animation at that time).
 // Checks only (W89, D5451; W91, D5480): `?limits=default` builds a plain `new WebGPURenderer()` instead of `createReflectionsRenderer`,
 // with WebGPU's default limits (8 storage buffers per stage, 32 colour attachment bytes per sample: the G-buffer renders three's lit
 // image in a second pass, with one warning); `&rtPacking=split` attaches a provider that binds one storage buffer more than 8 with
@@ -40,7 +42,20 @@ async function main() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 
   // 2. Your scene and camera, as always.
-  const { scene, camera } = createScene(renderer);
+  const { scene, camera, objects: [gold, , knot] } = createScene(renderer);
+  // (?move=1) your animation: the knot slides and turns, the gold ball bounces
+  const move = q.get('move') === '1';
+  let time = Number(q.get('t0') ?? 0);
+  const pose = (t: number) => {
+    knot.position.x = 1.9 - 1.6 * (0.5 - 0.5 * Math.cos(0.6 * t));
+    knot.rotation.y = 0.7 * t;
+    gold.position.y = 0.7 + 0.5 * Math.abs(Math.sin(1.3 * t));
+  };
+  if (move) {
+    pose(time);
+    // a probe baked once would hold their first pose: keep them out of it (the screen and the rays see them)
+    knot.userData.reflectionProbeExclude = gold.userData.reflectionProbeExclude = true;
+  }
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 0.6, 0.3);
   controls.enableDamping = true;
@@ -55,10 +70,12 @@ async function main() {
     rayTracing: q.get('rt') === '1', // rays for what neither the screen nor the probe has (needs @pmndrs/raytracer)
     denoiser: Ffx && ((device, { roughnessThreshold }) => new Ffx(device, { roughnessThreshold: roughnessThreshold ** 2 })),
     antialias, // temporal AA after the composite (needs @pmndrs/upscaler)
+    autoRefit: q.get('refit') !== '0', // the BVH follows moving / animated meshes (default true)
   });
 
   // (checks only) a provider whose scene copy is bound split: 9 storage buffers with probe hit shading
   if (q.get('rt') === '1' && q.get('rtPacking') === 'split') {
+    reflections.autoRefit = false; // the built-in provider is replaced below
     reflections.trace?.provider.destroy();
     const built = await createRaytracerTraceProviderFromObjects(reflections.ssr.device, scene, { packing: 'split' });
     reflections.ssr.setTraceProvider(built.provider);
@@ -66,7 +83,11 @@ async function main() {
 
   // 4. The loop: reflections.render(camera) instead of renderer.render(scene, camera).
   let on = true;
+  const clock = new THREE.Timer();
+  let advance = move; // the loop advances the animation; the checks hold it (stop())
   const frame = () => {
+    clock.update();
+    if (advance) { time += Math.min(clock.getDelta(), 0.05); pose(time); }
     controls.update();
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); // a no-op unless the size changed
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
@@ -80,7 +101,8 @@ async function main() {
   const toggle = document.querySelector<HTMLInputElement>('#on')!;
   toggle.onchange = () => { on = toggle.checked; };
   status.textContent = `screen space${reflections.probes ? ' + probes' : ''}${reflections.trace ? ' + ray tracing' : ''}${reflections.hybrid.denoiser ? ' + denoiser' : ' (no denoiser: glossy reflections are noisy)'}`
-    + `${reflections.antialias ? ` + anti-aliasing (upscaler${reflections.antialias.ratio > 1 ? `, ratio ${reflections.antialias.ratio}` : ''})` : ''}; drag to orbit`;
+    + `${reflections.antialias ? ` + anti-aliasing (upscaler${reflections.antialias.ratio > 1 ? `, ratio ${reflections.antialias.ratio}` : ''})` : ''}`
+    + `${move && reflections.trace ? (reflections.autoRefit ? '; the BVH follows the moving meshes' : '; the BVH stays as built (refit=0)') : ''}; drag to orbit`;
 
   // (checks only) the flicker metrics (examples/shared/metrics, `pnpm check -- --only flicker` with FLICKER_SCENES=quick:...)
   const idle = () => reflections.ssr.device.queue.onSubmittedWorkDone();
@@ -105,7 +127,18 @@ async function main() {
     reflections,
     metrics,
     gpuErrors: [] as string[],
-    stop() { renderer.setAnimationLoop(null); },
+    stop() { renderer.setAnimationLoop(null); advance = false; },
+    /** (?move=1) the animation at time t (the next frame refits the BVH to it). */
+    setTime(t: number) { time = t; pose(t); },
+    /** (checks) a BVH built from scratch at the meshes' current pose, in place of the refitted one (autoRefit off). */
+    async rebuildTrace() {
+      reflections.autoRefit = false;
+      const meshes: THREE.Object3D[] = [];
+      scene.updateMatrixWorld(true);
+      scene.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && o.userData.noTrace !== true) meshes.push(o); });
+      const built = await createRaytracerTraceProviderFromObjects(reflections.ssr.device, meshes);
+      reflections.ssr.setTraceProvider(built.provider);
+    },
     setOn(v: boolean) { on = v; toggle.checked = v; },
     /** Render n frames (denoiser history), then the PNG data URL of the canvas. */
     async shot(n = 1) { for (let i = 0; i < n; i++) frame(); return canvas.toDataURL('image/png'); },
@@ -119,6 +152,7 @@ async function main() {
       denoiser: !!reflections.hybrid.denoiser, probes: !!reflections.probes, rt: !!reflections.trace, baked: reflections.probes?.bakedProbes.length ?? 0,
       storageBuffersPerStage: reflections.ssr.device.limits.maxStorageBuffersPerShaderStage, traced: !!reflections.ssr.traced, traceError: reflections.ssr.traceError,
       colorBytesPerSample: reflections.ssr.device.limits.maxColorAttachmentBytesPerSample, litPass: reflections.ssr.gbuffer.litPass, exactSpecular: reflections.ssr.gbuffer.specular,
+      refit: reflections.trace?.lastRefit ?? null, autoRefit: reflections.autoRefit, time,
       aa: reflections.antialias ? { ratio: reflections.antialias.ratio, render: [reflections.antialias.renderWidth, reflections.antialias.renderHeight], display: [reflections.antialias.displayWidth, reflections.antialias.displayHeight], gbuffer: [reflections.ssr.gbuffer.width, reflections.ssr.gbuffer.height] } : null,
     }),
   };

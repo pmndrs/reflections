@@ -19,7 +19,7 @@ import { installCubeArraySupport } from './compat/cubeArray';
 import { ScreenSpaceReflectionsPass, type ScreenSpaceReflectionsPassSettings } from './sssr/ScreenSpaceReflectionsPass';
 import type { FrameGBufferOptions } from './frame/FrameGBuffer';
 import { HybridReflections } from './sssr/HybridReflections';
-import { createRaytracerTraceProviderFromObjects } from './trace/RaytracerTraceProvider';
+import { createRaytracerTraceProviderFromObjects, type ThreeRaytracerTraceProvider } from './trace/RaytracerTraceProvider';
 import { applySpecularAA, type SpecularAAMode, type SpecularAAOptions } from './frame/specularAA';
 import { ReflectionsUpscaler, upscalerRenderSize, type ReflectionsUpscalerOptions } from './aa/ReflectionsUpscaler';
 
@@ -49,13 +49,21 @@ export interface ReflectionsOptions {
   probeResolution?: number;
   /**
    * Ray-traced fallback for rays the screen cannot answer, through `@pmndrs/raytracer` and `@pmndrs/bvh` (optional peers: install both).
-   * `true`: every visible mesh of the scene, a BVH built once at `create()` (static meshes; for moving
-   * ones, and skinned or morphed ones (W120), call `reflections.trace.refit()` each frame after `scene.updateMatrixWorld()`).
+   * `true`: every visible mesh of the scene, a BVH built once at `create()` from the meshes there then; moving, skinned
+   * and morphed ones are followed each frame (`autoRefit`); meshes added later need a new `Reflections`.
    * An array: only these objects. Default false.
    * Ray tracing degrades, with one console warning, to screen space + probes when it can't run: the package isn't
    * installed, or the device has too few storage buffers per shader stage for the traced pass (W89, D5451).
    */
   rayTracing?: boolean | THREE.Object3D[];
+  /**
+   * W123 (T72): with `rayTracing`, keep the BVH where the meshes are: each `render()` updates the scene's world matrices and
+   * calls `trace.refit()`, which rebuilds the top level only when a world matrix changed and re-poses a skinned / morphed
+   * mesh only when its bones or morph influences moved (W120's refit; a still scene costs one matrix compare per mesh).
+   * `false`: the BVH keeps the pose it was built in until you call `reflections.trace.refit()` yourself. Default true.
+   * Also a field (`reflections.autoRefit`) to switch at run time.
+   */
+  autoRefit?: boolean;
   /**
    * A temporal reflection denoiser, e.g. `(device, { roughnessThreshold }) => new FfxReflectionDenoiser(device,
    * { roughnessThreshold: roughnessThreshold ** 2 })` from `denoiser/ffx` (FFX compares alpha, perceptual
@@ -120,10 +128,12 @@ export class Reflections {
   readonly pipeline: THREE.RenderPipeline;
   /** The probe set in use (null with `probes: false`). */
   readonly probes: ReflectionProbes | null;
-  /** The ray-traced fallback's provider and `refit()` (null without `rayTracing`). */
-  readonly trace: { provider: { destroy(): void }; refit(): void } | null;
+  /** The ray-traced fallback's provider, `refit()` and what the last refit did (null without `rayTracing`). */
+  readonly trace: { provider: { destroy(): void }; refit(): void; readonly lastRefit: ThreeRaytracerTraceProvider['lastRefit'] } | null;
   /** W123: the temporal anti-aliasing after the composite (null with `antialias: 'off'` or without @pmndrs/upscaler). */
   readonly antialias: ReflectionsUpscaler | null;
+  /** W123: refit the BVH to the meshes' current matrices and poses in each `render()` (option `autoRefit`, default true). */
+  autoRefit = true;
   private readonly ownsProbes: boolean;
   private readonly probeResolution: number;
   private readonly bounds: THREE.Box3 | null;
@@ -191,7 +201,7 @@ export class Reflections {
       try {
         const built = await createRaytracerTraceProviderFromObjects(device, meshes);
         ssr.setTraceProvider(built.provider);
-        trace = { provider: built.provider as { destroy(): void }, refit: built.refit };
+        trace = built;
       } catch (e) {
         // W89 (D5451): no ray tracing (the optional peer is missing or failed to build); SSR + probes go on
         console.warn('Reflections: ray tracing is off (@pmndrs/raytracer / @pmndrs/bvh could not be loaded or built; install both for rayTracing). Screen-space reflections and probes continue.', e);
@@ -201,6 +211,7 @@ export class Reflections {
     const hybrid = new HybridReflections(ssr, { denoiser, preset });
     const antialias = aaModule ? await ReflectionsUpscaler.create(renderer, ssr.gbuffer, aaModule, aaOptions!) : null;
     const self = new Reflections(renderer, scene, ssr, hybrid, new THREE.RenderPipeline(renderer), probes, ownsProbes, probeResolution, bounds, trace, antialias);
+    self.autoRefit = options.autoRefit ?? true;
     if (ownsProbes) self.bake();
     else if (probes) scene.environmentNode = reflectionProbes(probes) as never;
     self.rebuild();
@@ -268,6 +279,11 @@ export class Reflections {
    * with `antialias` on, the upscaler's jitter is used and these are ignored.
    */
   render(camera: THREE.Camera, options: { jitter?: readonly [number, number]; projection?: ArrayLike<number> } = {}) {
+    // W123 (T72): the BVH follows moved / animated meshes (a no-op when nothing moved)
+    if (this.trace && this.autoRefit) {
+      if (this.scene.matrixWorldAutoUpdate) this.scene.updateMatrixWorld();
+      this.trace.refit();
+    }
     const aa = this.antialias;
     if (!aa) {
       this.ssr.render(this.scene, camera, options);
