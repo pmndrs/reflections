@@ -929,6 +929,26 @@ async function seamChecks(p, sweep = args.includes('--seam')) {
 }
 
 /**
+ * W122 (T26, D5960; T25, D5961): with `bake({ bounceLookup: true })` the page's first bake (no probe node yet) gets its
+ * second bounce: mirrorWall r 0.3's seam step equals a re-bake with the node installed (bounces 2), far below the
+ * one-bounce step (27.6 / 255 on main). The same page runs `?missEnv=0.1` (the composite's PMREM branch compiled in).
+ */
+async function bounceLookupChecks(pages) {
+  const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&denoise=1&bounceLookup=1&missEnv=0.1`);
+  pages.push(p);
+  const r = await p.T(`(async () => { const P = window.__p; await P.load('mirrorWall'); P.stop(); P.setFloorRoughness(0.3);
+    const first = await P.seamStats({ rmin: 0.05, rmax: 0.45 });
+    await P.rebake({ bounces: 2 });
+    const rebake = await P.seamStats({ rmin: 0.05, rmax: 0.45 });
+    await P.rebake({ bounces: 1 });
+    const one = await P.seamStats({ rmin: 0.05, rmax: 0.45 });
+    return { first: first.step, rebake: rebake.step, one: one.step, errors: P.gpuErrors.length }; })()`);
+  console.log(`  bounceLookup mirrorWall r 0.3 seam step: first bake ${r.first.toFixed(2)}, re-bake bounces 2 ${r.rebake.toFixed(2)}, bounces 1 ${r.one.toFixed(2)} / 255`);
+  check('probes bounceLookup (W122, D5960): a first bake gets its second bounce (seam step = a re-bake with the node, below one bounce)',
+    Math.abs(r.first - r.rebake) < 1 && r.first < r.one - 10 && r.errors === 0, `first ${r.first.toFixed(2)}, re-bake ${r.rebake.toFixed(2)}, one bounce ${r.one.toFixed(2)}; ${r.errors} GPU errors (missEnv 0.1 on)`);
+}
+
+/**
  * W12: mean sRGB (0-255) of `final` and `noSSR` over the probe / environment fallback px (source
  * view orange or magenta) in the box around mirrorWall 'low''s sphere reflection, and of `final` on
  * a patch of the wall above. Boxes in fractions of the frame.
@@ -4735,6 +4755,7 @@ async function main() {
       const sp = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&denoise=1`);
       pages.push(sp);
       if (!args.includes('--seam-pt-only')) await seamChecks(sp, true);
+      if (!args.includes('--seam-pt-only')) await bounceLookupChecks(pages); // W122 (T26, T25)
       if (args.includes('--seam-pt') || args.includes('--seam-pt-only')) {
         // vs the path-traced reference (examples/showcase/compare.html Measure, W21/W23): MAD / bias of
         // 'probes only' and 'ours denoised' over the glossy px, Lagarde's options off (?seam=0), each alone, both

@@ -192,7 +192,29 @@ export interface BakeOptions {
    * full one (the slice's second pass sees the other probes' last bake): slice with 1.
    */
   bounces?: number;
+  /**
+   * How the bounce passes (see {@link bounces}) look the first pass's probes up when `scene.environmentNode`
+   * is null (W122, T26, D5960). The probe node needs a baked set, so a first bake always runs without it, and
+   * apps clear it before a re-bake (examples, `Reflections.bake()`); with nothing to look the probes up, the
+   * extra passes see three's PMREM of `scene.environment` again and repeat the first: `bounces` does nothing
+   * there. `true`: the bounce passes install `reflectionProbes( this )` as `scene.environmentNode` and put null
+   * back after (the materials compile once more for it, on the first bake). `false` (default): the bake leaves
+   * `scene.environmentNode` alone. An environment node you installed yourself is always left alone (a re-bake
+   * with your probe node installed gets the bounces either way). Off by default: it narrows the SSR-to-probe step
+   * on mirrorWall's r 0.3 floor 27.6 -> 6.9 / 255 and Sponza's frame error vs the path tracer 19.8 -> 15.5, but
+   * raises Sponza's orbit flicker 6.7 % (its glossy floor reads brighter); docs/DIVERGES.md D5960.
+   */
+  bounceLookup?: boolean;
 }
+
+/**
+ * The lookup node the bounce passes install (W122, {@link BakeOptions.bounceLookup}): `reflectionProbes( set )`,
+ * registered by ReflectionProbesNode.ts (which imports this module) so this one needs no import of it.
+ * @internal
+ */
+let bounceLookupNode: ((probes: ReflectionProbes) => THREE.Node) | null = null;
+/** @internal ReflectionProbesNode.ts registers `reflectionProbes` here (W122). */
+export function registerBounceLookup(create: (probes: ReflectionProbes) => THREE.Node) { bounceLookupNode = create; }
 
 /**
  * Defaults of {@link ReflectionProbes.distanceRoughness} / {@link ReflectionProbes.roughnessLerp} (W26,
@@ -326,6 +348,8 @@ export class ReflectionProbes extends THREE.Object3D {
   /** In a bounce pass (D25): lookups stay on during the captures, which go to {@link bounceScratch}. */
   private bouncePass = false;
   private bounceScratch: (GPUTexture | null)[] = [];
+  /** The lookup the bounce passes install when the scene has no environment node (W122, {@link BakeOptions.bounceLookup}). */
+  private bounceNode: THREE.Node | null = null;
 
   constructor() {
     super();
@@ -594,12 +618,17 @@ export class ReflectionProbes extends THREE.Object3D {
     const bounces = Math.max(1, Math.floor(options.bounces ?? DEFAULT_BOUNCES));
     if (!this.bouncePass && bounces > 1 && captured.length > 0) {
       this.bouncePass = true;
+      // W122 (T26, D5960), opt-in: with no environment node the bounce passes see three's PMREM again (a repeat of
+      // the first pass); `bounceLookup` looks this set up for them, and puts the scene back after
+      const install = options.bounceLookup === true && scene.environmentNode == null && bounceLookupNode !== null;
+      if (install) scene.environmentNode = (this.bounceNode ??= bounceLookupNode!(this)) as never;
       try {
         for (let pass = 1; pass < bounces; pass++) {
           this.bake(renderer, scene, { ...options, probes: captured, environment: environmentOption === false ? false : true, bounces: 1 });
         }
       } finally {
         this.bouncePass = false;
+        if (install) scene.environmentNode = null;
       }
     }
   }
@@ -658,6 +687,7 @@ export class ReflectionProbes extends THREE.Object3D {
     this.irradiance = null;
     for (const t of this.bounceScratch) t?.destroy();
     this.bounceScratch = [];
+    this.bounceNode = null;
     for (const t of this.renderTargets) t.dispose();
     this.renderTargets = [];
     for (const c of this.captures.values()) { c.cubeTarget.dispose(); c.prefilter?.dispose(); }

@@ -210,6 +210,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
       ...(params.has('probeRes') ? { resolution: Number(params.get('probeRes')) } : {}),
       ...(layout && layout.name !== 'shipped' ? { resolution: layout.resolution } : {}),
       ...(params.has('bounces') ? { bounces: Number(params.get('bounces')) } : {}), // default 2 (D4300)
+      // W122 (T26, D5960): ?bounceLookup=1 lets the bounce passes look the probes up on a first bake (default off)
+      ...(params.get('bounceLookup') === '1' ? { bounceLookup: true } : {}),
       near: kit.bake.near, far: kit.bake.far,
       // W55 experiment: ?carProbeCapture=noWheels leaves the wheels out of every capture (bake's exclude is set-wide)
       ...(params.get('carProbeCapture') === 'noWheels' ? { exclude: carWheels(kit) } : {}),
@@ -263,6 +265,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
 
   // display: the composite, tone-mapped (AgX + sRGB by default, ?tone=) as the showcase's 'final' view; 'probes' = SSR amount 0
   const ao = params.get('specOcc') === '1' ? new ScreenSpaceAO(ssr.gbuffer, camera) : null;
+  // W122 (T25, D5961): near-mirror misses from three's PMREM of the full environment below this roughness (compiled in when > 0)
+  if (params.has('h.missEnvRoughness')) hybrid.missEnvironmentRoughness.value = Number(params.get('h.missEnvRoughness'));
   Object.assign(hybrid.options, {
     probes: probesOn ? probes : null, environment: kit.scene.environment, environmentIntensity: kit.scene.environmentIntensity, ao: ao ? (u: N) => ao.sample(u) : null,
   });

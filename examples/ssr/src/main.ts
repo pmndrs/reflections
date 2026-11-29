@@ -247,7 +247,7 @@ async function main() {
   const hitSourceQ = q.has('hitSource') ? hitSourceFromQuery(q) : null;
   const denoiserExtra = hitSourceQ ? hitSourceDenoiserOptions(hitSourceQ) : {};
   let denoiser = denoiserAvailable ? createReflectionDenoiser(device, 0.447, q.has('timing'), denoiserExtra) : null;
-  const hybrid = new HybridReflections(ssr, { denoiser, ...(hitSourceQ ? { denoiserHitSource: hitSourceQ.hitSource } : {}), ...(presetName ? { preset: presetName } : {}) });
+  const hybrid = new HybridReflections(ssr, { denoiser, ...(hitSourceQ ? { denoiserHitSource: hitSourceQ.hitSource } : {}), ...(presetName ? { preset: presetName } : {}), ...(q.has('missEnv') ? { missEnvironmentRoughness: Number(q.get('missEnv')) } : {}) }); // W122 (T25): ?missEnv=<r>
   // FFX's options are constructor-only, so the denoiser follows the tracer's roughness threshold by
   // being rebuilt when it changes (D1402); checked once per frame, so a slider drag rebuilds at most per frame.
   let denoiserGate = 0.447;
@@ -498,6 +498,8 @@ async function main() {
   const bakeOptions = (extra: Partial<BakeOptions> = {}): BakeOptions => ({
     ...(q.has('probeRes') ? { resolution: Number(q.get('probeRes')) } : {}),
     ...(q.has('bounces') ? { bounces: Number(q.get('bounces')) } : {}),
+    // W122 (T26, D5960): ?bounceLookup=1 lets the bounce passes look the probes up on the first bake (default off: they repeat the first)
+    ...(q.get('bounceLookup') === '1' ? { bounceLookup: true } : {}),
     near: 0.05, far: 60, ...extra,
   });
 

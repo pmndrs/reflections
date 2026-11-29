@@ -1,0 +1,138 @@
+{
+ "date": "2026-11-29T13:17:27.047Z",
+ "label": "w122-t26-sponza",
+ "results": [
+  {
+   "config": "bounceLookup off",
+   "scene": "bench:sponza@hero",
+   "regions": {
+    "reflection": {
+     "px": 119966,
+     "drift": 0.2928,
+     "pct8": 0.0008,
+     "rest": 0.0101,
+     "orbitStd": 0.5382,
+     "d2": 4.7338,
+     "quad": -0.0037,
+     "quadRaw": 0.4644,
+     "speckle": 0.3753,
+     "drift2": 0.288,
+     "orbitStd2": 0.5386
+    },
+    "_pan": 6.6026
+   }
+  },
+  {
+   "config": "bounceLookup off",
+   "scene": "bench:carConcept@w50",
+   "regions": {
+    "reflection": {
+     "px": 458630,
+     "drift": 0.3998,
+     "pct8": 0.128,
+     "rest": 0.0079,
+     "orbitStd": 0.3824,
+     "d2": 0.3251,
+     "quad": 0.0493,
+     "quadRaw": 0.8955,
+     "speckle": 0.0563,
+     "drift2": 0.2648,
+     "orbitStd2": 0.3829
+    },
+    "wheel": {
+     "px": 9900,
+     "drift": 1.3191,
+     "pct8": 0.0202,
+     "rest": 0.0244,
+     "orbitStd": 1.9134,
+     "d2": 1.5512,
+     "quad": 0.2005,
+     "quadRaw": 1,
+     "speckle": 0,
+     "drift2": 1.2289,
+     "orbitStd2": 1.9611
+    },
+    "car": {
+     "px": 85400,
+     "drift": 0.676,
+     "pct8": 0.0117,
+     "rest": 0.0118,
+     "orbitStd": 0.7257,
+     "d2": 0.6291,
+     "quad": 0.1153,
+     "quadRaw": 0.9843,
+     "speckle": 0.0117,
+     "drift2": 0.5627,
+     "orbitStd2": 0.7328
+    },
+    "_pan": 0.6805
+   }
+  },
+  {
+   "config": "bounceLookup on",
+   "scene": "bench:sponza@hero",
+   "regions": {
+    "reflection": {
+     "px": 119966,
+     "drift": 0.2927,
+     "pct8": 0.0067,
+     "rest": 0.0103,
+     "orbitStd": 0.5741,
+     "d2": 4.9409,
+     "quad": -0.0005,
+     "quadRaw": 0.5374,
+     "speckle": 0.58,
+     "drift2": 0.2993,
+     "orbitStd2": 0.5746
+    },
+    "_pan": 7.2857
+   }
+  },
+  {
+   "config": "bounceLookup on",
+   "scene": "bench:carConcept@w50",
+   "regions": {
+    "reflection": {
+     "px": 458630,
+     "drift": 0.4023,
+     "pct8": 0.1439,
+     "rest": 0.0078,
+     "orbitStd": 0.3839,
+     "d2": 0.3255,
+     "quad": 0.0499,
+     "quadRaw": 0.9037,
+     "speckle": 0.0548,
+     "drift2": 0.266,
+     "orbitStd2": 0.3841
+    },
+    "wheel": {
+     "px": 9900,
+     "drift": 1.3216,
+     "pct8": 0.0202,
+     "rest": 0.0262,
+     "orbitStd": 1.92,
+     "d2": 1.5538,
+     "quad": 0.1982,
+     "quadRaw": 1,
+     "speckle": 0,
+     "drift2": 1.2293,
+     "orbitStd2": 1.9666
+    },
+    "car": {
+     "px": 85400,
+     "drift": 0.6804,
+     "pct8": 0.0105,
+     "rest": 0.0119,
+     "orbitStd": 0.7297,
+     "d2": 0.6317,
+     "quad": 0.1145,
+     "quadRaw": 0.9856,
+     "speckle": 0.0114,
+     "drift2": 0.5661,
+     "orbitStd2": 0.7375
+    },
+    "_pan": 0.6824
+   }
+  }
+ ]
+}

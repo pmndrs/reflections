@@ -403,6 +403,11 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'Lagarde\'s specular occlusion from screen-space AO on the probe / environment part (D66, D4510). Darkens probe-filled creases; traced misses skip it (D3551); grainy without a blur (backlog).',
     cost: '960x540 2.1 -> 2.3 ms wall per frame (D4510; GTAO included)',
   }),
+  num('h.missEnvRoughness', 'hybrid', 'Near-mirror misses: full environment', 0, 0.447, 0.01, 0, {
+    apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentRoughness.value (composite missEnvironmentRoughness; set before building the composites)',
+    tradeoff: 'W122 (T25, D5961): below this perceptual roughness (fading from half of it) a miss takes three\'s PMREM of scene.environment (max(256, width / 4) px faces, the unprojected reflection) instead of the probes (the set\'s resolution, box-projected). Sharper HDRI in near-mirror floors; loses what the probe holds besides the environment (the model, a room) on those px. 0 = off.',
+    cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0)',
+  }),
   num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
     appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',
     tradeoff: 'W118 (T32, D5880), with specOcc only: below this perceptual roughness Lagarde\'s term fades toward 1 on pixels no ray answered (RT off, capped). Lifts the dark rims where a near-mirror floor meets a lit object (0.447, the tracer\'s threshold); also lifts the floor under a car, where dark was right. 0 = off.',
@@ -459,6 +464,11 @@ export const SETTINGS: Setting[] = [
     cost: 'memory per probe ~1.0 / 4.2 / 16.8 MB at 128 / 256 / 512; bake 3 probes 2.0 -> 4.0 ms from 128 to 256 (D23)',
   }),
   num('bounces', 'probes', 'Bounces', 1, 4, 1, 2, { apply: 'rebuild', appliesTo: OURS, api: 'probes.bake(renderer, scene, { bounces })', tradeoff: 'D4300: captures that see other probes\' reflections; 1 halves the bake where no mirror faces another.', cost: 'bake mirrorWall 1 probe: 2.5-3.5 ms at 1, 3.6-4.9 at 2 (256 px, D4300)' }),
+  bool('bounceLookup', 'probes', 'Bounces on the first bake', false, {
+    apply: 'rebuild', appliesTo: OURS, api: 'probes.bake(renderer, scene, { bounceLookup: true })',
+    tradeoff: 'W122 (T26, D5960): a first bake (or a re-bake that clears scene.environmentNode) has no probe lookup, so its bounces repeat the first pass and `bounces` does nothing; on, the bounce passes look the probes up through a temporary reflectionProbes(probes). examples/ssr mirrorWall floor r 0.3: SSR-to-probe step 27.6 -> 6.9 / 255; Sponza vs the PT frame MAD 19.8 -> 15.5 (probes only 20.3 -> 9.7) but glossy 15.9 -> 20.9 and orbit flicker +6.7 %, so off (audit).',
+    cost: 'one more compile of the scene\'s materials on the first bake; the bounce pass itself (D4300)',
+  }),
   sel('probeStorage', 'probes', 'Storage', [['auto', 'auto (cube array when supported)'], ['cube-array', 'cube array'], ['cube2d', '2D array (6 layers per cube)']], 'auto', { apply: 'rebuild', appliesTo: OURS, api: 'probes.layout', tradeoff: 'Hardware cube arrays (W20 shim) vs the 2D-array layout with its seam fix: same look within 1/255.' }),
   sel('probeLayout', 'probes', 'Probe layout (Sponza)', [['shipped', 'shipped'], ['few', 'few'], ['medium', 'medium'], ['many', 'many'], ['manyCell', 'manyCell'], ['mixed', 'mixed'], ['oneSize128', 'oneSize128 (W62: mixed volumes, all 128 px)'], ['oneSize256', 'oneSize256 (W62)'], ['twoSize', 'twoSize (W62: 512 floor + 256)'], ['twoSizeFew', 'twoSizeFew (W62)'], ['mixedDown', 'mixedDown (W62)']], null, { defaultNote: 'per scene: Sponza oneSize128 (W102), shipped elsewhere', apply: 'rebuild', appliesTo: OURS, api: 'examples probeLayouts.ts (W61)', tradeoff: 'W61: probe layouts at an equal memory budget (Sponza only): a few large or mixed sizes beat a grid of small ones. W102 (T22): Sponza defaults to oneSize128 (W62: +3.5 dB vs the PT at a third of the memory); shipped is the seven hand-placed boxes.' }),
   sel('carProbes', 'probes', 'Car interior probes (carConcept)', [['off', 'off'], ['wheels', 'wheels (one per wheel well)'], ['cabin', 'cabin'], ['both', 'wheels + cabin'], ['cabinGlass', 'cabin grown to the paint (takes in the glass; experiment)']], null, {
