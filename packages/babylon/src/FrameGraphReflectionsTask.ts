@@ -11,6 +11,10 @@
 //   ssrTask.velocityTexture = geometry.geometryLinearVelocityTexture;
 //   graph.addTask(ssrTask);
 //
+// Optional (W129): `diffuseTexture` = geometry.geometryIrradianceTexture, with PREPASS_IRRADIANCE_TEXTURE_TYPE among the
+// geometry task's textureDescriptions: the lit colour without specular (the strip plugin writes it), the hits' colour
+// for core's re-shade (sceneColorSpecular 'none', ./frame.ts).
+//
 // After `ssr.configure()` (resize), rebuild the graph: the outputs are new allocations.
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { FrameGraph } from '@babylonjs/core/FrameGraph/frameGraph.js';
@@ -26,6 +30,8 @@ export class FrameGraphReflectionsTask extends FrameGraphTask {
   worldNormalTexture?: FrameGraphTextureHandle;
   reflectivityTexture?: FrameGraphTextureHandle;
   velocityTexture?: FrameGraphTextureHandle;
+  /** Optional: PREPASS_IRRADIANCE as the strip plugin writes it (the lit colour without specular), the hits' colour. */
+  diffuseTexture?: FrameGraphTextureHandle;
   camera?: Camera;
   /** rgba16float: lerp(fallback, hit, confidence), world ray length in w. */
   readonly radianceTexture: FrameGraphTextureHandle;
@@ -58,7 +64,8 @@ export class FrameGraphReflectionsTask extends FrameGraphTask {
     m.resolveDanglingHandle(this.hitDistanceTexture, m.importTexture(`${this.name} hit distance`, ssr.hitDistance));
     // Generic passes declare their reads at task level; without them the graph's texture aliasing
     // could hand an input's memory to a later task.
-    this.dependencies = new Set([color, depth, normal, reflectivity, velocity]);
+    const diffuse = this.diffuseTexture;
+    this.dependencies = new Set([color, depth, normal, reflectivity, velocity, ...(diffuse !== undefined ? [diffuse] : [])]);
     const get = (h: FrameGraphTextureHandle): InternalTexture => {
       const t = m.getTextureFromHandle(h);
       if (!t) throw new Error(`FrameGraphReflectionsTask "${this.name}": input texture ${h} is not allocated.`);
@@ -66,7 +73,10 @@ export class FrameGraphReflectionsTask extends FrameGraphTask {
     };
     const pass = this._frameGraph.addPass(this.name);
     pass.setExecuteFunc(() => {
-      ssr.dispatch({ color: get(color), depth: get(depth), worldNormal: get(normal), reflectivity: get(reflectivity), velocity: get(velocity) }, camera);
+      ssr.dispatch({
+        color: get(color), depth: get(depth), worldNormal: get(normal), reflectivity: get(reflectivity), velocity: get(velocity),
+        ...(diffuse !== undefined ? { diffuse: get(diffuse) } : {}),
+      }, camera);
     });
   }
 }

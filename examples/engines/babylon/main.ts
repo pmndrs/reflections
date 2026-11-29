@@ -173,6 +173,10 @@ async function main() {
     if (on) delete ssr.settings.frameIndex; else ssr.settings.frameIndex = 0;
   };
   setDenoise(q.get('denoise') !== '0');
+  // ?diffuse=1: the tracer reads the lit colour without specular (an extra G-buffer target), three's scene colour (D6100)
+  const diffuseTarget = q.get('diffuse') === '1';
+  // ?reshade=off: screen-space hits return the screen colour as is (FFX) instead of core's re-shade (D3540)
+  if (q.get('reshade') === 'off') ssr.settings.hitShading = 'off';
   denoiseBox.onchange = () => setDenoise(denoiseBox.checked);
 
   let graph: FrameGraph | null = null;
@@ -205,6 +209,8 @@ async function main() {
       { type: Constants.PREPASS_WORLD_NORMAL_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA },
       { type: Constants.PREPASS_REFLECTIVITY_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_UNSIGNED_BYTE, textureFormat: Constants.TEXTUREFORMAT_RGBA },
       { type: Constants.PREPASS_VELOCITY_LINEAR_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA },
+      // the lit colour without specular (the strip plugin writes it here), for the re-shade of screen-space hits
+      ...(diffuseTarget ? [{ type: Constants.PREPASS_IRRADIANCE_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA }] : []),
     ];
     graph.addTask(geometry);
     // ---- the part to copy: the tracer and the composite as frame-graph tasks ----------------------------------
@@ -215,6 +221,7 @@ async function main() {
     trace.worldNormalTexture = geometry.geometryWorldNormalTexture;
     trace.reflectivityTexture = geometry.geometryReflectivityTexture;
     trace.velocityTexture = geometry.geometryLinearVelocityTexture;
+    if (diffuseTarget) trace.diffuseTexture = geometry.geometryIrradianceTexture;
     graph.addTask(trace);
     const debugView = composite?.debugView ?? Math.max(0, COMPOSITE_VIEWS.indexOf((q.get('debug') ?? 'final') as CompositeView)); // ?debug=<view>
     composite = new FrameGraphReflectionsCompositeTask('composite', graph, scene);

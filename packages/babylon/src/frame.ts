@@ -6,6 +6,11 @@
 // (1 - perceptual roughness): the contract's `roughnessUnpack` { mul: -1, add: 1 } turns it into
 // roughness where core reads it (D1802). Metalness is a constant 1 (albedo = F0, D1803): a
 // one-channel texture cleared to 1 when the size changes, no per-frame pass.
+//
+// W129 (T48): with the optional `diffuse` target (PREPASS_IRRADIANCE, which the strip plugin fills with the
+// lit colour minus every specular term, ./material.ts) the tracer's scene colour is that, sceneColorSpecular
+// 'none' as three's: core's re-shade then adds a hit's specular along the ray onto a colour with no
+// camera-view highlight in it (D6100). Without it, `color` ('direct': punctual-light specular stays).
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture.js';
@@ -25,6 +30,12 @@ export interface BabylonGBuffer {
   reflectivity: InternalTexture;
   /** PREPASS_VELOCITY_LINEAR_TEXTURE_TYPE. */
   velocity: InternalTexture;
+  /**
+   * Optional: PREPASS_IRRADIANCE_TEXTURE_TYPE (rgba16float) from materials with `stripSpecularIBL`, which write
+   * the lit colour without any specular there (./material.ts). Given, the tracer reads it as the scene colour
+   * (sceneColorSpecular 'none'). The composite still adds onto `color`.
+   */
+  diffuse?: InternalTexture;
 }
 
 export interface BabylonFrameOptions {
@@ -44,6 +55,8 @@ export class BabylonFrame {
   readonly engine: AbstractEngine;
   readonly device: GPUDevice;
   readonly conventions: FrameConventions;
+  /** The conventions of a frame built with a `diffuse` target (sceneColorSpecular 'none'). */
+  private readonly diffuseConventions: FrameConventions;
   /** r8unorm, all 1: the contract's metalness (albedo = F0, D1803). Reallocated when the size changes. */
   metalness: GPUTexture | null = null;
   private readonly history = new FrameCameraHistory();
@@ -53,6 +66,7 @@ export class BabylonFrame {
     this.engine = engine;
     this.device = getDevice(engine);
     this.conventions = babylonFrameConventions(engine.useReverseDepthBuffer, options.sceneColorSpecular ?? 'direct');
+    this.diffuseConventions = { ...this.conventions, sceneColorSpecular: 'none' };
   }
 
   /** The next `build()` has no previous frame (camera cut). */
@@ -86,9 +100,9 @@ export class BabylonFrame {
         metalness: { texture: this.metalness, channel: 0 },
         albedo: reflectivity,
         motion: getGPUTexture(gbuffer.velocity),
-        sceneColor: color,
+        sceneColor: gbuffer.diffuse ? getGPUTexture(gbuffer.diffuse) : color,
       },
-      conventions: this.conventions,
+      conventions: gbuffer.diffuse ? this.diffuseConventions : this.conventions,
       camera: babylonFrameCamera(camera, this.conventions.depthInverted, this.history),
       frameIndex: this.frameIndex++,
     };

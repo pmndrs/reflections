@@ -17,6 +17,8 @@
 // ?denoise=1: the FFX denoiser (the `denoiser` package) through core's denoise seam (W129); `__p.seamGuides()` checks
 // what the seam hands it (roughness through the contract's roughnessUnpack, unpacked normals). Off by default here:
 // the page's checks compare still frames, and a denoised frame keeps settling.
+// ?diffuse=1: the G-buffer's PREPASS_IRRADIANCE target, which the strip plugin fills with the lit colour without
+// specular, as the tracer's scene colour (sceneColorSpecular 'none', D6100); `__p.diffuseCheck()` reads it back.
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine.js';
@@ -333,6 +335,7 @@ const denoiser = q.get('denoise') === '1' ? new FfxReflectionDenoiser(device, { 
 const ssr = new ScreenSpaceReflections({ engine, probes, variant, timestamps: device.features.has('timestamp-query'), denoiser });
 ssr.enabled = q.get('ssr') !== '0';
 
+const diffuseTarget = q.get('diffuse') === '1';
 let graph: FrameGraph | null = null;
 let composite: FrameGraphReflectionsCompositeTask | null = null;
 
@@ -384,6 +387,7 @@ async function build() {
     { type: Constants.PREPASS_WORLD_NORMAL_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA },
     { type: Constants.PREPASS_REFLECTIVITY_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_UNSIGNED_BYTE, textureFormat: Constants.TEXTUREFORMAT_RGBA },
     { type: Constants.PREPASS_VELOCITY_LINEAR_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA },
+    ...(diffuseTarget ? [{ type: Constants.PREPASS_IRRADIANCE_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA }] : []),
   ];
   graph.addTask(geometry);
 
@@ -403,6 +407,7 @@ async function build() {
   trace.worldNormalTexture = geometry.geometryWorldNormalTexture;
   trace.reflectivityTexture = geometry.geometryReflectivityTexture;
   trace.velocityTexture = geometry.geometryLinearVelocityTexture;
+  if (diffuseTarget) trace.diffuseTexture = geometry.geometryIrradianceTexture;
   graph.addTask(trace);
 
   const debugView = composite?.debugView ?? Math.max(0, COMPOSITE_VIEWS.indexOf((q.get('view') ?? 'final') as CompositeView));
@@ -866,6 +871,31 @@ async function restFlicker(denoise: boolean, n = 16, warm = 30) {
   return { denoise, glossyPixels: px, frames: n, meanFrameDiff: Number((sum / Math.max(px * n, 1)).toFixed(4)) };
 }
 
+/**
+ * W129 (D6100): the diffuse target (?diffuse=1) against the lit colour, over the geometry (before the sky task: the
+ * tracer reads the colour after it, so the colour is read where the reflectivity says geometry). lit - diffuse is
+ * Babylon's direct specular: never negative (beyond half-float rounding), and 0 on an emissive, unlit surface.
+ * Linear luminance: mean of lit, of diffuse, of the difference; px where diffuse > lit + 1e-3; the max difference.
+ */
+async function diffuseCheck() {
+  stopLoop();
+  frame(); await idle();
+  const t = ssr.lastFrame!.textures;
+  if (t.sceneColor === getGPUTexture(graph!.textureManager.getTextureFromHandle(composite!.sourceTexture!)!)) return { ok: false, reason: 'no diffuse target (?diffuse=1)' };
+  const lit = await readTexture(getGPUTexture(graph!.textureManager.getTextureFromHandle(composite!.sourceTexture!)!));
+  const dif = await readTexture(t.sceneColor);
+  const mat = await readTexture(t.roughness.texture);
+  const L = (d: Float32Array, i: number) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+  let px = 0, sl = 0, sd = 0, neg = 0, max = 0;
+  for (let i = 0; i < mat.data.length / 4; i++) {
+    if (mat.data[i * 4 + 3] <= 0) continue;
+    px++;
+    const a = L(lit.data, i), b = L(dif.data, i);
+    sl += a; sd += b; if (b > a + 1e-3) neg++; max = Math.max(max, a - b);
+  }
+  return { ok: true, px, meanLit: Number((sl / px).toFixed(4)), meanDiffuse: Number((sd / px).toFixed(4)), meanDirectSpecular: Number(((sl - sd) / px).toFixed(4)), diffuseAboveLit: neg, maxDirectSpecular: Number(max.toFixed(3)), conventions: ssr.lastFrame!.conventions.sceneColorSpecular };
+}
+
 Object.assign(window, {
   __p: {
     engine, scene, ssr, probes, get composite() { return composite; }, gpuErrors, views: COMPOSITE_VIEWS,
@@ -924,6 +954,6 @@ Object.assign(window, {
       composite!.setView('final');
       return { missPixels: px, frames: count, meanFrameDiff: Number((sum / count).toFixed(4)), meanLuma: Number((luma / count).toFixed(3)) };
     },
-    stats, orientation, motionCheck, iblCompare, hitOcclusion, seamGuides, restFlicker,
+    stats, orientation, motionCheck, iblCompare, hitOcclusion, seamGuides, restFlicker, diffuseCheck,
   },
 });

@@ -4078,6 +4078,21 @@ async function babylonChecks(pages) {
     check('babylon: denoised reflections flicker less at rest than the raw samples (blue noise advancing)', den.glossyPixels > 1000 && den.meanFrameDiff < 0.5 * raw.meanFrameDiff,
       `glossy px ${den.glossyPixels}: mean |frame - previous| raw ${raw.meanFrameDiff} -> denoised ${den.meanFrameDiff} / 255`);
   }
+  // W129 (D6100): the optional diffuse target (?diffuse=1): PREPASS_IRRADIANCE written by the strip plugin as the lit
+  // colour without specular, the tracer's scene colour ('none'). lit - diffuse is the direct specular: never negative,
+  // and the emissive strip (x4) stays in it (the largest difference is a sun highlight, < 1).
+  {
+    const before = results.logs.length;
+    const p = await openPage(`http://127.0.0.1:${PORT}/babylon/?manual&diffuse=1`);
+    pages.push(p);
+    await p.T('window.__p.step(2)');
+    const d = await p.T('window.__p.diffuseCheck()');
+    const st = await p.T('window.__p.stats()');
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+    check('babylon: diffuse target = lit minus direct specular (sceneColorSpecular none; emissive kept), tracer finite',
+      errs.length === 0 && d.ok && d.conventions === 'none' && d.diffuseAboveLit === 0 && d.meanDirectSpecular > 0 && d.maxDirectSpecular < 1 && st.nonFinite === 0 && st.mirrorConfident > 0.3,
+      errs.length ? errs.slice(0, 2).join(' | ') : `${JSON.stringify(d)}; mirror confident ${(st.mirrorConfident * 100).toFixed(1)}%`);
+  }
   // D1804 (W29): the composite with SSR and probes off (environment slot only) against Babylon's own
   // specular IBL, on AO / normal-mapped metal, rough, clear-coat, sheen and bent-normal materials.
   for (const sky of ['flat', 'gradient']) {
