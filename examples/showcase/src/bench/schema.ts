@@ -362,6 +362,10 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'Only misses at perceptual roughness <= this go to the ray tracer (FFX hybrid sample: 0.469). Lower = fewer traced rays (cheaper); rougher misses keep the probe.',
     cost: 'trace 0.357 ms at 174k misses -> 0.535 ms at 281k (1080p, W8)',
   }),
+  bool('s.traceBackgroundMisses', 'rt', 'Trace rays that marched into the sky', false, {
+    appliesTo: RT, api: 'settings.traceBackgroundMisses',
+    tradeoff: 'W130 (T82, D6120): FFX leaves a ray that reached the background on screen to the fallback (an escape). The march also reaches it behind geometry the screen does not hold; on, the ray tracer checks those rays: true escapes become traced misses, the rest traced hits.',
+  }),
   num('s.missConfidenceThreshold', 'rt', 'Miss confidence', 0, 1, 0.01, 0.9, { appliesTo: RT, api: 'settings.missConfidenceThreshold', tradeoff: 'A ray goes to the miss list when its SSR confidence is below this: higher traces more edge-faded rays.' }),
   num('t.maxTracedRaysPerFrame', 'rt', 'Ray budget per frame', 0, 2000000, 1000, null, { defaultNote: 'unlimited', appliesTo: RT, api: 'traceSettings.maxTracedRaysPerFrame', tradeoff: 'Caps the traced rays (D9); entries past it keep the probe. A fair share per tile, rotating (D1100).' }),
   num('t.maxRaysPerTile', 'rt', 'Rays per 8x8 tile', 1, 64, 1, 64, { appliesTo: RT, api: 'traceSettings.maxRaysPerTile', tradeoff: 'Per-tile cap (D9, D56): spreads a capped budget over the screen.' }),
@@ -417,6 +421,10 @@ export const SETTINGS: Setting[] = [
     apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentRoughness.value (composite missEnvironmentRoughness; set before building the composites)',
     tradeoff: 'W122 (T25, D5961): below this perceptual roughness (fading from half of it) a miss takes three\'s PMREM of scene.environment (max(256, width / 4) px faces, the unprojected reflection) instead of the probes (the set\'s resolution, box-projected). Sharper HDRI in near-mirror floors; loses what the probe holds besides the environment (the model, a room) on those px. 0 = off.',
     cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0)',
+  }),
+  num('h.missEnvTraced', 'hybrid', 'Near-mirror misses: traced only', 0, 2, 1, 0, {
+    apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentTracedOnly.value (composite missEnvironmentTracedOnly)',
+    tradeoff: 'W130 (T82): 1 = h.missEnvRoughness only on traced misses (the ray-traced pass traced the ray and it left the scene); other misses keep the probes.',
   }),
   num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
     appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',

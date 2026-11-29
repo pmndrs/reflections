@@ -363,6 +363,13 @@ export interface ScreenSpaceReflectionsSettings {
   /** Miss list: only rays with perceptual roughness <= this (squared like `roughnessThreshold`). Default 1 (all traced rays). The hybrid sample's 0.22 alpha is 0.469. */
   missRoughnessThreshold?: number;
   /**
+   * W130 (T82, D6120): miss list: also send rays that marched into the background (the sky on screen). FFX leaves them
+   * out (an escape: its fallback is the environment); a screen-space march can reach the background behind geometry
+   * the screen does not hold (a column's far side, an off-screen roof), so with the ray-traced pass these get checked
+   * against the scene: a true escape becomes a traced miss, the rest a traced hit. Costs a ray per such quad. Default false (FFX).
+   */
+  traceBackgroundMisses?: boolean;
+  /**
    * Where a screen-space hit takes its colour: 'current' (default) = `inputs.color`, this frame's
    * scene colour without specular (FFX); 'history' = `inputs.history`, last frame's lit colour
    * reprojected through `inputs.motion` (FFX's hybrid sample, PICA, SSSR 2015; D69).
@@ -1167,7 +1174,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     f[142] = Math.max(0, s.thicknessDepthFactor ?? 0);
     f[143] = Math.min(1, Math.max(0, s.hitColorConeGrazing ?? DEFAULT_HIT_COLOR_CONE_GRAZING)); // W76 (was W71's hitLobeFilterGrazing)
     // bit 0 was historyEdgeConfidence (W71, X1 #4; removed by W76: no measurable effect, D5003), kept 0
-    u[144] = (s.thicknessDepthMode ?? 'add') === 'relative' ? 2 : 0;
+    u[144] = ((s.thicknessDepthMode ?? 'add') === 'relative' ? 2 : 0) | (s.traceBackgroundMisses ? 4 : 0); // W130 (D6120): bit 2
     // 154-156: W74 (X4)
     u[154] = useMissList && s.tracedMissRate === 'half' ? 1 : 0;
     f[155] = Math.max(0, s.tracedHalfRateMinRoughness ?? DEFAULT_TRACED_HALF_RATE_MIN_ROUGHNESS) ** 2;

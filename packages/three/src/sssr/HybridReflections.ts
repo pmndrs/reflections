@@ -116,6 +116,10 @@ export class HybridReflections {
    * (the PMREM lookup is compiled in only when on). Needs `probes` and an environment.
    */
   readonly missEnvironmentRoughness = uniform(0);
+  /** W130 (T82): 1 = `missEnvironmentRoughness` only on traced misses (the composite's `missEnvironmentTracedOnly`). Live. */
+  readonly missEnvironmentTracedOnly = uniform(0);
+  /** experiment (W130): the composite's `missEnvironmentEdge` at build. */
+  missEnvironmentEdge = 0;
   /**
    * W117 (T17, D2800, D5860; the composite's `hitMaterialScale`), shared by the signal pass and every composite:
    * 1 scales screen-space and traced hits by the material's specular occlusion (AO map) and env intensity, as three
@@ -377,7 +381,7 @@ export class HybridReflections {
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
       // W128 (T44, D1401): denoised (denoiseActive 1: the signal pass ran this frame), `final` reads its probe term
       denoisedProbeSpecular: opts.signalOnly || opts.upsampled ? null : this.signalTarget.textures[1],
-      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale, missEnvironmentRoughness: this.missEnvironmentRoughness,
+      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale, missEnvironmentRoughness: this.missEnvironmentRoughness, missEnvironmentTracedOnly: this.missEnvironmentTracedOnly, missEnvironmentEdge: this.missEnvironmentEdge,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });
   }

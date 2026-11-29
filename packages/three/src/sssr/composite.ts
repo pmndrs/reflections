@@ -138,6 +138,10 @@ export interface ScreenSpaceCompositeOptions {
   missEnvironmentRoughness?: N;
   /** W122 (T25): the environment {@link missEnvironmentRoughness} reads. Default `environment`. */
   missEnvironment?: THREE.Texture | null;
+  /** W130 (T82): 1 = {@link missEnvironmentRoughness} only on traced misses (RT_SOURCE.tracedMiss). A float node or uniform. */
+  missEnvironmentTracedOnly?: N;
+  /** experiment (W130): tap spacing in px of a 3x3 traced-miss neighbourhood that scales the share. 0 = off. */
+  missEnvironmentEdge?: N;
   /**
    * W75 (plan X5, D5080, D5081): composite a half-res reflection upsampled to this size instead of
    * the pass's own targets (`HybridReflections` passes it when `ssr.settings.reflectionResolution` is
@@ -311,7 +315,26 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const missOn = (x: N) => x !== undefined && x !== null && (typeof x === 'number' ? x > 0 : typeof x.value !== 'number' || x.value > 0);
   if (options.probes && missEnv && missOn(options.missEnvironmentRoughness)) {
     const t: N = float(options.missEnvironmentRoughness);
-    const share: N = t.greaterThan(0).select(float(1).sub(smoothstep(t.mul(0.5), t.max(1e-4), float(nr.w))), float(0));
+    let share: N = t.greaterThan(0).select(float(1).sub(smoothstep(t.mul(0.5), t.max(1e-4), float(nr.w))), float(0));
+    // W130 (T82): only where the ray-traced pass traced the ray and it left the scene
+    if (options.missEnvironmentTracedOnly !== undefined && options.missEnvironmentTracedOnly !== null) {
+      const src: N = (!options.upsampled ? texture(ssr.source, at).x : texture(options.upsampled.source, at).x).add(0.5).floor();
+      const conf0: N = texture(options.upsampled ? options.upsampled.confidence : ssr.confidence, at).x;
+      const mode: N = float(options.missEnvironmentTracedOnly);
+      // experiment: 1 = traced misses only; 2 = also untraced px with confidence 0 (with RT on: SSR rays marched into the background)
+      const escaped: N = src.equal(RT_SOURCE.tracedMiss).or(mode.greaterThan(1.5).and(src.equal(RT_SOURCE.none)).and(conf0.lessThanEqual(0)));
+      share = share.mul(mix(float(1), escaped.select(float(1), float(0)), mode.clamp(0, 1)));
+      if (options.missEnvironmentEdge) {
+        // experiment: the share of traced misses among 3x3 taps `edge` px apart (a miss next to hits fades to the probe)
+        const srcTex = !options.upsampled ? ssr.source : options.upsampled.source;
+        const px: N = vec2(1).div(vec2((textureSize as N)(texture(srcTex), int(0))));
+        let frac: N = float(0);
+        for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) {
+          frac = frac.add(texture(srcTex, at.add(vec2(dx, dy).mul(px).mul(float(options.missEnvironmentEdge)))).x.add(0.5).floor().equal(RT_SOURCE.tracedMiss).select(float(1), float(0)));
+        }
+        share = share.mul(frac.div(9));
+      }
+    }
     // at the mip the probes' 'alpha' lod mapping (D101) picks for this roughness: PMREMNode maps roughness with r187's
     // `maxLod r (2 - r)`, a quarter to a third of a mip blurrier below r 0.3 (three's shading roughness is >= 0.045)
     const sharp: N = (pmremTexture as N)(missEnv, R, missEnvironmentLevel({ r: roughness, maxLod: float(pmremMaxLod(missEnv)) })).rgb.mul(scale);
