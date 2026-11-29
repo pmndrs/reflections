@@ -1,7 +1,7 @@
 // TSL nodes for the frame-contract G-buffer (see ./FrameGBuffer.ts). Each is evaluated per material
 // at build time, so materials without a channel (basic, custom) get a sensible constant.
 import {
-  DFGLUT, F_Schlick, Fn, ambientOcclusion, clearcoat, clearcoatNormalView, clearcoatRoughness, emissive, float, materialEnvIntensity, materialMetalness, materialRoughness, normalView, output,
+  DFGLUT, F_Schlick, Fn, ambientOcclusion, cameraViewMatrix, clearcoat, clearcoatNormalView, clearcoatRoughness, emissive, float, materialEnvIntensity, materialMetalness, materialRoughness, normalView, output,
   positionViewDirection, property, roughness, specularColorBlended, specularF90, vec2, vec3, vec4,
 } from 'three/tsl';
 import { specularAATracesFiltered, specularAARoughness } from './specularAA';
@@ -123,14 +123,48 @@ export const gbufferSpecular = /*@__PURE__*/ (Fn((builder: Builder) => {
 /** three's shading roughness (`roughness`: the material's, raised by geometry roughness, >= 0.045), D403. */
 export const gbufferShadingRoughness = /*@__PURE__*/ (Fn((builder: Builder) => (physicalLit(builder) ? float(roughness) : gbufferRoughness)) as N)();
 
+const isCoated = (m: N) => m != null && ((typeof m.clearcoat === 'number' && m.clearcoat > 0) || m.clearcoatNode != null);
+
+/** Octahedral encoding of a unit vector into [-1, 1]^2 (Cigolle et al. 2014), see `octDecode`. */
+export const octEncode = (n: N): N => {
+  const p: N = n.xy.div(n.x.abs().add(n.y.abs()).add(n.z.abs()).max(1e-6));
+  const folded: N = vec2(float(1).sub(p.y.abs()), float(1).sub(p.x.abs())).mul(vec2(p.x.greaterThanEqual(0).select(1, -1), p.y.greaterThanEqual(0).select(1, -1)));
+  return n.z.greaterThanEqual(0).select(p, folded);
+};
+
+/** Inverse of `octEncode` (normalized). */
+export const octDecode = (e: N): N => {
+  const z: N = float(1).sub(e.x.abs()).sub(e.y.abs());
+  const t: N = z.negate().max(0);
+  const xy: N = e.xy.add(vec2(e.x.greaterThanEqual(0).select(t.negate(), t), e.y.greaterThanEqual(0).select(t.negate(), t)));
+  return vec3(xy, z).normalize();
+};
+
 /**
- * The clear coat layer for a screen-space hit's re-shade (W44, D3541): three's `clearcoat` factor and
- * `clearcoatRoughness` (perceptual, after three's geometry adjustment) of a lit physical material with
- * a clear coat; 0 for everything else.
+ * The clear coat layer (W44 D3541, W132 D6160): r = three's `clearcoat` factor, g = `clearcoatRoughness` (perceptual,
+ * after three's geometry adjustment), ba = three's clear coat normal (`clearcoatNormalView`: the geometric normal, or
+ * the clear coat normal map's) in world space, octahedral (`octEncode`), of a lit physical material with a clear coat;
+ * 0 for everything else. r / g feed a screen-space hit's re-shade; the composite swaps the coat's environment term
+ * with all four.
  */
 export const gbufferClearcoat = /*@__PURE__*/ (Fn((builder: Builder) => {
   const m = builder.material;
-  const coated = m != null && ((typeof m.clearcoat === 'number' && m.clearcoat > 0) || m.clearcoatNode != null);
-  if (!coated || !physicalLit(builder)) return vec2(0);
-  return vec2(clearcoat as N, clearcoatRoughness as N);
+  if (!isCoated(m) || !physicalLit(builder)) return vec4(0);
+  const Nw: N = (clearcoatNormalView as N).transformNormalByInverseViewMatrix(cameraViewMatrix).normalize();
+  return vec4(clearcoat as N, clearcoatRoughness as N, octEncode(Nw));
+}) as N)();
+
+/**
+ * With the `clearcoat` target, `shadingRoughness` is rg16float: r = three's shading roughness (as
+ * `gbufferShadingRoughness`), g = what three multiplied its clear coat's environment radiance by besides the
+ * coat's own weight: `ambientOcclusion x materialEnvIntensity` (`PhysicalLightingModel.ambientOcclusion` scales
+ * `clearcoatSpecularIndirect` by the raw AO, not Lagarde's term); 0 without a coat or an environment (W132, D6160).
+ */
+export const gbufferShadingRoughnessCoat = /*@__PURE__*/ (Fn((builder: Builder) => {
+  const m = builder.material;
+  const r: N = physicalLit(builder) ? float(roughness) : gbufferRoughness;
+  if (!isCoated(m) || !physicalLit(builder)) return vec2(r, 0);
+  const hasEnvironment = m.envNode != null || m.envMap != null || builder.environmentNode != null;
+  if (!hasEnvironment) return vec2(r, 0);
+  return vec2(r, (ambientOcclusion as N).mul(materialEnvIntensity));
 }) as N)();

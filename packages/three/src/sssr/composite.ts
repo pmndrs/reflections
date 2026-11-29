@@ -51,6 +51,7 @@ import { sampleReflectionProbes, sampleReflectionProbesLocal, sampleReflectionPr
 import type { ReflectionProbes } from '../probes/ReflectionProbes';
 import { RT_SOURCE, PROBE_LOOKUP_NUDGE_SCALE, PROBE_LOOKUP_NUDGE_BIAS } from '@pmndrs/reflections-core';
 import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
+import { octDecode } from '../frame/nodes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -152,6 +153,19 @@ export interface ScreenSpaceCompositeOptions {
     residual: THREE.Texture; confidence: THREE.Texture; hitDistance: THREE.Texture; source: THREE.Texture;
     // (W75's `mirror`, X5 step 2's full-res mirror path, was removed by W76: D5084)
   } | null;
+  /**
+   * W132 (T31, D6160): what the clear coat's own environment term becomes. three adds it on top of the base layer
+   * (`clearcoat x AO x envIntensity x EnvironmentBRDF(0.04, 1) x env(R_cc, coat roughness)`, along the coat normal);
+   * the base swap above leaves it in `lit`. With the G-buffer's `clearcoat` target the composite subtracts it (three's
+   * own weight, recomputed from the target: factor, roughness, coat normal, the AO x env intensity in
+   * `shadingRoughness.g`) and adds, at the same weight, a float node or uniform:
+   * 0 = three's term back (nothing changes, the default before W132);
+   * 1 = 'delta': the coat's probe term plus the base layer's correction (`specular - probeSpecular`, what the swap
+   *     changed for the base: SSR / RT hits, occlusion), clamped at 0;
+   * 2 = 'base': the base layer's composited radiance (`specular`), at the base roughness and normal.
+   * Returned as `clearcoatReflection`. Without the target (or the estimate path) it does nothing.
+   */
+  clearcoatReflection?: N;
 }
 
 /** The composite and the terms it is built from, as TSL nodes (all linear HDR). */
@@ -216,6 +230,14 @@ export interface ScreenSpaceComposite {
   amount: N;
   /** What the ray-traced pass did per pixel (`ScreenSpaceReflectionsPass.source`, core RT_SOURCE codes); 0 without it. */
   source: N;
+  /** W132 (T31): the clear coat's swap mode (`options.clearcoatReflection`; a uniform(0) unless given). */
+  clearcoatReflection: N;
+  /** W132: three's clear coat environment weight, `clearcoat x EnvironmentBRDF(0.04, 1, Ncc.V, coat roughness)` (0 without a coat / the target). */
+  coatWeight: N;
+  /** W132: three's clear coat environment radiance as the composite looks it up (probes / environment along the coat's reflection, x AO x env intensity). */
+  coatProbe: N;
+  /** W132: what the coat swap adds to `lit` (the raw / denoised composite's, as `final` picks). */
+  coatDelta: N;
 }
 
 /** Last mip of three's PMREM of `env` (PMREMGenerator: faces of max(256, floorPowerOfTwo(width / 4)) for an equirect, the cube's own size for a cube, down to 8 px). */
@@ -286,6 +308,8 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   let probeSpecular: N;
   let coverage: N = float(0);
   let probePosition: N = P;
+  // (the probe lookup's position, D5420 below; also the clear coat's, W132)
+  const probeLookupPosition = (): N => P.add(Nw.mul(viewPosition.length().mul(PROBE_LOOKUP_NUDGE_SCALE).add(PROBE_LOOKUP_NUDGE_BIAS)));
   if (options.probes) {
     // the same lookup three lit with (reflectionProbes()): the volumes by coverage, then the atlas's
     // environment slot, not pmremTexture(environment). The two environments differ (capture vs PMREM,
@@ -296,7 +320,7 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     // the environment per pixel (stripes, and a flicker once the jitter moves the error). Three's lit pass
     // has the exact position, inside. Nudge P off the surface by more than the reconstruction error
     // (constants shared with core's radiance fallback, W88 D5440).
-    const Pprobe: N = P.add(Nw.mul(viewPosition.length().mul(PROBE_LOOKUP_NUDGE_SCALE).add(PROBE_LOOKUP_NUDGE_BIAS)));
+    const Pprobe: N = probeLookupPosition();
     probeSpecular = (sampleReflectionProbes as N)(options.probes, Pprobe, R, roughness);
     coverage = sampleReflectionProbesLocal(options.probes, Pprobe, R, roughness).a;
     probePosition = Pprobe;
@@ -329,6 +353,50 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     materialHitScale = envI.greaterThan(1e-6).select(scale.div(envI.max(1e-6)).clamp(0, 1), float(1));
   }
   const hitScale: N = mix(float(1), materialHitScale, float(hitMaterialScale).clamp(0, 1)).toVar();
+
+  // W132 (T31, D6160): the clear coat's own environment term, three's `clearcoat x AO x envIntensity x
+  // EnvironmentBRDF(0.04, 1, Ncc.V, coat roughness) x env(R_cc, coat roughness)` (PhysicalLightingModel
+  // indirectSpecular / ambientOcclusion / finish), recomputed from the `clearcoat` target with three's DFG and the
+  // same probe / environment lookup as the base term, then swapped for `clearcoatReflection`'s choice at that weight.
+  // Built per use (`coatDeltaFor`): each `final` branch gets its own nodes, so the lookup runs only in the branch
+  // taken and only on coated px (a select is an if / else in three's WGSL).
+  const clearcoatReflection: N = options.clearcoatReflection ?? uniform(0);
+  const coatTex: THREE.Texture | null = exact && g.clearcoat && g.shadingRoughness ? g.clearcoat : null;
+  const coatLookup = () => {
+    const t: N = texture(coatTex!, at);
+    const cc: N = float(t.x);
+    const ccRoughness: N = float(t.y);
+    const Ncc: N = octDecode(vec2(t.z, t.w));
+    const dotNVcc: N = Ncc.dot(V).clamp();
+    const dfg: N = (DFGLUT as N)({ roughness: ccRoughness, dotNV: dotNVcc });
+    const w: N = cc.mul(dfg.x.mul(0.04).add(dfg.y));
+    const s: N = float(texture(g.shadingRoughness!, at).y);
+    const Rcc: N = mix(reflect(V.negate(), Ncc), Ncc, ccRoughness.pow(4)).normalize();
+    const env: N = options.probes
+      ? (sampleReflectionProbes as N)(options.probes, probeLookupPosition(), Rcc, ccRoughness)
+      : options.environment ? (pmremTexture as N)(options.environment, Rcc, ccRoughness).rgb : vec3(0);
+    return { cc, w, probe: env.mul(s) };
+  };
+  /** What the coat swap adds to lit, given the base layer's correction `D` (composited - probe term) and composited radiance `S`. */
+  const coatDeltaFor = (D: N, S: N): N => {
+    if (!coatTex) return vec3(0);
+    const mode: N = float(clearcoatReflection);
+    const c = coatLookup();
+    const inner = (): N => {
+      const Pcc: N = c.probe.toVar();
+      const replacement: N = mode.greaterThan(1.5).select(S, Pcc.add(D).max(0));
+      return c.w.mul(replacement.sub(Pcc));
+    };
+    // nested, so with the mode at 0 (three's term, the default) not even the coat target is read
+    return mode.greaterThan(0.5).select(c.cc.greaterThan(0).select(inner(), vec3(0)), vec3(0));
+  };
+
+  // debug / returned terms (own nodes: built only where a view reads them)
+  const coatTerms = (D: N, S: N) => {
+    if (!coatTex) return { clearcoatReflection, coatWeight: float(0), coatProbe: vec3(0), coatDelta: vec3(0) };
+    const c = coatLookup();
+    return { clearcoatReflection, coatWeight: c.w, coatProbe: c.probe, coatDelta: coatDeltaFor(D, S).mul(amount) };
+  };
 
   // W75 (X5): the half-res path's upsampled targets
   const up = options.upsampled ?? null;
@@ -399,24 +467,27 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     const residual: N = texture(up.residual, at).toVar();
     const upWeight: N = float(residual.a).clamp(0, 1).toVar();
     const upSpecular: N = residual.rgb.add(upWeight.oneMinus().mul(specularOcclusion).mul(missFallback)).toVar();
-    const final: N = vec4(geometry.select(lit.add(weight.mul(upSpecular.sub(probeSpecular)).mul(amount)).max(0), lit), 1);
+    const upCoat: N = coatDeltaFor(upSpecular.sub(probeSpecular), upSpecular).mul(amount);
+    const final: N = vec4(geometry.select(lit.add(weight.mul(upSpecular.sub(probeSpecular)).mul(amount)).add(upCoat).max(0), lit), 1);
     return {
       final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, missFallback, specular: upSpecular, signal: upSpecular, denoised: upSpecular, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
       confidence, ssrWeight: upWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,
       hitDistance,
       source: sourceAt(),
+      ...coatTerms(upSpecular.sub(probeSpecular), upSpecular),
     };
   }
   const denoised: N = options.denoised ? texture(options.denoised, at).rgb : signal;
   const specular: N = options.denoised ? mix(signal, denoised, float(denoise).clamp(0, 1)).toVar() : signal;
-  const delta: N = weight.mul(specular.sub(probeSpecular)).mul(amount);
+  const delta: N = weight.mul(specular.sub(probeSpecular)).mul(amount).add(coatDeltaFor(specular.sub(probeSpecular), specular).mul(amount));
   let final: N = vec4(geometry.select(lit.add(delta).max(0), lit), 1);
   if (options.denoised && options.denoisedProbeSpecular) {
     // W128 (T44, D1401): fully denoised, the composite needs the denoised radiance and the probe term three's lit image
     // has, which the signal pass already looked up: read it. A uniform condition, so the branch not taken costs nothing
     // (three emits `if / else` for select() unless the flow is marked uniform).
     const signalProbe: N = texture(options.denoisedProbeSpecular, at).rgb;
-    const denoisedFinal: N = vec4(geometry.select(lit.add(weight.mul(denoised.sub(signalProbe)).mul(amount)).max(0), lit), 1);
+    const denoisedCoat: N = coatDeltaFor(denoised.sub(signalProbe), denoised).mul(amount);
+    const denoisedFinal: N = vec4(geometry.select(lit.add(weight.mul(denoised.sub(signalProbe)).mul(amount)).add(denoisedCoat).max(0), lit), 1);
     final = float(denoise).greaterThanEqual(1).select(denoisedFinal, final);
   }
   return {
@@ -424,5 +495,6 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     confidence, ssrWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,
     hitDistance,
     source: texture(ssr.source, at).x,
+    ...coatTerms(specular.sub(probeSpecular), specular),
   };
 }

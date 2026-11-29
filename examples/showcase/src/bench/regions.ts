@@ -41,6 +41,8 @@ export const NAMED_REGIONS: Record<string, Region[]> = {
     { name: 'cabin', rect: px(330, 390, 640, 470, 1280, 1280), pose: 'w50', aspect: 1, builtin: true, note: 'the cabin seen through the windshield, 99% glass px (W54)' },
     { name: 'floorWheel', rect: px(200, 990, 500, 1230, 1280, 1280), pose: 'w50', aspect: 1, builtin: true, note: 'the front wheel reflected in the floor at 1:1 (W54)' },
     { name: 'door (hero)', rect: px(560, 345, 721, 389, 1280, 720), pose: 'hero', builtin: true, note: 'W46\'s door paint probe (G-buffer roughness 0.25 -> 0.35)' },
+    // W132 (T31): the clear-coated paint itself (Paint 1 Carmine: clear coat 1 at roughness 0 over metal at 0.25)
+    { name: 'paint', rect: px(445, 232, 600, 268), pose: 'w50', builtin: true, note: 'the red door\'s paint (clear coat 1, W132)' },
   ],
   // T53 (W85): the simple flicker scenes (examples/shared/metrics/scenes.ts), rects at 960 x 540, pose `hero`
   cubeFloor: [

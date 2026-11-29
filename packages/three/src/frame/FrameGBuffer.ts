@@ -25,8 +25,10 @@
 //                                        x the clear coat's base scale (1 - cc Fcc, D3512),
 //                                  a = specular occlusion x material env intensity (./nodes.ts `gbufferSpecular`)
 //   shadingRoughness r16float      three's shading roughness (geometry-adjusted, >= 0.045; with `specular`, +2 bytes, D403)
-//   clearcoat (opt.) rg16float     clear coat factor, clear coat perceptual roughness (with `specular`, +4 bytes and the
-//                                  8th attachment; the screen-space hits' re-shade, W44 / D3541)
+//   clearcoat (opt.) rgba16float   clear coat factor, clear coat perceptual roughness, clear coat world normal
+//                                  (octahedral, ba) (with `specular`: +8 bytes, the 8th attachment, and
+//                                  `shadingRoughness` becomes rg16float, g = the coat's AO x env intensity: +10 in all;
+//                                  the screen-space hits' re-shade, W44 / D3541, and the composite's coat swap, W132 / D6160)
 //   depth            depth32float  hardware depth (reverse-Z if the renderer uses it)
 //   backDepth (opt.) depth32float  W121 (T11, D5940): the scene's back faces' depth, the nearest at or behind `depth`
 //                                  (a second, depth-only render with an override material; `backFaceDepth`)
@@ -35,7 +37,7 @@ import { Discard, Fn, If, diffuseColor, float, mrt, nodeObject, normalWorld, out
 import {
   FrameCameraHistory, type FrameCamera, type FrameConventions, type FrameInputs, type FrameTextures,
 } from '@pmndrs/reflections-core';
-import { gbufferClearcoat, gbufferMetalness, gbufferRoughness, gbufferShadingRoughness, gbufferSpecular, sceneColorNoSpecular } from './nodes';
+import { gbufferClearcoat, gbufferMetalness, gbufferRoughness, gbufferShadingRoughness, gbufferShadingRoughnessCoat, gbufferSpecular, sceneColorNoSpecular } from './nodes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -87,17 +89,18 @@ export interface FrameGBufferOptions {
    */
   specular?: boolean | 'auto';
   /**
-   * Also write each pixel's clear coat (`clearcoat`, rg16float: factor, perceptual roughness), so a
-   * screen-space hit on a coated surface re-shades its coat along the ray (W44, D3541): 4 more bytes
-   * (50 in all) and the 8th colour attachment. `'auto'` (default): on when `specular` is on and the
-   * device allows both. Needs `specular`.
+   * Also write each pixel's clear coat (`clearcoat`, rgba16float: factor, perceptual roughness, world normal
+   * octahedral; `shadingRoughness` then rg16float with the coat's AO x env intensity in g), so a screen-space hit
+   * on a coated surface re-shades its coat along the ray (W44, D3541) and the composite swaps the coat's own
+   * environment term (W132, D6160): 10 more bytes (56 in all) and the 8th colour attachment. `'auto'` (default):
+   * on when `specular` is on and the device allows both. Needs `specular`.
    */
   clearcoat?: boolean | 'auto';
   /** 'uv' (default): uv-space motion, scale [1, 1]. 'ndc': three's velocity as is, scale [0.5, -0.5] (what denoiser/three expects). */
   motion?: 'uv' | 'ndc';
 }
 
-const BYTES = { base: 8 + 8 + 8 + 4, lit: 8, specular: 8 + 2, clearcoat: 4 };
+const BYTES = { base: 8 + 8 + 8 + 4, lit: 8, specular: 8 + 2, clearcoat: 8 + 2 }; // clearcoat: its rgba16float + shadingRoughness r16 -> rg16 (W132)
 
 let litPassWarned = false;
 /** One console warning per page when `lit: 'auto'` falls back to the second pass (D5480). */
@@ -241,7 +244,7 @@ export class FrameGBuffer {
     const motion = rt.textures[names.indexOf('motion')];
     motion.format = THREE.RGFormat; // rg16float
     if (this.specular) rt.textures[names.indexOf('shadingRoughness')].format = THREE.RedFormat; // r16float
-    if (this.clearcoat) rt.textures[names.indexOf('clearcoat')].format = THREE.RGFormat; // rg16float
+    if (this.clearcoat) rt.textures[names.indexOf('shadingRoughness')].format = THREE.RGFormat; // rg16float: g = coat AO x env intensity (W132)
     this.renderTarget = rt;
     this.litTarget = null;
     const entries: [string, THREE.Texture][] = [...names.map((n, i): [string, THREE.Texture] => [n, rt.textures[i]]), ['depth', depth]];
@@ -266,7 +269,7 @@ export class FrameGBuffer {
       velocity: motionNode, // must be 'velocity', see the header
     };
     if (inMRT) outputs.lit = output;
-    if (this.specular) { outputs.specular = gbufferSpecular; outputs.shadingRoughness = gbufferShadingRoughness; }
+    if (this.specular) { outputs.specular = gbufferSpecular; outputs.shadingRoughness = this.clearcoat ? gbufferShadingRoughnessCoat : gbufferShadingRoughness; }
     if (this.clearcoat) outputs.clearcoat = gbufferClearcoat;
     this.mrt = mrt(outputs);
     // guides clear to zero (no surface); scene colour keeps the renderer's clear / background
