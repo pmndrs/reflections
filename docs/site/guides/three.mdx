@@ -23,6 +23,7 @@ npm install @pmndrs/reflections three
 | `three` | `>=0.187.0` | Always. |
 | `@pmndrs/raytracer` | `^0.1.0` (optional) | `rayTracing: true`, the ray-traced fallback. |
 | `@pmndrs/bvh` | `^0.1.0` (optional) | Install with `@pmndrs/raytracer`. |
+| `@pmndrs/upscaler` | `^0.5.0` (optional) | `antialias: 'upscaler'`, temporal anti-aliasing after the composite. |
 | `denoiser` | `^2.0.0` (optional, not a peer) | A denoiser for glossy reflections: `denoiser/ffx`. |
 
 ```bash
@@ -57,6 +58,40 @@ environment changes, call `reflections.bake()`. Every piece stays public on the 
 For a cheaper start with no extra passes, bake probes only. See the [quick start](/getting-started/quick-start#probes-only).
 To build the frame yourself, see [first frame](/getting-started/first-frame) and the sections below.
 
+## Drop-in options
+
+Four options make the one-call setup keep up with an app that moves things, without more code in the loop.
+[`examples/quickstart`](/examples/quickstart/) has a URL key for each (`?aa=upscaler`, `?move=1&rt=1`, `&refit=0`,
+`?rebake=1`, `?hit=final`).
+
+{/* snippet: reflections-options */}
+```ts
+const reflections = await Reflections.create(renderer, scene, {
+  rayTracing: true,
+  antialias: 'upscaler', // temporal AA after the composite (needs @pmndrs/upscaler); { ratio: 1.5 } also upscales
+  autoRefit: true, // the default: the BVH follows moving, skinned and morphed meshes
+  rebake: { budgetMs: 4 }, // re-capture the probes when the scene changes, a few ms a frame
+  hitColor: 'final', // a reflected ray's hit shows last frame's image (reflections in reflections)
+});
+
+renderer.setAnimationLoop(() => {
+  // move things as usual: nothing else to call
+  reflections.render(camera);
+});
+
+// a change the watch can't see (a material edit): ask for a re-capture
+reflections.requestBake();
+// a camera cut: drop every history (reflections, denoiser, anti-aliasing)
+reflections.resetHistory();
+```
+
+| option | default | what |
+| --- | --- | --- |
+| `antialias` | `'off'` | `'upscaler'`: `@pmndrs/upscaler` after the composite. The camera is jittered by a sub-pixel each frame (the tracer and the denoiser see no jitter) and the upscaler accumulates the frames, which also settles the reflections' last shimmer: on the quickstart the frame-to-frame change at rest falls about five times. It costs about 0.5 ms at 1080p and trails moving edges a little. Without the package it warns once and runs without it; `'auto'` is the same without the warning. `{ ratio: 1.5 }` renders the G-buffer, trace and denoiser at 1 / 1.5 per axis and upscales. Tone mapping moves after the upscaler (still `renderer.toneMapping`). |
+| `autoRefit` | `true` | With `rayTracing`, each `render()` updates the world matrices and refits the BVH: the top level is rebuilt only when a matrix moved, and a skinned or morphed mesh is posed again only when its bones or morph weights moved. A still scene costs one matrix compare per mesh. `false`, or `reflections.autoRefit = false`, keeps the BVH as built until you call `reflections.trace.refit()`. Meshes added after `create()` need a new `Reflections`. |
+| `rebake` | `false` | `true` or `{ budgetMs, settleFrames, watch, bake }`: each `render()` watches world matrices, visibility, morph weights, light colour and intensity and the environment's version, and after a change captures the probes again, one by one, within `budgetMs` (default 4) of CPU time a frame, without resetting any history. The smallest slice is one probe (its six faces): the quickstart's 256 px probe costs about 2 ms a frame while it captures. `settleFrames` waits for the scene to rest first, so an endless animation doesn't keep the probes capturing. `requestBake()` asks by hand. The automatic probe also follows the scene's bounds. |
+| `hitColor` | `'current'` | What a screen-space hit shows. `'current'`: this frame's scene colour without reflections. `'final'`: last frame's final image, so a mirror seen in a mirror shows its own reflection (one frame late, one bounce deeper each frame). `'lit'`: last frame's lit image. With the default hit re-shade, a hit's specular comes from the probes, so `'final'` changes little; it shows fully with `ssr.settings.hitShading = 'off'`. Also a property. |
+
 ## Device limits
 
 The passes ask for more than WebGPU's default limits: up to 64 colour-attachment bytes per sample (the default is 32)
@@ -78,8 +113,10 @@ image and three's specular weights are estimated. Use `createReflectionsRenderer
 - Basic, Lambert and Phong materials get no reflections, by design. Use a standard material.
 - On three r187, probes need `installCubeArraySupport(renderer)` to use a real cube array. `Reflections.create` does
   it for you. Without it, probes use a 2D array.
-- The ray-traced BVH is built once. Moving meshes need `reflections.trace.refit()` each frame. Changed geometry needs a
-  new build.
+- The ray-traced BVH is built once, from the meshes there at `create()`. `render()` refits it to moving, skinned and
+  morphed meshes (`autoRefit`). Meshes added later and edited vertices need a new build.
+- Probes are baked once unless `rebake` is on. `reflections.bake()` captures one bounce (the probe's own
+  interreflection pass sees no probe there).
 - One `Reflections` per canvas.
 - Without a denoiser, glossy reflections are noisy.
 
@@ -140,9 +177,11 @@ camera's uv. Build the composites again after you change `reflectionResolution` 
 
 ## Camera cuts and jitter
 
-Call `resetHistory()` on a camera cut or a teleport. For an upscaler or TAA, pass the jitter to
-`ssr.render(scene, camera, { jitter })`. The showcase's `DisplayAA` helper (`examples/shared/antialias.ts`) shows the
-whole wiring with `@pmndrs/upscaler`.
+Call `resetHistory()` on a camera cut or a teleport (`reflections.resetHistory()` covers the anti-aliasing too). With
+`Reflections`, `antialias: 'upscaler'` does the jitter for you. For your own upscaler or TAA, pass the jitter to
+`ssr.render(scene, camera, { jitter })` (or `reflections.render(camera, { jitter, projection })` with `antialias: 'off'`).
+`ReflectionsUpscaler` (`packages/three/src/aa/ReflectionsUpscaler.ts`) and the showcase's `DisplayAA` helper
+(`examples/shared/antialias.ts`) show the whole wiring with `@pmndrs/upscaler`.
 
 ## Next
 

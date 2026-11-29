@@ -51,12 +51,17 @@ A complete page with a scene is [`examples/quickstart`](https://github.com/pmndr
 | `rayTracing` | `false` | `true` traces every visible mesh for the rays neither the screen nor the probe can answer (needs `@pmndrs/raytracer` and `@pmndrs/bvh`, see [Ray-traced fallback](/concepts/ray-traced-fallback)). An array limits it to those objects. |
 | `denoiser` | none | A `TemporalDenoiser`, or a function `(device, { roughnessThreshold }) => denoiser`. FFX compares alpha, so square the threshold. |
 | `settings` | none | Overrides over the preset (see the settings guide). |
+| `antialias` | `'off'` | `'upscaler'`: temporal anti-aliasing after the composite through `@pmndrs/upscaler` (optional). It removes the last shimmer at rest. See [three.js, drop-in options](/guides/three#drop-in-options). |
+| `autoRefit` | `true` | With `rayTracing`, `render()` keeps the BVH where moving, skinned and morphed meshes are. |
+| `rebake` | `false` | Re-capture the probes when the scene changes, a few milliseconds a frame. |
+| `hitColor` | `'current'` | `'final'`: a reflected ray's hit shows last frame's image (reflections in reflections). |
 | `specularAA` | `'off'` | Geometric specular anti-aliasing on the scene's standard and physical materials. `'off'` keeps three's own geometry roughness. `'variance'` replaces it with a variance-form filter, in three's shading and in the roughness the reflections are traced at alike (see [Flicker and stability](/guides/flicker-and-stability#geometric-specular-anti-aliasing)). |
 
 Without a denoiser, glossy reflections are one noisy sample per 2x2 pixel quad. Use one.
 
 Every piece is public on the object (`reflections.ssr`, `.hybrid`, `.probes`, `.pipeline`) for anything the options do
-not cover. After the scene or its environment changes, call `reflections.bake()` to re-capture the probe.
+not cover. After the scene or its environment changes, call `reflections.bake()` to re-capture the probe, or turn on
+`rebake` to have it done over the next frames.
 
 ## Probes only
 

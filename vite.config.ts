@@ -23,7 +23,7 @@ export default defineConfig({
       formats: ['es'],
     },
     rollupOptions: {
-      external: [/^three(\/|$)/, /^@babylonjs\/core(\/|$)/, /^@pmndrs\/bvh(\/|$)/, /^@pmndrs\/raytracer(\/|$)/, /^pixi\.js(\/|$)/],
+      external: [/^three(\/|$)/, /^@babylonjs\/core(\/|$)/, /^@pmndrs\/bvh(\/|$)/, /^@pmndrs\/raytracer(\/|$)/, /^@pmndrs\/upscaler(\/|$)/, /^pixi\.js(\/|$)/],
       output: { chunkFileNames: 'chunks/reflections-[hash].js' },
     },
   },

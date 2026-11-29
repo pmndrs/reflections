@@ -967,6 +967,8 @@ async function main() {
         const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
         return { n, refitMs: med(total), refitMinMs: Math.min(...total), poseMs: med(pose), copy, lastPose: (provider as unknown as { lastPose: unknown }).lastPose };
       },
+      /** W123 (T72): refit() twice with nothing moved: the second poses no mesh (pose keys) and rebuilds nothing; its lastRefit. */
+      refitStill() { kit!.scene.updateMatrixWorld(true); refitProvider(); refitProvider(); return pmndrsBuild?.lastRefit ?? null; },
       /** W120: what the last refit() did (CPU ms, meshes posed, matrices moved, the scene copy patched or rebuilt). */
       get lastRefit() { return pmndrsBuild?.lastRefit ?? null; },
       rtMaterialCheck: (n?: number, rays?: RayKind) => rtMaterialCheck(n, rays),

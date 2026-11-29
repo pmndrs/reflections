@@ -186,19 +186,23 @@ export const EXAMPLES: readonly ExampleEntry[] = [
     description:
       'The scene is plain three.js. `Reflections.create(renderer, scene)` renders it into a G-buffer (the scene\'s depth, normals and materials), traces screen-space reflections, ' +
       'fills what the screen cannot see from a baked probe, denoises, and composites. The render loop calls `reflections.render(camera)` instead of `renderer.render()`. ' +
-      'URL options: `?rt=1` adds the ray-traced fallback, `?preset=performance` uses half-resolution reflections, `?denoise=0` turns the denoiser off.',
+      'URL options: `?rt=1` adds the ray-traced fallback, `?preset=performance` uses half-resolution reflections, `?denoise=0` turns the denoiser off. ' +
+      'One key per drop-in option: `?aa=upscaler` (`antialias`: temporal AA through `@pmndrs/upscaler`; `&ratio=1.5` renders below the display size), ' +
+      '`?move=1` animates the knot and the ball (with `?rt=1` the BVH follows them, `autoRefit`; `&refit=0` turns it off), ' +
+      '`?rebake=1` re-captures the probe when the scene changes (`rebake`, `&budget=<ms>`), `?hit=final` (`hitColor`: last frame\'s image as the hit colour).',
     brief: {
       kind: 'educational',
       shows: 'The smallest complete program: an existing three.js scene gets screen-space reflections, a probe for what the screen cannot see, and the denoiser, all from one object.',
       tryThis: [
         'Untick the reflections checkbox: three.js draws the scene alone, with the probe as its environment',
-        'Add `?rt=1` to the URL for the ray-traced fallback, or `?preset=performance` for half-resolution reflections',
+        'Add `?rt=1` for the ray-traced fallback, `?preset=performance` for half-resolution reflections, `?aa=upscaler` for temporal anti-aliasing (the last shimmer at rest goes)',
+        'Add `?move=1&rt=1`, then `&refit=0` (the ray-traced reflections stay where the meshes started), or `?move=1&rebake=1` (the probe follows the knot and the ball)',
       ],
       compare: 'The reflections checkbox. Unticked, three.js draws the scene without this package.',
     },
     category: 'start',
     status: 'stable',
-    tags: ['three', 'Reflections.create', 'ssr', 'probes', 'denoiser'],
+    tags: ['three', 'Reflections.create', 'ssr', 'probes', 'denoiser', 'antialias', 'refit', 'rebake'],
     docs: 'getting-started/quick-start',
     source: 'examples/quickstart/src/main.ts',
   },
@@ -439,22 +443,22 @@ export const EXAMPLES: readonly ExampleEntry[] = [
     slug: 'rt/animated',
     path: 'features/rt/animated/',
     title: 'Ray tracing moving meshes',
-    summary: '`reflections.trace.refit()` each frame keeps the ray-traced reflections of moving meshes where the meshes are.',
+    summary: 'The BVH follows moving meshes (`trace.refit()`, which `reflections.render()` calls each frame), so their ray-traced reflections stay where the meshes are.',
     description:
       'A knot slides and turns and a ball bounces over a mirror floor. Screen space reflects what the camera sees of them. The rest (their undersides, and parts ' +
       'that are hidden or off screen) comes from rays traced against the BVH that `Reflections.create(..., { rayTracing: true })` builds once, from the meshes as they are at load. ' +
-      'Each frame the page moves the meshes, calls `scene.updateMatrixWorld()`, then calls `reflections.trace.refit()`, which copies every traced mesh\'s world matrix ' +
-      'into the BVH. **Refit covers rigid motion** (position, rotation, scale and instanced matrices), not changed geometry: skinned or morphing meshes and edited ' +
-      'vertices need a new build. The moving meshes are kept out of the probe (`userData.reflectionProbeExclude`), or it would hold their first pose.',
+      'Each frame the page moves the meshes and `reflections.render()` refits the BVH (`autoRefit`, on by default): `trace.refit()` copies every traced mesh\'s world matrix ' +
+      'into it when one moved and re-poses skinned and morphed meshes when their bones or morph weights moved; a still scene costs one matrix compare. ' +
+      '**Edited vertices** still need a new build. The moving meshes are kept out of the probe (`userData.reflectionProbeExclude`), or it would hold their first pose.',
     brief: {
       kind: 'feature',
-      shows: 'Why moving meshes need `trace.refit()` each frame. Without it, rays still hit them where they stood at load, so their reflections lag or ghost.',
+      shows: 'Why the BVH is refitted each frame. Without it (`autoRefit: false`), rays still hit the meshes where they stood at load, so their reflections lag or ghost.',
       tryThis: [
         'Untick Refit: the traced part of the knot\'s and the ball\'s reflections stays where they started',
         'Turn on Show traced pixels: those are the pixels a stale BVH gets wrong',
         'Untick Animate to hold a pose and compare',
       ],
-      compare: 'Untick Refit. The BVH then keeps the pose it was built with, and the reflections go stale.',
+      compare: 'Untick Refit (`reflections.autoRefit = false`). The BVH then keeps the pose it was built with, and the reflections go stale.',
     },
     category: 'features',
     status: 'experimental',

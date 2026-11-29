@@ -79,11 +79,16 @@ export async function createRaytracerTraceProviderFromObjects(
   const sun = options.sun === undefined ? sunFromObjects(objects) : options.sun;
   const scene: BvhTraceScene = { ...built.scene, lights: { sun, environment: options.environment ?? null } };
   const provider = await createRaytracerTraceProvider(device, scene, options);
-  const m = new THREE.Matrix4();
+  const m = new THREE.Matrix4(), w = new THREE.Matrix4();
   const poseEvery = Math.max(1, Math.floor(options.poseEvery ?? 1));
   const buffers = built.deforming.map((): DeformBuffers => ({}));
-  // the matrices the scene copy was last built with (W120: an unchanged set skips the copy's rebuild)
-  let last = Float32Array.from(scene.instances.flatMap((i) => Array.from(i.matrixWorld)));
+  // W123 (T72): each deforming mesh's pose inputs at its last pose (bone world matrices, bind matrix inverse, morph
+  // influences); a mesh whose inputs did not move is not posed again, so refit() every frame costs ~nothing at rest
+  const poseKeys = built.deforming.map(({ mesh }) => poseKey(mesh).key);
+  // the matrices the scene copy was last built with (W120: an unchanged set skips the copy's rebuild); W123: this
+  // call's are gathered into one reused array, with no allocation unless something moved
+  const last = Float32Array.from(scene.instances.flatMap((i) => Array.from(i.matrixWorld)));
+  const current = new Float32Array(last.length);
   let calls = 0;
   const result: ThreeRaytracerTraceProvider = {
     ...built,
@@ -94,25 +99,59 @@ export async function createRaytracerTraceProviderFromObjects(
       const t0 = performance.now();
       let posed = 0, poseMs = 0, copy: 'patched' | 'rebuilt' | null = null;
       if (built.deforming.length && calls++ % poseEvery === 0) {
-        provider.setMeshPoses(built.deforming.map(({ mesh, tree }, i) => ({ mesh: tree, ...deformedVertices(mesh, buffers[i]) })));
-        posed = built.deforming.length;
-        poseMs = provider.lastPose?.ms ?? 0;
-        copy = provider.lastPose?.copy ?? null;
+        const poses = [];
+        for (let i = 0; i < built.deforming.length; i++) {
+          const { mesh, tree } = built.deforming[i];
+          const k = poseKey(mesh, poseKeys[i]);
+          if (!k.changed) continue;
+          poseKeys[i] = k.key;
+          poses.push({ mesh: tree, ...deformedVertices(mesh, buffers[i]) });
+        }
+        if (poses.length) {
+          provider.setMeshPoses(poses);
+          posed = poses.length;
+          poseMs = provider.lastPose?.ms ?? 0;
+          copy = provider.lastPose?.copy ?? null;
+        }
       }
-      const matrices = built.sources.map(({ mesh, instanceId }) => {
-        if (instanceId < 0) return mesh.matrixWorld.elements;
+      built.sources.forEach(({ mesh, instanceId }, i) => {
+        if (instanceId < 0) { current.set(mesh.matrixWorld.elements, i * 16); return; }
         (mesh as THREE.InstancedMesh).getMatrixAt(instanceId, m);
-        return new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, m).elements;
+        current.set(w.multiplyMatrices(mesh.matrixWorld, m).elements, i * 16);
       });
       let moved = false;
-      for (let i = 0; i < matrices.length && !moved; i++) for (let k = 0; k < 16; k++) if (Math.fround(matrices[i][k]) !== last[i * 16 + k]) { moved = true; break; }
+      for (let k = 0; k < current.length; k++) if (current[k] !== last[k]) { moved = true; break; }
       if (moved) {
+        const matrices = built.sources.map(({ mesh, instanceId }) => {
+          if (instanceId < 0) return mesh.matrixWorld.elements;
+          (mesh as THREE.InstancedMesh).getMatrixAt(instanceId, m);
+          return new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, m).elements;
+        });
         provider.setTransforms(matrices);
-        last = Float32Array.from(matrices.flatMap((e) => Array.from(e)));
+        last.set(current);
         copy = 'rebuilt';
       }
       (result as { lastRefit: ThreeRaytracerTraceProvider['lastRefit'] }).lastRefit = { ms: performance.now() - t0, posed, moved, poseMs, copy };
     },
   };
   return result;
+}
+
+/**
+ * W123: what a deforming mesh's object-space pose depends on: its bones' world matrices and bind matrix inverse
+ * (skinning) and its morph influences, as f32. With `previous` (same length) it is written in place; `changed` says
+ * whether any value differs from it.
+ */
+function poseKey(mesh: THREE.Mesh, previous?: Float32Array): { key: Float32Array; changed: boolean } {
+  const skinned = mesh as THREE.SkinnedMesh;
+  const bones = skinned.isSkinnedMesh && skinned.skeleton ? skinned.skeleton.bones : [];
+  const influences = mesh.morphTargetInfluences ?? [];
+  const n = bones.length * 16 + (bones.length ? 16 : 0) + influences.length;
+  const key = previous && previous.length === n ? previous : new Float32Array(n);
+  let changed = key !== previous, o = 0;
+  const put = (v: number) => { const f = Math.fround(v); if (key[o] !== f) { key[o] = f; changed = true; } o++; };
+  for (const bone of bones) for (const e of bone.matrixWorld.elements) put(e);
+  if (bones.length) for (const e of skinned.bindMatrixInverse.elements) put(e);
+  for (const v of influences) put(v);
+  return { key, changed };
 }

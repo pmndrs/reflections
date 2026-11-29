@@ -1,11 +1,12 @@
-// Ray tracing moving meshes: `reflections.trace.refit()` each frame keeps the BVH where the meshes are.
+// Ray tracing moving meshes: the BVH follows the meshes (`reflections.trace.refit()`, which `render()` calls each frame).
 //
 // What it shows: a gold knot slides and turns and a pink ball bounces over a mirror floor. Screen space reflects what the
 // camera sees of them; the rest of their reflection (the undersides, the parts hidden behind other things or off screen)
 // comes from rays against the BVH, which `Reflections.create` builds once from the meshes as they are. `refit()` copies
-// every traced mesh's current world matrix into it (rigid motion: position, rotation, scale, instances). It does not see
-// changed geometry (skinning, morph targets, edited vertices): those need a new build. Without refit the rays hit the
-// meshes where they stood at load, so those reflections lag behind or show ghosts.
+// every traced mesh's current world matrix into it (rigid motion: position, rotation, scale, instances) and re-poses
+// skinned and morphed meshes (W120); since W123 `reflections.render()` calls it each frame (`autoRefit`, default on; a
+// still scene costs a matrix compare). Edited vertices still need a new build. Without refit (`autoRefit: false`, the
+// compare switch) the rays hit the meshes where they stood at load, so those reflections lag behind or show ghosts.
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { float, renderOutput, uniform, vec3, vec4 } from 'three/tsl';
@@ -59,9 +60,7 @@ async function main() {
   let refit = true;
   let time = 0;
   const step = () => {
-    kit.update!(time);              // move the meshes
-    scene.updateMatrixWorld();      // refit reads matrixWorld
-    if (refit) reflections.trace?.refit(); // then the BVH follows them
+    kit.update!(time); // move the meshes; reflections.render() refits the BVH to them (autoRefit)
   };
   // ----------------------------------------------------------------------------------------------
 
@@ -69,6 +68,7 @@ async function main() {
   let settle = 0; // frames to let the denoiser's history settle after a switch (the check's shots)
   const setRefit = (on: boolean) => {
     refit = on; refitBox.checked = on;
+    reflections.autoRefit = on; // off: the BVH keeps the last pose it was refitted to
     if (!on) { kit.update!(0); scene.updateMatrixWorld(); reflections.trace?.refit(); }
     step();
     reflections.hybrid.resetHistory(); reflections.ssr.resetHistory();

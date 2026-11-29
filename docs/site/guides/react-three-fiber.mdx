@@ -148,9 +148,9 @@ fits WebGPU's default 8 storage buffers per stage in this setup. If a configurat
 - R3F v10 is an alpha. The hook lives in the example, not in the package, and there is no `@pmndrs/reflections/react` entry.
 - `enabled` is for anything the probe bakes that arrives late: an `<Environment>` that is still loading, a model. Call
   `reflections.bake()` after the scene changes.
-- Moving objects: screen-space reflections follow them. The probe is a snapshot, and with `rayTracing` the BVH holds
-  the meshes as they were at build time (`reflections.trace.refit()` each frame updates the transforms of the same
-  meshes).
+- Moving objects: screen-space reflections follow them, and with `rayTracing` so does the BVH (`render()` refits it to
+  the same meshes each frame, `autoRefit`). The probe is a snapshot unless `rebake` is on (it then captures again when the
+  scene changes).
 - One `Reflections` per canvas.
 
 ## Live example

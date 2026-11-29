@@ -43,6 +43,19 @@
   shows the environment where a path tracer does (studio stages: floor error 12-29 % lower). It also replaces whatever
   the probes held there besides the environment (off-screen objects, a room), and raised flicker on two scenes, so it
   is off (0). Set it before building the composites. No change by default.
+- three: the drop-in `Reflections` follows an app that moves things (W123). `autoRefit` (default on): with
+  `rayTracing`, `render()` refits the BVH each frame, rebuilding the top level only when a world matrix moved and
+  re-posing a skinned or morphed mesh only when its bones or morph weights moved (`refit()` now keys each pose and
+  gathers matrices without allocating; a still scene costs one matrix compare per mesh). `rebake` (opt-in): a watch over
+  matrices, visibility, morph weights, lights and the environment re-captures the probes after a change, one probe at
+  a time within `budgetMs` of CPU a frame, with no history reset (`requestBake()` by hand, `rebakeStats`).
+  `antialias` (default `'off'`): `'upscaler'` / `'auto'` / `{ ratio, sharpness, maxAccumulation }` runs
+  `@pmndrs/upscaler` (new optional peer, `^0.5.0`, loaded on demand; one warning when missing) after the composite,
+  with the camera jittered for the G-buffer only; the frame-to-frame change at rest falls about five times on the
+  quickstart for ~0.5 ms at 1080p, but the slow-orbit reading rises with TAA's lag, so it is not the default yet.
+  `hitColor` (`'current'` default, `'final'`, `'lit'`): last frame's composite as the hit colour. `resetHistory()`
+  covers the anti-aliasing. Exports `ReflectionsUpscaler`, `REFLECTIONS_UPSCALER_DEFAULTS` and the option types.
+  A still scene renders as before; only moving meshes with ray tracing change (their traced reflections now follow).
 
 - three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
   option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual

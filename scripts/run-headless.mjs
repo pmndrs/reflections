@@ -1731,6 +1731,9 @@ async function rtDeformChecks(pages) {
     const cost = await p.T('window.__p.refitTime(30)');
     console.log(`  rt deforming (${bvh.builder}) refit() CPU: median ${cost.refitMs.toFixed(2)} ms (min ${cost.refitMinMs.toFixed(2)}), of which provider.setMeshPoses ${cost.poseMs.toFixed(2)} ms; scene copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}; ${cost.lastPose?.meshes} meshes, ${cost.lastPose?.triangles} tris`);
     check(`rt deforming (${bvh.builder}): a pose without moved matrices patches the scene copy in place`, cost.copy === 'patched', `copy ${cost.copy}${cost.lastPose?.why ? ` (${cost.lastPose.why})` : ''}`);
+    // W123 (T72): Reflections refits every frame (autoRefit); with nothing moved a refit poses no mesh and rebuilds nothing
+    const still = await p.T('window.__p.refitStill()');
+    check(`rt deforming (${bvh.builder}): refit() with no pose or matrix change poses nothing (W123 pose keys)`, still?.posed === 0 && still.moved === false && still.copy === null, JSON.stringify(still));
     await p.T('window.__p.step(3)');
     const st = await p.T('window.__p.stats()');
     const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
@@ -4391,6 +4394,150 @@ async function engineChecks() {
   } finally { p.close(); }
 }
 
+/**
+ * W123 (T72): `Reflections` `antialias` (@pmndrs/upscaler after the composite). 'upscaler' at ratio 1 and 1.5: renders, the
+ * reflections are there, the rest flicker bound holds; the upscaler is really in the frame (info.aa, the G-buffer at the render
+ * size at 1.5); 'off' has none. A missing peer can't be staged here (it is installed): the warning path is the raytracer's.
+ */
+async function quickstartAAChecks(pages) {
+  const a = await dropInChecks(pages, 'examples/quickstart antialias upscaler', '/quickstart/?manual&aa=upscaler');
+  const i = await a.p.T('window.__p.info()');
+  check('examples/quickstart antialias upscaler: the upscaler runs at the display size (ratio 1, G-buffer = display)',
+    !!i.aa && i.aa.ratio === 1 && i.aa.render[0] === i.aa.display[0] && i.aa.gbuffer[0] === i.aa.display[0], JSON.stringify(i.aa));
+  const b = await dropInChecks(pages, 'examples/quickstart antialias upscaler ratio 1.5', '/quickstart/?manual&ratio=1.5');
+  const j = await b.p.T('window.__p.info()');
+  check('examples/quickstart antialias ratio 1.5: G-buffer at the render size (display / 1.5, floored), upscaled to the display',
+    !!j.aa && j.aa.gbuffer[0] === Math.floor(j.aa.display[0] / 1.5) && j.aa.gbuffer[1] === Math.floor(j.aa.display[1] / 1.5) && j.aa.render[0] === j.aa.gbuffer[0],
+    JSON.stringify(j.aa));
+  const c = await dropInChecks(pages, 'examples/quickstart antialias off', '/quickstart/?manual&aa=off');
+  const k = await c.p.T('window.__p.info()');
+  check('examples/quickstart antialias off: no upscaler', k.aa === null, JSON.stringify(k.aa));
+}
+
+/**
+ * W123 (T72): `Reflections` `autoRefit` (default on). examples/quickstart `?rt=1&move=1` (the knot slides 1.6 m, the gold ball
+ * bounces): render() refits when a matrix moved and does nothing when none did; and the image at time T matches the same page with
+ * its BVH built from scratch at T far better than a page that never refits (`refit=0`: the knot's traced reflection stays at t = 0).
+ */
+async function quickstartRefitChecks(pages) {
+  const T = 5.236; // the knot's farthest point
+  console.log('examples/quickstart rt + move (autoRefit):');
+  const before = results.logs.length;
+  const shotAt = async (url, setT) => {
+    const p = await openPage(`http://127.0.0.1:${PORT}${url}`);
+    pages.push(p);
+    await p.T('window.__p.stop()');
+    if (setT !== undefined) await p.T(`window.__p.setTime(${setT})`);
+    return { p, png: await p.T('window.__p.shot(60)') };
+  };
+  const a = await shotAt('/quickstart/?manual&rt=1&move=1', 0);
+  await a.p.T(`window.__p.setTime(${T})`);
+  await a.p.T('window.__p.shot(1)');
+  const moved = await a.p.T('window.__p.info().refit');
+  await a.p.T('window.__p.shot(1)');
+  const still = await a.p.T('window.__p.info().refit');
+  check('examples/quickstart autoRefit: render() refits after the meshes moved (top level rebuilt), and is a no-op the next frame',
+    moved?.moved === true && moved.copy === 'rebuilt' && still?.moved === false && still.copy === null && still.posed === 0,
+    `moved: ${JSON.stringify(moved)}; still: ${JSON.stringify(still)}`);
+  const A = await a.p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-refit-auto.png', A);
+  const B = (await shotAt('/quickstart/?manual&rt=1&move=1&refit=0', T)).png;
+  savePng('examples-quickstart-refit-off.png', B);
+  // the reference: the same page (same probe), its BVH built from scratch at T
+  await a.p.T('window.__p.rebuildTrace()');
+  const C = await a.p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-refit-built-at-t.png', C);
+  const ac = await a.p.T(`(${DROP_IN_DIFF})(${JSON.stringify(A)}, ${JSON.stringify(C)})`);
+  const bc = await a.p.T(`(${DROP_IN_DIFF})(${JSON.stringify(B)}, ${JSON.stringify(C)})`);
+  const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+  check('examples/quickstart autoRefit: the moved scene matches one built at that pose; without refit it does not (stale traced knot)',
+    errs.length === 0 && ac.regionMean < bc.regionMean / 3 && bc.regionOver > 0.001,
+    `|auto - built at T| ${ac.regionMean.toFixed(3)} / 255 (${(ac.regionOver * 100).toFixed(2)} % px over 12); |refit=0 - built at T| ${bc.regionMean.toFixed(3)} / 255 (${(bc.regionOver * 100).toFixed(2)} % px over 12)${errs.length ? '; ' + errs[0] : ''}`);
+  const cost = await a.p.T('(() => { const r = window.__p.reflections; const ms = []; for (let i = 0; i < 200; i++) { r.trace.refit(); ms.push(r.trace.lastRefit.ms); } ms.sort((x, y) => x - y); return { median: ms[100], p90: ms[180] }; })()');
+  console.log(`  (info) refit() on the still quickstart scene (5 meshes): median ${cost.median.toFixed(4)} ms, p90 ${cost.p90.toFixed(4)} ms CPU`);
+}
+
+/**
+ * W123 (T72): `Reflections` `rebake` (opt-in). examples/quickstart `?move=1&rebake=1`: at rest the watch starts no capture;
+ * after the knot and the ball move, one cycle captures the probe (one probe: one frame); the image then matches the same page
+ * after `reflections.bake()` at that pose far better than a page whose probe was baked once (`exclude=0`: the moving meshes in it).
+ */
+async function quickstartRebakeChecks(pages) {
+  const T = 5.236;
+  console.log('examples/quickstart move + rebake:');
+  const before = results.logs.length;
+  const p = await openPage(`http://127.0.0.1:${PORT}/quickstart/?manual&move=1&rebake=1`);
+  pages.push(p);
+  await p.T('window.__p.stop()');
+  await p.T('window.__p.setTime(0)');
+  await p.T('window.__p.shot(30)');
+  const s1 = await p.T('window.__p.info().rebake');
+  await p.T('window.__p.shot(10)');
+  const s2 = await p.T('window.__p.info().rebake');
+  check('examples/quickstart rebake: at rest no capture runs (10 frames)', s2.cycles === s1.cycles && s2.captured === s1.captured && s2.lastMs === 0,
+    `before ${JSON.stringify(s1)}, after ${JSON.stringify(s2)}`);
+  await p.T(`window.__p.setTime(${T})`);
+  await p.T('window.__p.shot(1)');
+  const s3 = await p.T('window.__p.info().rebake');
+  await p.T('window.__p.shot(1)');
+  const s4 = await p.T('window.__p.info().rebake');
+  check('examples/quickstart rebake: a move starts one cycle, which captures the one probe in that frame and stops',
+    s3.cycles === s2.cycles + 1 && s3.captured === s2.captured + 1 && s3.lastMs > 0 && s4.cycles === s3.cycles && s4.lastMs === 0,
+    `after the move ${JSON.stringify(s3)}, next frame ${JSON.stringify(s4)}`);
+  const A = await p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-live.png', A);
+  // the reference: Reflections.bake() at the new pose (every probe at once, one bounce: D5981)
+  await p.T('window.__p.reflections.bake()');
+  const C = await p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-full-bake.png', C);
+  // (info) the set's own two-bounce bake through the live probes node (what `rebake: { bake: { bounces: 2 } }` captures)
+  await p.T("(() => { const r = window.__p.reflections; r.probes.bake(r.renderer, r.scene, { resolution: r['probeResolution'], far: r['bakeFar']() }); r.resetHistory(); })()");
+  const E = await p.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-two-bounces.png', E);
+  const ce = await p.T(`(${DROP_IN_DIFF})(${JSON.stringify(C)}, ${JSON.stringify(E)})`);
+  console.log(`  (info) Reflections.bake() (one bounce) vs the set's two-bounce bake: ${ce.regionMean.toFixed(3)} / 255 (${(ce.regionOver * 100).toFixed(2)} % px over 12)`);
+  const d = await openPage(`http://127.0.0.1:${PORT}/quickstart/?manual&move=1&exclude=0`);
+  pages.push(d);
+  await d.T('window.__p.stop()');
+  await d.T(`window.__p.setTime(${T})`);
+  const D = await d.T('window.__p.shot(60)');
+  savePng('examples-quickstart-rebake-off.png', D);
+  const ac = await p.T(`(${DROP_IN_DIFF})(${JSON.stringify(A)}, ${JSON.stringify(C)})`);
+  const dc = await p.T(`(${DROP_IN_DIFF})(${JSON.stringify(D)}, ${JSON.stringify(C)})`);
+  const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+  check('examples/quickstart rebake: the live capture matches Reflections.bake() at the new pose; a once-baked probe does not',
+    errs.length === 0 && ac.regionMean < dc.regionMean / 3 && dc.regionOver > 0.001,
+    `|live - full| ${ac.regionMean.toFixed(3)} / 255 (${(ac.regionOver * 100).toFixed(2)} % px over 12); |baked once - full| ${dc.regionMean.toFixed(3)} / 255 (${(dc.regionOver * 100).toFixed(2)} % px over 12)${errs.length ? '; ' + errs[0] : ''}`);
+  console.log(`  (info) one probe capture (256 px, one bounce): ${s3.lastMs.toFixed(2)} ms CPU; the watch at rest ${s2.watchMs.toFixed(3)} ms`);
+}
+
+/**
+ * W123 (T72): `Reflections` `hitColor`. 'lit' and 'final' (last frame's composite: a target of its own, or the upscaler's
+ * input with `antialias`) render with no GPU errors and keep the rest-flicker bound; a canvas resize with 'final' stays valid.
+ * 'final' really reads the composite: with the hits' re-shade off (`hitShading: 'off'`, so a hit shows its source colour
+ * whole) the chrome knot's reflection in the floor carries its own reflections, which 'lit' (three's lighting) lacks. With
+ * the default re-shade a hit's specular is re-shaded from the probes and 'final' moves only the diffuse share (tiny here).
+ */
+async function quickstartHitColorChecks(pages) {
+  const NO_RESHADE = "(async () => { const P = window.__p; P.reflections.ssr.settings.hitShading = 'off'; P.reflections.resetHistory(); return P.shot(40); })()";
+  for (const [aa, label] of [['', ''], ['&aa=upscaler', ' + antialias upscaler']]) {
+    const lit = await dropInChecks(pages, `examples/quickstart hitColor lit${label}`, `/quickstart/?manual&hit=lit${aa}`);
+    const L = await lit.p.T(NO_RESHADE);
+    const fin = await dropInChecks(pages, `examples/quickstart hitColor final${label}`, `/quickstart/?manual&hit=final${aa}`);
+    const info = await fin.p.T('window.__p.info()');
+    const before = results.logs.length;
+    await fin.p.T("(async () => { const c = document.querySelector('#view'); c.style.maxWidth = 'none'; c.style.width = '700px'; await window.__p.shot(3); c.style.width = '1100px'; await window.__p.shot(3); c.style.width = ''; c.style.maxWidth = ''; return window.__p.shot(3); })()");
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    check(`examples/quickstart hitColor final${label}: canvas resizes (700 / 1100 px wide) render with no GPU errors`, errs.length === 0, errs.slice(0, 2).join(' | '));
+    const F = await fin.p.T(NO_RESHADE);
+    savePng(`examples-quickstart-hitColor-final${aa ? '-aa' : ''}-noreshade.png`, F);
+    const d = await fin.p.T(`(${DROP_IN_DIFF})(${JSON.stringify(F)}, ${JSON.stringify(L)})`);
+    check(`examples/quickstart hitColor final${label}: hits read last frame's composite (re-shade off: reflections in reflections, unlike 'lit')`,
+      info.hitColor === 'final' && d.regionMean > 0.4 && d.regionOver > 0.005,
+      `hitColor ${info.hitColor}; |final - lit| ${d.regionMean.toFixed(3)} / 255 (${(d.regionOver * 100).toFixed(2)} % px over 12)`);
+  }
+}
+
 async function dropInChecks(pages, name, url, { frames = 30, maxFlicker = 0.5 } = {}) {
   console.log(`${name}:`);
   const slug = name.replace(/[^a-z0-9]+/gi, '-');
@@ -4857,7 +5004,11 @@ async function main() {
     if (runs('quickstart')) {
       await dropInChecks(pages, 'examples/quickstart', '/quickstart/?manual');
       await dropInChecks(pages, 'examples/quickstart probes only', '/quickstart/probes.html?manual');
-      await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier, no anti-aliasing in the quick start (backlog)
+      await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier; anti-aliasing is opt-in (W123, `?aa=upscaler`: 0.27 -> 0.01 % at full res)
+      await quickstartAAChecks(pages); // W123 (T72): the drop-in's antialias option
+      await quickstartRefitChecks(pages); // W123 (T72): the drop-in refits the BVH to moving meshes (autoRefit)
+      await quickstartRebakeChecks(pages); // W123 (T72): the drop-in re-captures its probe when the scene changes (rebake)
+      await quickstartHitColorChecks(pages); // W123 (T72): the drop-in's hitColor ('final': reflections in reflections)
       // W89 (D5450 / D5451): ray tracing on a renderer built without reflectionsRequiredLimits (WebGPU's default 8 storage buffers per
       // stage). The default provider (packed scene copy) fits: RT runs. A provider that binds one more (split) does not: RT turns
       // itself off with one console warning, SSR + probes go on (no validation error, no black frame).

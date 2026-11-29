@@ -35,6 +35,6 @@ const inlineWorkspace = {
 export default {
   input: Object.fromEntries(['index', 'three', 'core', 'babylon', 'pixi'].map((n) => [n, resolve(tmp, 'src', `${n}.d.ts`)])),
   output: { dir: 'dist', format: 'es', chunkFileNames: 'chunks/reflections-[hash].d.ts' },
-  external: [/^three(\/|$)/, /^@babylonjs\/core(\/|$)/, /^@pmndrs\/(bvh|downsampler|raytracer)(\/|$)/, /^pixi\.js(\/|$)/],
+  external: [/^three(\/|$)/, /^@babylonjs\/core(\/|$)/, /^@pmndrs\/(bvh|downsampler|raytracer|upscaler)(\/|$)/, /^pixi\.js(\/|$)/],
   plugins: [inlineWorkspace, dts({ respectExternal: true, tsconfig: 'tsconfig.build.json' })],
 };

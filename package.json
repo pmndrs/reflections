@@ -112,6 +112,7 @@
     "@babylonjs/core": ">=9.35.0 <10",
     "@pmndrs/bvh": "^0.1.0",
     "@pmndrs/raytracer": "^0.1.0",
+    "@pmndrs/upscaler": "^0.5.0",
     "pixi.js": ">=8.22.0 <9",
     "three": ">=0.187.0"
   },
@@ -123,6 +124,9 @@
       "optional": true
     },
     "@pmndrs/raytracer": {
+      "optional": true
+    },
+    "@pmndrs/upscaler": {
       "optional": true
     },
     "pixi.js": {
