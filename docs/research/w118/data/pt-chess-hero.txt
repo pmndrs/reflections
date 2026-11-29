@@ -1,0 +1,4 @@
+{"name":"off","rows":{"frame":{"px":518400,"pt":148,"ours-denoised":[151.9,7.5]},"glossy":{"px":373043,"pt":151.2,"ours-denoised":[156.7,10.2]}}}
+{"name":"specOcc","rows":{"frame":{"px":518400,"pt":148,"ours-denoised":[151.7,7.4]},"glossy":{"px":373043,"pt":151.2,"ours-denoised":[156.3,10.1]}}}
+{"name":"specOcc fade .447","rows":{"frame":{"px":518400,"pt":148,"ours-denoised":[151.7,7.4]},"glossy":{"px":373043,"pt":151.2,"ours-denoised":[156.4,10.1]}}}
+result {"out":[{"name":"off","spp":32,"rows":{"frame":{"px":518400,"pt":148,"ours-denoised":[151.9,7.5]},"glossy":{"px":373043,"pt":151.2,"ours-denoised":[156.7,10.2]}}},{"name":"specOcc","spp":32,"rows":{"frame":{"px":518400,"pt":148,"ours-denoised":[151.7,7.4]},"glossy":{"px":373043,"pt":151.2,"ours-denoised":[156.3,10.1]}}},{"name":"specOcc fade .447","spp":32,"rows":{"frame":{"px":518400,"pt":148,"ours-denoised":[151.7,7.4]},"glossy":{"px":373043,"pt":151.2,"ours-denoised":[156.4,10.1]}}}],"errors":[]}
