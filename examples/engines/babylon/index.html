@@ -22,11 +22,12 @@
     <canvas id="view"></canvas>
     <div id="panel">
       <label class="check compare"><input type="checkbox" id="ssr" checked /> Screen space</label>
+      <label class="check"><input type="checkbox" id="denoise" checked /> Denoiser</label>
       <label class="check"><input type="checkbox" id="animate" checked /> Animate</label>
       <label>View <select id="cameraView"></select></label>
       <label>Debug <select id="debugView"></select></label>
       <div class="note">
-        Not in the Babylon adapter: the ray-traced fallback, the denoiser, presets.
+        Not in the Babylon adapter: the ray-traced fallback, presets.
         <a href="../three/">three.js</a> has them; <a href="https://pmndrs.github.io/reflections/guides/adapters">the adapter table</a>.
       </div>
     </div>

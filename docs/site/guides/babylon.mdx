@@ -13,10 +13,11 @@ The adapter runs the core screen-space tracer and the probe set on Babylon's own
 - **Probes.** `BabylonProbeSet` captures them with Babylon cube renders, plus an environment slot.
 - **Bounce light from the probes.** `probeIrradiance(material, probes)` lights a PBR material's diffuse from the probes.
 - **Screen-space reflections.** `ScreenSpaceReflections`, on a G-buffer from Babylon's geometry renderer.
+- **The denoiser.** Pass a temporal denoiser (`denoiser/ffx`) and the tracer's signal goes through it.
 - **A composite.** It adds the reflections to the lit image, with debug views.
 - **Frame-graph tasks.** `FrameGraphReflectionsTask` and `FrameGraphReflectionsCompositeTask`.
 
-It does not have the ray-traced fallback, the denoiser, presets, the hybrid resolve or a one-call setup. The
+It does not have the ray-traced fallback, presets, the hybrid resolve or a one-call setup. The
 [adapter comparison](/guides/adapters) has the full table. The adapter handles Babylon's conventions (handedness,
 Y-flipped targets, velocity, gloss and F0) when it builds the [frame contract](/concepts/frame-contract).
 
@@ -29,8 +30,9 @@ npm install @pmndrs/reflections @babylonjs/core
 | Package | Range | When |
 | --- | --- | --- |
 | `@babylonjs/core` | `>=9.35.0 <10` | Always. The tested version is 9.35.0. |
+| `denoiser` | `^2.0.0` | Optional, for the denoiser (`denoiser/ffx`). |
 
-`three`, `pixi.js`, `@pmndrs/raytracer`, `@pmndrs/bvh` and `denoiser` are not used by this adapter.
+`three`, `pixi.js`, `@pmndrs/raytracer` and `@pmndrs/bvh` are not used by this adapter.
 
 ## Minimal setup
 
@@ -90,7 +92,22 @@ Attach it before the first render. `bake()` captures with the probes switched of
 own light. Without the plugin, a scene with no environment texture gets direct light only: the rooms of
 `engines/babylon` read about 60 / 255 darker than three's.
 
-Without a denoiser in this adapter, a glossy surface shows the tracer's raw samples, and they move every frame. Set
+With a denoiser, glossy surfaces come out smooth and steady. Make it on Babylon's device and gate it at the tracer's
+roughness threshold (FFX compares the squared roughness):
+
+```ts
+import { FfxReflectionDenoiser } from 'denoiser/ffx';
+import { getDevice } from '@pmndrs/reflections/babylon';
+
+const denoiser = new FfxReflectionDenoiser(getDevice(engine), { roughnessThreshold: 0.447 ** 2 });
+const ssr = new ScreenSpaceReflections({ engine, probes, denoiser });
+```
+
+`ssr.radiance` is then the denoised signal (`ssr.rawRadiance` is the tracer's own). `ssr.denoise = false` turns it off
+for a frame or more, and `ssr.resetHistory()` drops the camera's and the denoiser's history at a camera cut. Leave
+`ssr.settings.frameIndex` unset with a denoiser: it averages over the noise pattern as it changes.
+
+Without a denoiser, a glossy surface shows the tracer's raw samples, and they move every frame. Set
 `ssr.settings.frameIndex` (for example to 0) to fix the noise pattern, so a still view stays still. The adapter also
 lets every glossy ray march to the end (`minTraversalOccupancy: 0`; core's default stops rays early in a way that changes
 from frame to frame). Leave it at 0 unless you trade a still image for a faster tracer.
@@ -132,6 +149,14 @@ graph.addTask(composite);
 The geometry task needs `disableImageProcessing = true`, so the tracer and the composite get linear HDR. Feed the
 composite's `outputTexture` to your image-processing task. `examples/babylon/src/main.ts` has the whole graph.
 
+A screen-space hit takes the colour the camera sees there, and the tracer re-shades its specular along the reflected
+ray. Babylon's lit colour still holds its lights' highlights as the camera sees them. To hand the tracer a colour
+without them, as the three.js adapter does, add `PREPASS_IRRADIANCE_TEXTURE_TYPE` (half float, RGBA) to the geometry
+task's `textureDescriptions` and set `trace.diffuseTexture = geometry.geometryIrradianceTexture`. `stripSpecularIBL`
+writes the lit colour without specular there. It costs one more colour target (36 bytes per sample, above WebGPU's
+default limit of 32), and on the engine page it changed the reflections by little, so it is off in the examples
+(`?diffuse=1`).
+
 If you rebuild the graph (for a new size, say), build the image-processing task on a `ThinImageProcessingPostProcess`
 given the configuration: `new ThinImageProcessingPostProcess('present', engine, { imageProcessingConfiguration:
 scene.imageProcessingConfiguration })`. The default one compiles its tone mapping and sRGB encode only when that
@@ -143,7 +168,7 @@ change on a rebuild, and the new task presents linear colour, much darker.
 | Piece | What it does |
 | --- | --- |
 | `BabylonProbeSet` | Probes captured with Babylon cube renders, backed by the core probe set. Add the environment as a slot. |
-| `ScreenSpaceReflections` | The core tracer on Babylon's device. With probes, misses and rough pixels take the probe radiance. |
+| `ScreenSpaceReflections` | The core tracer on Babylon's device. With probes, misses and rough pixels take the probe radiance. With a `denoiser`, the radiance is denoised. |
 | `FrameGraphReflectionsTask` | Runs the tracer inside a frame graph. |
 | `FrameGraphReflectionsCompositeTask` | Adds the reflections to the lit image, with debug views (`COMPOSITE_VIEWS`). |
 | `stripSpecularIBL(material)` | Takes the specular IBL term out of a PBR material, because the composite adds it back from the sources. |
@@ -157,7 +182,7 @@ ray-traced pass here, so the storage-buffer count from the three.js adapter does
 
 ## Known gaps
 
-- No ray-traced fallback, no denoiser, no presets and no hybrid resolve. Probes and screen space only.
+- No ray-traced fallback, no presets and no hybrid resolve. Probes, screen space and the denoiser.
 - No one-call setup like `Reflections.create`. You build the frame graph.
 - Materials need `stripSpecularIBL`, and `probeIrradiance` for bounce light. Both work on PBR materials.
 - The bounce light samples the probes along the normal at roughness 1, as three's does. It is not a cosine
@@ -167,7 +192,8 @@ ray-traced pass here, so the storage-buffer count from the three.js adapter does
 ## Live example
 
 [`examples/engines/babylon`](https://github.com/pmndrs/reflections/tree/main/examples/engines/babylon) builds the
-two rooms of the other engine pages in Babylon, with the three probes and screen space as frame-graph tasks; its
+two rooms of the other engine pages in Babylon, with the three probes, screen space and the denoiser as frame-graph tasks; its
 [live page](/examples/engines/babylon/) sits next to the [three.js page](/examples/engines/three/) at the same views.
 [`examples/babylon`](https://github.com/pmndrs/reflections/tree/main/examples/babylon) is the source the snippets above
-come from, and its [live page](/examples/babylon/) takes `?ssr=0`, `?probes=0`, `?view=` and `?variant=workgroup`.
+come from, and its [live page](/examples/babylon/) takes `?ssr=0`, `?probes=0`, `?view=`, `?variant=workgroup`,
+`?denoise=1` and `?diffuse=1`.

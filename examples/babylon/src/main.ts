@@ -13,6 +13,12 @@
 // ?scene=ibl: metal / rough / dielectric spheres and a ground with ambient-occlusion and normal maps
 // (plus clear coat, sheen and bent-normal spheres) under a flat sky (?sky=gradient for the gradient),
 // to compare the composite against Babylon's own specular IBL (`__p.iblCompare()`, D1804).
+//
+// ?denoise=1: the FFX denoiser (the `denoiser` package) through core's denoise seam (W129); `__p.seamGuides()` checks
+// what the seam hands it (roughness through the contract's roughnessUnpack, unpacked normals). Off by default here:
+// the page's checks compare still frames, and a denoised frame keeps settling.
+// ?diffuse=1: the G-buffer's PREPASS_IRRADIANCE target, which the strip plugin fills with the lit colour without
+// specular, as the tracer's scene colour (sceneColorSpecular 'none', D6100); `__p.diffuseCheck()` reads it back.
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine.js';
@@ -53,6 +59,7 @@ import {
   BabylonCubeCapture, BabylonProbeSet, COMPOSITE_VIEWS, FrameGraphReflectionsCompositeTask, FrameGraphReflectionsTask, ScreenSpaceReflections,
   decodeSpecularFactors, getDevice, getGPUTexture, stripSpecularIBL, type CompositeView,
 } from '@pmndrs/reflections/babylon';
+import { FfxReflectionDenoiser } from 'denoiser/ffx';
 
 const q = new URLSearchParams(location.search);
 const manual = q.has('manual');
@@ -324,9 +331,11 @@ const probes = new BabylonProbeSet(scene, { capacity: 1, sourceSize: 128, enviro
 const probeY = q.has('probeFace') ? 2.1 : 2;
 probes.setProbes([{ position: [0, probeY, 0], influenceSize: [16, 4.2, 16], projectionSize: [16, 4.2, 12] }]);
 const variant = (q.get('variant') as 'workgroup' | 'subgroups' | null) ?? 'auto';
-const ssr = new ScreenSpaceReflections({ engine, probes, variant, timestamps: device.features.has('timestamp-query') });
+const denoiser = q.get('denoise') === '1' ? new FfxReflectionDenoiser(device, { roughnessThreshold: 0.447 ** 2 }) : null;
+const ssr = new ScreenSpaceReflections({ engine, probes, variant, timestamps: device.features.has('timestamp-query'), denoiser });
 ssr.enabled = q.get('ssr') !== '0';
 
+const diffuseTarget = q.get('diffuse') === '1';
 let graph: FrameGraph | null = null;
 let composite: FrameGraphReflectionsCompositeTask | null = null;
 
@@ -378,6 +387,7 @@ async function build() {
     { type: Constants.PREPASS_WORLD_NORMAL_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA },
     { type: Constants.PREPASS_REFLECTIVITY_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_UNSIGNED_BYTE, textureFormat: Constants.TEXTUREFORMAT_RGBA },
     { type: Constants.PREPASS_VELOCITY_LINEAR_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA },
+    ...(diffuseTarget ? [{ type: Constants.PREPASS_IRRADIANCE_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_HALF_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RGBA }] : []),
   ];
   graph.addTask(geometry);
 
@@ -397,6 +407,7 @@ async function build() {
   trace.worldNormalTexture = geometry.geometryWorldNormalTexture;
   trace.reflectivityTexture = geometry.geometryReflectivityTexture;
   trace.velocityTexture = geometry.geometryLinearVelocityTexture;
+  if (diffuseTarget) trace.diffuseTexture = geometry.geometryIrradianceTexture;
   graph.addTask(trace);
 
   const debugView = composite?.debugView ?? Math.max(0, COMPOSITE_VIEWS.indexOf((q.get('view') ?? 'final') as CompositeView));
@@ -789,6 +800,102 @@ async function hitOcclusion() {
   return { occludedHits: { ...summary(hit), signedLuma: Number((signed / Math.max(hit.length, 1)).toFixed(3)) }, occludedMisses: summary(miss) };
 }
 
+/**
+ * W129 (T48): what the denoise seam hands the denoiser on Babylon, read back after a frame. Roughness: the seam's r32float
+ * guide (perceptual, after the contract's roughnessUnpack { mul: -1, add: 1 }) against 1 - PREPASS_REFLECTIVITY.a over the
+ * geometry; normals: the seam's unpacked guide against the world-normal target x 2 - 1, and its length. Max abs errors.
+ */
+async function seamGuides() {
+  stopLoop();
+  frame(); frame();
+  await idle();
+  const g = ssr.seam?.guides;
+  if (!g || !g.roughness) return { ok: false, reason: 'no denoiser (load with ?denoise=1)' };
+  const t = ssr.lastFrame!.textures;
+  const refl = await readTexture(t.roughness.texture), rough = await readTexture(g.roughness);
+  const n = await readTexture(t.normal), gn = await readTexture(g.normal);
+  let px = 0, roughErr = 0, normalErr = 0, lengthErr = 0, sum = 0;
+  for (let i = 0; i < rough.data.length; i++) {
+    const gloss = refl.data[i * 4 + 3];
+    if (gloss <= 0) continue; // background (gloss 0 = roughness 1, nothing drawn)
+    px++;
+    const want = 1 - gloss, got = rough.data[i];
+    roughErr = Math.max(roughErr, Math.abs(got - want)); sum += got;
+    let len = 0;
+    for (let c = 0; c < 3; c++) {
+      const w = n.data[i * 4 + c] * 2 - 1, v = gn.data[i * 4 + c];
+      len += v * v;
+      normalErr = Math.max(normalErr, Math.abs(v - w));
+    }
+    lengthErr = Math.max(lengthErr, Math.abs(Math.sqrt(len) - 1));
+  }
+  return {
+    ok: true, px, roughnessMaxErr: Number(roughErr.toFixed(5)), meanRoughness: Number((sum / Math.max(px, 1)).toFixed(4)),
+    normalMaxErr: Number(normalErr.toFixed(5)), normalLengthMaxErr: Number(lengthErr.toFixed(5)),
+    formats: { roughness: g.roughness.format, normal: g.normal.format, motion: g.motion.format, depth: g.depth.format },
+  };
+}
+
+/**
+ * W129: frame-to-frame stability of the final image at rest with the blue noise advancing every frame (a denoiser's
+ * input), over the glossy geometry (perceptual roughness < 0.447) of the canvas: mean |frame - previous| (8-bit, max
+ * channel) over `n` frames after `warm`. `denoise` sets `ssr.denoise` for the run.
+ */
+async function denoiseFlicker(denoise: boolean, n = 16, warm = 30) {
+  stopLoop();
+  const saved = { denoise: ssr.denoise, frameIndex: ssr.settings.frameIndex };
+  ssr.denoise = denoise;
+  delete ssr.settings.frameIndex;
+  ssr.resetHistory();
+  const read = (() => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const g = c.getContext('2d', { willReadFrequently: true })!; return () => { g.drawImage(canvas, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }; })();
+  for (let i = 0; i < warm; i++) frame();
+  await idle();
+  const mat = await readTexture(ssr.lastFrame!.textures.roughness.texture);
+  const W = canvas.width, H = canvas.height;
+  frame(); let prev = read(); await idle();
+  let sum = 0, px = 0;
+  for (let k = 0; k < n; k++) {
+    frame(); const cur = read(); await idle();
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const gloss = mat.data[((H - 1 - y) * W + x) * 4 + 3]; // Babylon's targets are Y-flipped
+      if (gloss <= 0 || 1 - gloss >= 0.447) continue;
+      const i = (y * W + x) * 4;
+      sum += Math.max(Math.abs(cur[i] - prev[i]), Math.abs(cur[i + 1] - prev[i + 1]), Math.abs(cur[i + 2] - prev[i + 2]));
+      if (k === 0) px++;
+    }
+    prev = cur;
+  }
+  ssr.denoise = saved.denoise;
+  if (saved.frameIndex !== undefined) ssr.settings.frameIndex = saved.frameIndex;
+  ssr.resetHistory();
+  return { denoise, glossyPixels: px, frames: n, meanFrameDiff: Number((sum / Math.max(px * n, 1)).toFixed(4)) };
+}
+
+/**
+ * W129 (D6100): the diffuse target (?diffuse=1) against the lit colour, over the geometry (before the sky task: the
+ * tracer reads the colour after it, so the colour is read where the reflectivity says geometry). lit - diffuse is
+ * Babylon's direct specular: never negative (beyond half-float rounding), and 0 on an emissive, unlit surface.
+ * Linear luminance: mean of lit, of diffuse, of the difference; px where diffuse > lit + 1e-3; the max difference.
+ */
+async function diffuseCheck() {
+  stopLoop();
+  frame(); await idle();
+  const t = ssr.lastFrame!.textures;
+  if (t.sceneColor === getGPUTexture(graph!.textureManager.getTextureFromHandle(composite!.sourceTexture!)!)) return { ok: false, reason: 'no diffuse target (?diffuse=1)' };
+  const lit = await readTexture(getGPUTexture(graph!.textureManager.getTextureFromHandle(composite!.sourceTexture!)!));
+  const dif = await readTexture(t.sceneColor);
+  const mat = await readTexture(t.roughness.texture);
+  const L = (d: Float32Array, i: number) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+  let px = 0, sl = 0, sd = 0, neg = 0, max = 0;
+  for (let i = 0; i < mat.data.length / 4; i++) {
+    if (mat.data[i * 4 + 3] <= 0) continue;
+    px++;
+    const a = L(lit.data, i), b = L(dif.data, i);
+    sl += a; sd += b; if (b > a + 1e-3) neg++; max = Math.max(max, a - b);
+  }
+  return { ok: true, px, meanLit: Number((sl / px).toFixed(4)), meanDiffuse: Number((sd / px).toFixed(4)), meanDirectSpecular: Number(((sl - sd) / px).toFixed(4)), diffuseAboveLit: neg, maxDirectSpecular: Number(max.toFixed(3)), conventions: ssr.lastFrame!.conventions.sceneColorSpecular };
+}
+
 Object.assign(window, {
   __p: {
     engine, scene, ssr, probes, get composite() { return composite; }, gpuErrors, views: COMPOSITE_VIEWS,
@@ -847,6 +954,6 @@ Object.assign(window, {
       composite!.setView('final');
       return { missPixels: px, frames: count, meanFrameDiff: Number((sum / count).toFixed(4)), meanLuma: Number((luma / count).toFixed(3)) };
     },
-    stats, orientation, motionCheck, iblCompare, hitOcclusion,
+    stats, orientation, motionCheck, iblCompare, hitOcclusion, seamGuides, denoiseFlicker, diffuseCheck,
   },
 });

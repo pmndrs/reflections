@@ -27,6 +27,14 @@
 // Not carried: the clear coat's tint absorption (colour) and its F0 remap (by luminance only,
 // D3002), and the clear coat's and sheen's own environment lobes, which stay in the lit colour as
 // Babylon computed them.
+//
+// W129 (T48): the plugin also writes the lit colour without any specular, the frame contract's
+// sceneColorSpecular 'none' (three's scene colour), into PREPASS_IRRADIANCE when a geometry render asks
+// for that target: Babylon's final colour minus its direct (punctual-light) specular, sheen and clear
+// coat terms. Babylon would write its diffuse irradiance there (diffuse light only, no emissive); the
+// reflections hand this to the tracer as the hits' view-independent colour, so core's re-shade adds a
+// hit's specular along the ray onto a colour that holds no camera-view highlight (D6100). The clear
+// coat's and sheen's environment lobes stay in it, as in the lit colour.
 import type { Material } from '@babylonjs/core/Materials/material.js';
 import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines.js';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase.js';
@@ -103,6 +111,29 @@ reflectionsSpecular = -reflectionsSpecular;
 }
 
 /**
+ * W129: the direct specular terms of Babylon's final colour (pbrBlockFinalColorComposition, under its own
+ * defines): the punctual lights' base, sheen and clear coat specular. The final colour minus these is the
+ * contract's sceneColorSpecular 'none' (written to PREPASS_IRRADIANCE, see the file header).
+ */
+function directSpecularCode(wgsl: boolean) {
+  const v3 = wgsl ? 'vec3f' : 'vec3';
+  return `${wgsl ? `var reflectionsDirectSpecular: vec3f = vec3f(0.0);` : `vec3 reflectionsDirectSpecular = vec3(0.0);`}
+#ifndef UNLIT
+#ifdef SPECULARTERM
+reflectionsDirectSpecular += finalSpecularScaled;
+#endif
+#ifdef SHEEN
+reflectionsDirectSpecular += finalSheenScaled;
+#endif
+#ifdef CLEARCOAT
+reflectionsDirectSpecular += finalClearCoatScaled;
+#endif
+#endif
+reflectionsDirectSpecular = max(reflectionsDirectSpecular, ${v3}(0.0));
+`;
+}
+
+/**
  * How the plugin packs velocity.z (D1804, D3000): `fallbackLevels` steps for the specular factor
  * (the environment's, 9 bits), `hitLevels` for the hit factor; `fallbackLevels x hitLevels` codes
  * fit the 30 x 1024 normal half floats of one sign.
@@ -146,7 +177,11 @@ export class StripSpecularIBLPlugin extends MaterialPluginBase {
 #if defined(REFLECTIONS_STRIP_SPECULAR_IBL) && defined(REFLECTION)
 finalRadianceScaled = ${zero};
 #endif
-`,
+${directSpecularCode(wgsl)}`,
+      // pbrBlockPrePass: the irradiance write -> the lit colour without specular (W129, regex point)
+      ...(wgsl
+        ? { '!fragData\\[PREPASS_IRRADIANCE_INDEX\\]=vec4f\\(irradiance,writeGeometryInfo\\);': 'fragData[PREPASS_IRRADIANCE_INDEX]=vec4f(max(finalColor.rgb-reflectionsDirectSpecular,vec3f(0.0)),writeGeometryInfo);' }
+        : { '!WRITE_GEOMETRY_FRAGMENT_OUTPUT\\(PREPASS_IRRADIANCE_INDEX,vec4\\(irradiance,writeGeometryInfo\\)\\)': 'WRITE_GEOMETRY_FRAGMENT_OUTPUT(PREPASS_IRRADIANCE_INDEX,vec4(max(finalColor.rgb-reflectionsDirectSpecular,vec3(0.0)),writeGeometryInfo))' }),
       // pbrBlockPrePass: the linear velocity write, z = 0 -> the packed factor (regex point).
       ...(wgsl
         ? { '!fragData\\[PREPASS_VELOCITY_LINEAR_INDEX\\]=vec4f\\(velocity,0\\.0,writeGeometryInfo\\);': 'fragData[PREPASS_VELOCITY_LINEAR_INDEX]=vec4f(velocity,reflectionsSpecular,writeGeometryInfo);' }

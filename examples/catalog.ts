@@ -697,7 +697,7 @@ export const EXAMPLES: readonly ExampleEntry[] = [
       'The two rooms (`examples/shared/rooms.ts`): a `ReflectionProbes` set with one probe per room and one in the doorway, baked once. The loop then uses ' +
       '`Reflections.create(renderer, scene, { probes, denoiser, rayTracing })` and `reflections.render(camera)`. The ray-traced switch rebuilds ' +
       'it with a BVH (`@pmndrs/raytracer`) and refits it as the ball moves. This is the reference the other engine pages are measured against. ' +
-      'React Three Fiber has everything here. Babylon.js and raw WebGPU have probes and screen-space reflections (no ray tracing, and Babylon.js has no denoiser). ' +
+      'React Three Fiber has everything here. Babylon.js and raw WebGPU have probes and screen-space reflections (no ray tracing; Babylon.js has the denoiser too). ' +
       'pixi.js needs the closed pixi-3d beta (the table is in the adapters guide). Each feature has its own page: box-projected probe, screen-space reflections, and the showcase.',
     brief: {
       kind: 'feature',
@@ -750,19 +750,19 @@ export const EXAMPLES: readonly ExampleEntry[] = [
       'The rooms of `examples/shared/rooms.ts` rebuilt in Babylon.js on a `WebGPUEngine` (same sizes, colours, roughness, point lights with cube shadow maps), ' +
       'x negated for Babylon\'s left-handed world so the image matches three\'s. `BabylonProbeSet` captures the same three probes with Babylon cube renders; ' +
       'a frame graph renders the G-buffer, then `FrameGraphReflectionsTask` (core\'s tracer, the probes as its fallback) and ' +
-      '`FrameGraphReflectionsCompositeTask` (lit + split-sum weight x radiance), then ACES. **Missing against engines/three** (`guides/adapters`): ' +
-      'the ray-traced fallback, the denoiser (the glossy floor shows the tracer\'s raw samples), presets, the hybrid resolve. Bounce light comes from the ' +
-      'probes (`probeIrradiance` on every PBR material), as three\'s does; the rooms still read darker than three\'s: without bounce light three\'s ' +
-      'image is about twice as bright as Babylon\'s (direct light, shadows or tone mapping; not yet traced). The older mirror-wall page (lab: babylon) keeps the adapter\'s orientation and IBL checks.',
+      '`FrameGraphReflectionsCompositeTask` (lit + split-sum weight x radiance), then ACES. The FFX denoiser (`denoiser/ffx`) runs through core\'s denoise seam, ' +
+      'as on engines/three (`?denoise=0` shows the tracer\'s raw samples at a fixed noise pattern). **Missing against engines/three** (`guides/adapters`): ' +
+      'the ray-traced fallback, presets, the hybrid resolve. Bounce light comes from the probes (`probeIrradiance` on every PBR material), as three\'s does; ' +
+      'what is left between the two pages (about 7 / 255) is Babylon\'s cube shadows and its gamma-2.2 colour. The older mirror-wall page (lab: babylon) keeps the adapter\'s orientation and IBL checks.',
     brief: {
       kind: 'feature',
       shows: 'The engine-agnostic core on Babylon.js: the same probes and tracer as engines/three, wired into Babylon\'s frame graph, on the same two rooms.',
-      tryThis: ['Turn Screen space off: probes only, as on the three page', 'Set Debug to radiance or confidence: what the tracer hands the composite', 'Open engines/three at the same View: the difference is lighting, shadows and the missing denoiser'],
+      tryThis: ['Turn Denoiser off: the glossy floor shows the tracer\'s raw samples', 'Set Debug to radiance or confidence: what the tracer hands the composite', 'Open engines/three at the same View: the difference is mostly shadows'],
       compare: 'Screen space off (probes only); and engines/three at the same View',
     },
     category: 'engines',
     status: 'experimental',
-    tags: ['babylon', 'frame graph', 'probes', 'ssr'],
+    tags: ['babylon', 'frame graph', 'probes', 'ssr', 'denoiser'],
     docs: 'guides/babylon',
     source: 'examples/engines/babylon',
   },
