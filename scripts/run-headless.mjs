@@ -63,7 +63,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * hang is caught in the section it happens in, which the message names. The measurement modes keep
  * their hour. CHECK_SECTION_BUDGET_MS overrides every budget (to test the time-out path).
  */
-const LONG_RUN = probeBenchFull || ssrBenchFull || mirrorBiasFull || ['probe-layouts-measure', 'probe-bindings-measure', 'probe-lookup-cost', 'probe-lookup-ab', 'probe-lookup-parity', 'ssr-exp-baseline', 'ssr-exp-grazing'].includes(only);
+const LONG_RUN = probeBenchFull || ssrBenchFull || mirrorBiasFull || ['probe-layouts-measure', 'probe-bindings-measure', 'probe-lookup-cost', 'probe-lookup-ab', 'probe-lookup-parity', 'ssr-exp-baseline', 'ssr-exp-grazing', 'compare-readout'].includes(only);
 const budgetFor = (section) => Number(process.env.CHECK_SECTION_BUDGET_MS) || (LONG_RUN ? 3_600_000 : section === 'catalog' ? 1_800_000 : 600_000);
 const runStart = Date.now();
 const sectionTimes = [];
@@ -3499,6 +3499,37 @@ async function benchChecks(pages) {
 }
 
 /**
+ * W119 (T57, `--only compare-readout`): W21's compare readout again (docs/research/showcase-compare.md), against today's
+ * reference (@pmndrs/pathtracer + OIDN, clear coat in). compare.html's Measure per scene at its first pose: every raster
+ * method from reset, `COMPARE_WARMUP` (48) frames, then `COMPARE_FRAMES` (32) measured, the reference at
+ * `COMPARE_SPP` (256) spp, a 0.05 deg/frame orbit of 32 frames. Scenes `COMPARE_SCENES` (toyCar, carConcept, chess,
+ * sponza); `COMPARE_EXTRA` adds URL keys (e.g. `floorRoughness=0.25`). Out: OUT/compare-readout<-label>.json (`COMPARE_LABEL`).
+ */
+async function compareReadout(pages) {
+  console.log('W119 compare readout (compare.html Measure):');
+  const spp = Number(process.env.COMPARE_SPP ?? 256), warmup = Number(process.env.COMPARE_WARMUP ?? 48), frames = Number(process.env.COMPARE_FRAMES ?? 32);
+  const scenes = (process.env.COMPARE_SCENES ?? 'toyCar,carConcept,chess,sponza').split(',');
+  const extra = process.env.COMPARE_EXTRA ? `&${process.env.COMPARE_EXTRA}` : '';
+  const label = process.env.COMPARE_LABEL ? `-${process.env.COMPARE_LABEL}` : '';
+  const methods = (process.env.COMPARE_METHODS ?? 'ours-raw,ours-denoised,ours-rt,probes,three-raw,three-denoise,three-ffx').split(',');
+  const out = { spp, warmup, frames, extra, date: new Date().toISOString(), scenes: {} };
+  const file = path.join(OUT, `compare-readout${label}.json`);
+  for (const scene of scenes) {
+    const before = results.logs.length;
+    const p = await openPage(`http://127.0.0.1:${PORT}/showcase/compare.html?manual&scene=${scene}&left=ours-denoised&right=pathtraced${extra}`);
+    pages.push(p);
+    const m = await p.T(`window.__p.measure({ samples: ${spp}, warmup: ${warmup}, frames: ${frames}, methods: ${JSON.stringify(methods)} })`);
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    out.scenes[scene] = m;
+    for (const r of m.rows) console.log(`  ${scene} ${r.method.padEnd(14)} MAD ${r.mad.toFixed(2)} bias ${r.bias.toFixed(2)} std ${r.stdMean.toFixed(2)} / ${r.stdP99.toFixed(1)} orbit ${r.orbit?.toFixed(2)}`);
+    check(`compare readout ${scene} (${m.pose}, ${m.referenceSamples} spp, ${m.glossyPixels} glossy px): every method measured, no GPU errors`, errs.length === 0 && m.rows.length === methods.length, errs[0] ?? '');
+    fs.mkdirSync(OUT, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(out, null, 1));
+    p.close(); pages.splice(pages.indexOf(p), 1);
+  }
+  console.log(`  saved ${path.relative(process.cwd(), file)}`);
+}
+/**
  * W89 (`--only pt-reference`, opt-in): the path-traced reference per bench scene, to A/B a reference change. Per scene at
  * its hero pose: bench Measure with `PT_SPP` (default 32) reference samples (+ OIDN), ours + RT and ours denoised (16 warm-up
  * frames, 4 measured): per region (frame, glossy) the reference's mean luma and each method's MAD against it. The reference
@@ -4402,6 +4433,7 @@ async function main() {
     if (only === 'probe-lookup-ab') await probeLookupAB(pages); // W63: lookup variants interleaved in one page, JSON to out/w63-probe-lookup-ab.json
     if (only === 'probe-cluster-build') await probeClusterBuild(pages); // W63: a clustered volume list's build cost (compute), JSON to out/w63-cluster-build.json
     if (only === 'probe-lookup-parity') await probeLookupParity(pages); // W63: a lookup variant vs the shipped lookup, image for image
+    if (only === 'compare-readout') await compareReadout(pages); // W119 (T57): W21's readout against today's reference
     if (only === 'probe-parity') await probeParity(pages); // W108: fixed frames of every probe path, pixel for pixel against a saved base (--parity-base)
     if (runs('probe-pair')) await probePairChecks(pages); // W109 (T41): one volume walk for a material's radiance + irradiance, = two walks to the pixel
     if (only === 'probe-orient-cost') {

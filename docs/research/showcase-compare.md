@@ -1,18 +1,20 @@
 # Showcase vs a path tracer, and ours vs three's SSRNode + FFX (W21)
 
+> **Re-run (W119, 2026-11-29).** Every number in the short answers and in section 2's readout is now from a re-run against today's reference: @pmndrs/pathtracer 0.1.0 (D5453), clear coat in, **256 spp + OIDN**, the same Measure (48 warm-up frames, 32 measured, 0.05°/frame orbit of 32 frames, AA off, 960x540, the scenes' first pose). W21's numbers (the old WebGL reference, clear coat dropped, 592-2109 spp, not denoised) are kept beside them. Both the reference and our pipeline changed since W21 (about 100 workstreams), so a W21 -> W119 move is not one cause. Data: `docs/research/w119/compare-readout-*.json`; re-run with `pnpm check -- --only compare-readout` (`COMPARE_SCENES`, `COMPARE_SPP`, `COMPARE_EXTRA`, `COMPARE_LABEL`). The screenshots in this page are still W21's.
+
 **Short answers.**
-1. **"With RT on the scenes look very different": the path tracer sides with RT.** It agrees with ours + RT on what the floor reflects of the model: the car's underside and far side, and the chess pieces under the board. SSR alone can't see those, so it fills them with the probe, which on the studio stages is the bright environment. What still differs from the path tracer in both of our modes is the environment seen in the near-mirror floor. Ours shows it blurred, because the misses (SSR and RT alike) take a 128 px probe. three's SSR samples the HDRI directly, so it is sharp there, and that is where three beats us on the studio stages. In Sponza it's the reverse: three's shaded floor reflects the sky (MAD 64.7 against our 26.9).
+1. **"With RT on the scenes look very different": the path tracer sides with RT.** It agrees with ours + RT on what the floor reflects of the model: the car's underside and far side, and the chess pieces under the board. SSR alone can't see those, so it fills them with the probe, which on the studio stages is the bright environment. What still differs from the path tracer in both of our modes is the environment seen in the near-mirror floor. Ours shows it blurred, because the misses (SSR and RT alike) take a 128 px probe. three's SSR samples the HDRI directly, so it is sharp there, and that is where three beats us on the studio stages. In Sponza it's the reverse: three's shaded floor reflects the sky (MAD 66.4 against our 16.5; W21: 64.7 against 26.9).
 2. **"Ours boils, the denoiser repo's demo doesn't": in this tool, ours does not boil more than three's SSRNode + FFX.**
-   - **At rest,** our denoised temporal std is 3–5x lower on every scene: 0.03–0.14 against 0.15–0.65 (8-bit luma).
-   - **In a slow orbit,** the flicker is equal on the cars and in Sponza. On chess it is higher (0.25 against 0.16), with a confound explained below.
-   - **Raw,** ours is quieter than three's raw too (std 0.45–9.3 against 1.9–20.6).
+   - **At rest,** our denoised temporal std is 5–8x lower on every scene: 0.03–0.13 against 0.16–0.65 (8-bit luma; W21: 3–5x, 0.03–0.14 against 0.15–0.65).
+   - **In a slow orbit,** ours is now lower on both cars (toyCar 0.13 against 0.20, carConcept 0.25 against 0.34), equal in Sponza (2.29 against 2.31), and on chess within 0.02 (0.19 against 0.17; W21: 0.25 against 0.16, with the confound explained below).
+   - **Raw,** ours is quieter than three's raw too (std 0.31–8.05 against 2.07–20.8; W21: 0.45–9.3 against 1.9–20.6).
    - **Inputs:** I found no wrong input convention to the denoiser, so nothing was fixed.
    - **Why the demo looks calm:** different content and post-processing (forced roughness 0.3, no normal maps, `mirrorBias` 0.5, TRAA + sharpen + grade). These would hide noise for either pipeline.
    - **Real structural gap:** our one ray per 2x2 quad runs without FFX's variance-guided extra rays.
 
 The tool is `examples/showcase/compare.html`. The data is in `docs/research/showcase-compare.json`, the screenshots in `docs/research/showcase-compare/`. The machine was Apple Silicon with Chrome headless (WebGPU on Metal, WebGL on ANGLE/Metal), at 960x540.
 
-> **Update (W23).** The reference is now three-gpu-pathtracer's **WebGPU** tracer (0.0.28) plus an **OIDN denoise** (the Denoiser repo's `denoiser` package), and it **stops**: at rest it traces to *Max samples* (default 8), denoises once, shows that, and goes idle. Moving the camera restarts it. **Clearcoat renders correctly in this tracer and is back in the reference.** The A / B sides are picked in a bar above the image, with one-click pairs. The numbers below were measured by W21 against the old WebGL reference (clearcoat dropped, 592-2109 spp, not denoised) and have not been re-run. A quick check on carConcept at 32 denoised spp gives the same MADs for ours (20.8 against 21.0) and ours + RT (17.5 against 17.5).
+> **Update (W23).** The reference is now three-gpu-pathtracer's **WebGPU** tracer (0.0.28) plus an **OIDN denoise** (the Denoiser repo's `denoiser` package), and it **stops**: at rest it traces to *Max samples* (default 8), denoises once, shows that, and goes idle. Moving the camera restarts it. **Clearcoat renders correctly in this tracer and is back in the reference.** The A / B sides are picked in a bar above the image, with one-click pairs. The numbers below were measured by W21 against the old WebGL reference (clearcoat dropped, 592-2109 spp, not denoised); W119 re-ran them against today's reference (see the re-run note at the top). A quick check on carConcept at 32 denoised spp gives the same MADs for ours (20.8 against 21.0) and ours + RT (17.5 against 17.5).
 
 ## The tool
 
@@ -56,15 +58,15 @@ Two bugs in the tool were found and fixed while building it, so they are not in 
   - Ours + RT shows the same.
   - Ours (SSR only) leaves a **white gap** between the car and its reflection, and the rear of the reflection breaks up. Those rays leave the screen or pass under the car, where the camera sees nothing, so the composite fills them with the probe, which there is the bright studio.
   - three's SSR fades the reflection out instead: its misses take the HDRI.
-  - On the glossy pixels, MAD goes 21.0 → **17.5** with RT on carConcept, 26.9 → **24.2** in Sponza, and is unchanged on toyCar (16.7 → 16.4) and chess (14.1 → 14.0).
+  - On the glossy pixels, MAD goes 16.1 → **12.4** with RT on carConcept, 16.5 → **15.4** in Sponza, and moves little on toyCar (12.1 → 11.8) and chess (10.2 → 9.9). (W21: 21.0 → 17.5, 26.9 → 24.2, 16.7 → 16.4, 14.1 → 14.0.)
   - The gap is also what W22 is fixing (the blend is by confidence only). Here RT replaces the gap's content, so it changes most where SSR can't see.
 - **The environment in the floor: neither of our modes is right.** The path tracer shows the studio's softbox and stand sharp in the mirror floor (roughness 0.03), and so does three's SSR, which samples the HDRI. Ours shows a soft bright blob.
   - Our misses (screen-space and traced alike) take the probe, a 128 px capture projected onto a far box. It can't hold a mirror-sharp HDRI.
-  - **Probes only** has the largest bias of all (19.3 / 25.3 / 15.5 on toyCar / carConcept / chess).
-  - This is most of our error on the studio stages, and it is why three + FFX has the lower MAD there (5.2 / 15.7 / 3.7 against our 16.7 / 21.0 / 14.1).
+  - **Probes only** has the largest bias of ours (14.9 / 21.4 / 11.9 on toyCar / carConcept / chess; W21: 19.3 / 25.3 / 15.5).
+  - This is most of our error on the studio stages, and it is why three + FFX has the lower MAD on toyCar and chess (5.4 / 3.8 against our 12.1 / 10.2; W21: 5.2 / 3.7 against 16.7 / 14.1). On carConcept ours + RT is now below it (12.4 against 15.3) and ours denoised level with it (16.1; W21: 15.7 against 21.0 and 17.5).
   - It also blurs any HDRI light into a halo on the floor.
 - **Sponza: the path tracer is closer to ours than to three.**
-  - In the shaded aisle the path tracer's polished floor reflects the dark arches and the torches. Ours (probes per region) is dark and warm. three's is pale, because its misses go to the sky HDRI (MAD 64.7 against our 26.9, ours + RT 24.2).
+  - In the shaded aisle the path tracer's polished floor reflects the dark arches and the torches. Ours (probes per region) is dark and warm. three's is pale, because its misses go to the sky HDRI (MAD 66.4 against our 16.5, ours + RT 15.4; W21: 64.7 against 26.9 and 24.2).
   - **Caveat:** Sponza's reference differs everywhere, not just in reflections. The raster pipelines have unoccluded image-based diffuse (no AO), so the aisles are much brighter than the path tracer's (D2303). Use Sponza for where reflections go, not for absolute numbers.
 
 ![sponza floor](showcase-compare/crop-sponza-floor.jpg)
@@ -77,6 +79,43 @@ More shots: [toyCar](showcase-compare/grid-toyCar.jpg), [chess](showcase-compare
 ## 2. Boiling: ours vs three's SSRNode + FFX
 
 ### Readout, default scenes (still camera, 8-bit display units over the glossy mask)
+
+**W119 re-run** (256 spp + OIDN reference, @pmndrs/pathtracer 0.1.0, clear coat in; Sponza at its first pose, `courtyard`):
+
+| scene | method | MAD | bias | std mean / p99 | orbit 0.05°/f |
+|---|---|---|---|---|---|
+| toyCar (335k px) | ours raw | 12.04 | 11.99 | 0.31 / 6.2 | 0.43 |
+| | **ours denoised** | 12.11 | 12.11 | **0.03 / 1.0** | **0.13** |
+| | ours + RT | 11.83 | 11.83 | 0.06 / 1.0 | 0.13 |
+| | probes only | 14.93 | 14.93 | 0 / 0 | 0.13 (floor) |
+| | three raw | 5.45 | 4.84 | 2.69 / 68.6 | 2.29 |
+| | three + its denoiser | 5.32 | 5.32 | 0.10 / 1.6 | 0.15 |
+| | **three + FFX** | 5.42 | 5.42 | **0.20 / 3.6** | **0.20** |
+| carConcept (368k) | ours raw | 16.41 | 15.89 | 1.95 / 35.6 | 2.31 |
+| | **ours denoised** | 16.09 | 16.09 | **0.09 / 1.5** | **0.25** |
+| | ours + RT | 12.35 | 12.34 | 0.13 / 1.6 | 0.28 |
+| | probes only | 21.38 | 21.38 | 0 / 0 | 0.26 (floor) |
+| | three raw | 17.18 | 14.31 | 8.32 / 84.9 | 6.94 |
+| | three + its denoiser | 15.29 | 15.29 | 0.25 / 2.4 | 0.26 |
+| | **three + FFX** | 15.33 | 15.32 | **0.48 / 5.3** | **0.34** |
+| chess (373k) | ours raw | 10.42 | 10.22 | 0.68 / 23.9 | 0.95 |
+| | **ours denoised** | 10.23 | 10.23 | **0.03 / 0.6** | **0.19** |
+| | ours + RT | 9.88 | 9.88 | 0.05 / 0.6 | 0.19 |
+| | probes only | 11.89 | 11.89 | 0 / 0 | 0.22 (floor) |
+| | three raw | 4.59 | 3.97 | 2.07 / 37.5 | 1.82 |
+| | three + its denoiser | 3.71 | 3.71 | 0.10 / 1.3 | 0.16 |
+| | **three + FFX** | 3.76 | 3.76 | **0.16 / 2.1** | **0.17** |
+| Sponza (120k) | ours raw | 16.44 | 16.43 | 0.74 / 6.2 | 2.86 |
+| | **ours denoised** | 16.48 | 16.48 | **0.04 / 0.4** | **2.29** |
+| | ours + RT | 15.42 | 15.42 | 0.04 / 0.4 | 2.30 |
+| | probes only | 18.94 | 18.94 | 0 / 0 | 2.71 (floor) |
+| | three raw | 65.88 | 65.75 | 5.91 / 27.6 | 6.50 |
+| | three + its denoiser | 66.39 | 66.39 | 0.31 / 1.4 | 2.31 |
+| | **three + FFX** | 66.36 | 66.36 | **0.33 / 1.8** | **2.31** |
+
+What moved since W21: our MAD fell by 3.8-4.9 on the studio stages and by 10 in Sponza (ours + RT 24.2 -> 15.4); three's moved by less than 2 everywhere. Our denoised orbit fell on every scene (toyCar 0.17 -> 0.13, carConcept 0.33 -> 0.25, chess 0.25 -> 0.19), three + FFX's stayed. The chess orbit gap of section 2 is now 0.02. "probes only" is no longer the orbit floor in Sponza (2.71 against ours denoised 2.29): the probe-only frame moves with the camera like the rest. One run per number; the 256 spp reference is OIDN-denoised, so sub-8-bit differences in MAD / bias are within its bias (D2305).
+
+**W21** (old WebGL reference, clear coat dropped, 592-2109 spp, not denoised):
 
 | scene | method | MAD | bias | std mean / p99 | orbit 0.05°/f |
 |---|---|---|---|---|---|
@@ -111,7 +150,7 @@ More shots: [toyCar](showcase-compare/grid-toyCar.jpg), [chess](showcase-compare
 
 The references are 592–2109 spp. MAD and bias are against the path tracer, std and orbit need no reference. Sponza's orbit floor (2.25) is high because of its texture detail and moving edges.
 
-**Glossy floor** (carConcept, `?floorRoughness=0.25`, where one ray per quad is noisiest):
+**Glossy floor** (carConcept, `?floorRoughness=0.25`, where one ray per quad is noisiest). W119 re-run, 0.05°/f orbit only (MAD against the 256 spp reference in brackets): probes only 0 / 0, 0.24 [26.41]; ours raw 8.05 / 65.7, 8.68 [22.78]; **ours denoised 0.13 / 1.5, 0.27** [19.54]; three raw 20.80 / 77.2, 18.01 [35.39]; **three + FFX 0.65 / 3.3, 0.35** [27.69]; three + its denoiser 0.48 / 3.0, 0.37 [27.85]. The same picture as W21 at rest; in the slow orbit ours is now below three + FFX (0.27 against 0.35). W21:
 
 | method | std mean / p99 | orbit 0.05°/f | orbit 0.5°/f |
 |---|---|---|---|
@@ -188,3 +227,4 @@ So the demo is not cherry-picked against us. It is a different scene, tuned towa
 - **Masks and reference coverage.** One mask, from our G-buffer, is used for every method, so it lines up with the other methods only as well as their geometry does (it does: same scene). Our glossy threshold also excludes rougher pixels three's SSR still traces.
 - **The path tracer is not a perfect reference.** Clearcoat is dropped, the sun shadow is hard, and image-based diffuse is occluded in the reference only (D2303). On the studio stages the last point matters little. In Sponza it dominates the absolute numbers.
 - **One run per number, no repeat.** Timing was not measured.
+- **The reference changed (W119).** The re-run's reference is @pmndrs/pathtracer + OIDN at 256 spp with clear coat; W21's was the WebGL tracer, clear coat dropped, not denoised. The caveats above about the hard sun shadow and occluded image-based diffuse still apply (D2303, D5453).
