@@ -1,0 +1,39 @@
+diff --git a/examples/ssr/src/main.ts b/examples/ssr/src/main.ts
+index 08b0c05..337cc45 100644
+--- a/examples/ssr/src/main.ts
++++ b/examples/ssr/src/main.ts
+@@ -484,7 +484,9 @@ async function main() {
+   };
+   async function buildProvider(meshes: THREE.Mesh[]) {
+     const t0 = performance.now();
+-    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures });
++    // W128 (T45): `&anyHitOrder=far|near|larger`, the any-hit walk's child order (default the raytracer's 'far')
++    const anyHitOrder = (q.get('anyHitOrder') ?? undefined) as 'far' | 'near' | 'larger' | undefined;
++    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures, ...(anyHitOrder ? { anyHitOrder } : {}) });
+     const i = built.provider.info;
+     return { provider: built.provider as ExampleProvider, pmndrs: built, refit: built.refit, info: { kind: '@pmndrs/raytracer' as const, meshes: meshes.length, triangles: i.triangles, buildMs: performance.now() - t0, builder: i.builder, fallbackReason: i.fallbackReason, packing: i.packing } };
+   }
+diff --git a/packages/core/src/trace/raytracer.ts b/packages/core/src/trace/raytracer.ts
+index e52fb73..2a62e63 100644
+--- a/packages/core/src/trace/raytracer.ts
++++ b/packages/core/src/trace/raytracer.ts
+@@ -208,6 +208,11 @@ export interface RaytracerTraceProviderOptions {
+   shade?: Readonly<Record<string, unknown>>;
+   /** Minify the provider's WGSL (line breaks kept). Default true: the module with `rtShade` is ~50 KB unminified. */
+   minify?: boolean;
++  /**
++   * W128 (T45): the any-hit walk's child order (@pmndrs/raytracer's / bvh's `anyHitOrder`), for hit shadow rays and lobe
++   * occlusion rays. Default: the raytracer's ('far'). Only the cost changes, never the answer.
++   */
++  anyHitOrder?: 'far' | 'near' | 'larger';
+   /**
+    * How the scene copy is bound (@pmndrs/raytracer's `SceneCopyPacking`, W89 / D5450). 'auto' (default): 'packed' (one storage
+    * buffer: header + table + data) unless that buffer would pass the device's `maxStorageBufferBindingSize`, then 'split'
+@@ -800,6 +805,7 @@ export class RaytracerTraceProvider implements TraceProvider {
+       shade: this.options.shade ?? {},
+       minify: this.options.minify ?? true,
+       ...(alpha ? { triangleFilter: null } : {}),
++      ...(this.options.anyHitOrder ? { anyHitOrder: this.options.anyHitOrder } : {}),
+     });
+     const o = textureOptions(this.options);
+     return module + (textures ? texturedMaterialWgsl(o.cone) : materialWgsl) + (alpha ? alphaFilterWgsl(this.alphaPlan!, o.alphaCone) : '') + shadowMaskWgsl(this.shadowMasks) + seamWgsl;

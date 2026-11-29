@@ -1,0 +1,32 @@
+{
+ "rounds": 3,
+ "job": "t45.js",
+ "prelude": "const N = 40, WARM = 20;",
+ "scratch": "/private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/shots-tmp",
+ "configs": [
+  {
+   "name": "moving far",
+   "url": "ssr/?scene=moving&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=far"
+  },
+  {
+   "name": "moving near",
+   "url": "ssr/?scene=moving&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=near"
+  },
+  {
+   "name": "moving larger",
+   "url": "ssr/?scene=moving&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=larger"
+  },
+  {
+   "name": "sponza far",
+   "url": "ssr/?scene=showcaseSponza&pose=courtyard&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=far"
+  },
+  {
+   "name": "sponza near",
+   "url": "ssr/?scene=showcaseSponza&pose=courtyard&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=near"
+  },
+  {
+   "name": "sponza larger",
+   "url": "ssr/?scene=showcaseSponza&pose=courtyard&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=larger"
+  }
+ ]
+}

@@ -1,0 +1,404 @@
+{
+ "plan": {
+  "rounds": 3,
+  "job": "t45.js",
+  "prelude": "const N = 40, WARM = 20;",
+  "scratch": "/private/tmp/claude-502/-Users-dex-Developer-reflections/0ec73c71-f289-4d2c-a403-0831080ec8c3/scratchpad/w128/shots-tmp",
+  "configs": [
+   {
+    "name": "moving far",
+    "url": "ssr/?scene=moving&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=far"
+   },
+   {
+    "name": "moving near",
+    "url": "ssr/?scene=moving&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=near"
+   },
+   {
+    "name": "moving larger",
+    "url": "ssr/?scene=moving&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=larger"
+   },
+   {
+    "name": "sponza far",
+    "url": "ssr/?scene=showcaseSponza&pose=courtyard&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=far"
+   },
+   {
+    "name": "sponza near",
+    "url": "ssr/?scene=showcaseSponza&pose=courtyard&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=near"
+   },
+   {
+    "name": "sponza larger",
+    "url": "ssr/?scene=showcaseSponza&pose=courtyard&w=1920&h=1080&timing&rt=1&aa=off&anyHitOrder=larger"
+   }
+  ]
+ },
+ "summary": {
+  "moving far": {
+   "anyHit": {
+    "med": 0.898,
+    "min": 0.783,
+    "max": 1.058,
+    "n": 3
+   },
+   "closestOnly": {
+    "med": 0.527,
+    "min": 0.437,
+    "max": 0.63,
+    "n": 3
+   },
+   "anyHitShare": {
+    "med": 0.371,
+    "min": 0.347,
+    "max": 0.428,
+    "n": 3
+   }
+  },
+  "moving near": {
+   "anyHit": {
+    "med": 0.869,
+    "min": 0.814,
+    "max": 1.006,
+    "n": 3
+   },
+   "closestOnly": {
+    "med": 0.457,
+    "min": 0.408,
+    "max": 0.516,
+    "n": 3
+   },
+   "anyHitShare": {
+    "med": 0.411,
+    "min": 0.406,
+    "max": 0.489,
+    "n": 3
+   }
+  },
+  "moving larger": {
+   "anyHit": {
+    "med": 0.918,
+    "min": 0.752,
+    "max": 1.109,
+    "n": 3
+   },
+   "closestOnly": {
+    "med": 0.521,
+    "min": 0.472,
+    "max": 0.597,
+    "n": 3
+   },
+   "anyHitShare": {
+    "med": 0.397,
+    "min": 0.28,
+    "max": 0.511,
+    "n": 3
+   }
+  },
+  "sponza far": {
+   "anyHit": {
+    "med": 2.259,
+    "min": 2.208,
+    "max": 2.264,
+    "n": 3
+   },
+   "closestOnly": {
+    "med": 1.01,
+    "min": 1.006,
+    "max": 1.07,
+    "n": 3
+   },
+   "anyHitShare": {
+    "med": 1.203,
+    "min": 1.189,
+    "max": 1.254,
+    "n": 3
+   }
+  },
+  "sponza near": {
+   "anyHit": {
+    "med": 2.594,
+    "min": 2.593,
+    "max": 3.442,
+    "n": 3
+   },
+   "closestOnly": {
+    "med": 1.123,
+    "min": 1.02,
+    "max": 1.638,
+    "n": 3
+   },
+   "anyHitShare": {
+    "med": 1.575,
+    "min": 1.47,
+    "max": 1.804,
+    "n": 3
+   }
+  },
+  "sponza larger": {
+   "anyHit": {
+    "med": 2.209,
+    "min": 2.082,
+    "max": 2.662,
+    "n": 3
+   },
+   "closestOnly": {
+    "med": 0.984,
+    "min": 0.959,
+    "max": 1.439,
+    "n": 3
+   },
+   "anyHitShare": {
+    "med": 1.222,
+    "min": 1.123,
+    "max": 1.226,
+    "n": 3
+   }
+  }
+ },
+ "raw": {
+  "moving far": [
+   {
+    "anyHit": {
+     "med": 1.0581
+    },
+    "closestOnly": {
+     "med": 0.6304
+    },
+    "anyHitShare": {
+     "med": 0.4277
+    },
+    "hash": "c3ee18dc",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 0.7834
+    },
+    "closestOnly": {
+     "med": 0.4368
+    },
+    "anyHitShare": {
+     "med": 0.3466
+    },
+    "hash": "58ba61fc",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 0.8977
+    },
+    "closestOnly": {
+     "med": 0.527
+    },
+    "anyHitShare": {
+     "med": 0.3707
+    },
+    "hash": "f16a336d",
+    "gpuErrors": []
+   }
+  ],
+  "moving near": [
+   {
+    "anyHit": {
+     "med": 0.8687
+    },
+    "closestOnly": {
+     "med": 0.4574
+    },
+    "anyHitShare": {
+     "med": 0.4113
+    },
+    "hash": "8a31ac46",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 1.0055
+    },
+    "closestOnly": {
+     "med": 0.516
+    },
+    "anyHitShare": {
+     "med": 0.4895
+    },
+    "hash": "6dc3b8d8",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 0.814
+    },
+    "closestOnly": {
+     "med": 0.4078
+    },
+    "anyHitShare": {
+     "med": 0.4062
+    },
+    "hash": "abf70abf",
+    "gpuErrors": []
+   }
+  ],
+  "moving larger": [
+   {
+    "anyHit": {
+     "med": 0.752
+    },
+    "closestOnly": {
+     "med": 0.4724
+    },
+    "anyHitShare": {
+     "med": 0.2796
+    },
+    "hash": "26f45dc7",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 1.1089
+    },
+    "closestOnly": {
+     "med": 0.5974
+    },
+    "anyHitShare": {
+     "med": 0.5115
+    },
+    "hash": "f6d33936",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 0.9182
+    },
+    "closestOnly": {
+     "med": 0.5211
+    },
+    "anyHitShare": {
+     "med": 0.3971
+    },
+    "hash": "9734b99f",
+    "gpuErrors": []
+   }
+  ],
+  "sponza far": [
+   {
+    "anyHit": {
+     "med": 2.2083
+    },
+    "closestOnly": {
+     "med": 1.0055
+    },
+    "anyHitShare": {
+     "med": 1.2028
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 2.2641
+    },
+    "closestOnly": {
+     "med": 1.0099
+    },
+    "anyHitShare": {
+     "med": 1.2542
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 2.2588
+    },
+    "closestOnly": {
+     "med": 1.0697
+    },
+    "anyHitShare": {
+     "med": 1.1891
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   }
+  ],
+  "sponza near": [
+   {
+    "anyHit": {
+     "med": 2.5933
+    },
+    "closestOnly": {
+     "med": 1.1228
+    },
+    "anyHitShare": {
+     "med": 1.4705
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 3.4421
+    },
+    "closestOnly": {
+     "med": 1.6383
+    },
+    "anyHitShare": {
+     "med": 1.8038
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 2.5943
+    },
+    "closestOnly": {
+     "med": 1.0198
+    },
+    "anyHitShare": {
+     "med": 1.5745
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   }
+  ],
+  "sponza larger": [
+   {
+    "anyHit": {
+     "med": 2.2092
+    },
+    "closestOnly": {
+     "med": 0.9835
+    },
+    "anyHitShare": {
+     "med": 1.2257
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 2.6615
+    },
+    "closestOnly": {
+     "med": 1.4394
+    },
+    "anyHitShare": {
+     "med": 1.2221
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   },
+   {
+    "anyHit": {
+     "med": 2.082
+    },
+    "closestOnly": {
+     "med": 0.9589
+    },
+    "anyHitShare": {
+     "med": 1.1231
+    },
+    "hash": "06239299",
+    "gpuErrors": []
+   }
+  ]
+ }
+}
