@@ -1881,11 +1881,12 @@ async function haloOptionChecks(pages) {
 /**
  * `--only lobe-mix-motion` (W115, T13, D5820): `hitLobeFilterMixed` reads last frame's hit source; in motion that is
  * one frame late unless it is reprojected (`hitLobeFilterMixedReproject`). RT on, denoiser and AA off, a fixed frame
- * index, so the only temporal input left is the hit source. Per scene (LAG_SCENES: `ssr:<scene>` on examples/ssr,
- * `bench:<scene>@<pose>` on the bench's ours-rt) and orbit speed (LAG_DEGS, deg per frame): metrics.motionLag (each
+ * index, so the only temporal input left is the hit source. Per scene (LAG_SCENES, examples/ssr scenes incl. the
+ * asset ones) and orbit speed (LAG_DEGS, deg per frame): metrics.motionLag (each
  * moving frame against the same pose rendered again) with the option off (the floor: nothing temporal left), on with
- * last frame's source as is, and on reprojected. Checks: no GPU errors; at rest reprojected = as is to the pixel;
- * in motion the reprojected lag is below the as-is lag where the as-is lag is above the floor. Output:
+ * last frame's source as is, reprojected through the surface's motion, and through the reflection's. Checks: no GPU
+ * errors; at rest both reprojections = as is to the pixel; in motion the default's lag is below the as-is lag where
+ * the as-is lag is above the floor. Output:
  * $OUT/lobe-mix-motion.json; LAG_SHOTS=1 also saves each scene's rest frame (option off) as lobe-mix-rest-<scene>.png.
  */
 const LAG_REST = `async (keep) => {
@@ -1902,64 +1903,70 @@ const LAG_REST = `async (keep) => {
   return { diff, max, px: A.length / 4 };
 }`;
 async function lobeMixMotionChecks(pages) {
-  const scenes = (process.env.LAG_SCENES ?? 'ssr:contact,ssr:offscreen,bench:carConcept@w50').split(',');
-  const degs = (process.env.LAG_DEGS ?? '0.5,2').split(',').map(Number);
-  const frames = Number(process.env.LAG_FRAMES ?? 16);
-  const configs = [['off', 1, true], ['as is', 0, false], ['reprojected', 0, true]];
-  const out = { date: new Date().toISOString(), frames, results: [] };
-  const file = path.join(OUT, 'lobe-mix-motion.json');
+  const scenes = (process.env.LAG_SCENES ?? 'contact,offscreen,carConcept').split(',');
+  // LAG_FIXED=1: a fixed frame index, one visit per pose (exact, but the codes' noise is then screen-locked, which
+  // favours reading the same pixel); default: a random frame index every frame (consecutive indices rotate each
+  // pixel's blue-noise sample by the golden ratio and the quad's traced corner by one: at rest last frame's codes at a
+  // pixel correlate with this frame's there, a screen-locked pattern any motion breaks, which would read as lag) and
+  // each pose visited LAG_REPEATS times; the lag is the RMS sqrt(msd(deg) - msd(0)) (deg 0: the noise alone)
+  const fixed = process.env.LAG_FIXED === '1';
+  const moving = (process.env.LAG_DEGS ?? '0.5,2').split(',').map(Number).filter((d) => d > 0);
+  const degs = fixed ? moving : [0, ...moving];
+  const frames = Number(process.env.LAG_FRAMES ?? (fixed ? 16 : 8));
+  const repeats = fixed ? 1 : Number(process.env.LAG_REPEATS ?? 16);
+  const fi = (v) => `Object.defineProperty(window.__p.ssr.settings, 'frameIndex', ${v === 'random' ? '{ get: () => (Math.random() * 4294967296) >>> 0' : `{ value: ${v}, writable: true`}, enumerable: true, configurable: true })`;
+  // [label, hitLobeFilterMixed, hitLobeFilterMixedReproject]; 'option off' is the floor (nothing temporal left)
+  const configs = [['option off', 1, 'off'], ['as is', 0, 'off'], ['surface', 0, 'surface'], ['reflection', 0, 'reflection']];
+  const out = { date: new Date().toISOString(), frames, repeats, fixed, results: [] };
+  const file = path.join(OUT, `lobe-mix-motion${fixed ? '-fixed' : ''}.json`);
   fs.mkdirSync(OUT, { recursive: true });
   const errors = [];
   for (const spec of scenes) {
-    const [kind, rest] = spec.split(':');
-    const [scene, pose = 'hero'] = rest.split('@');
+    const scene = spec;
     const before = results.logs.length;
-    const ssr = kind === 'ssr';
-    const url = ssr ? `http://127.0.0.1:${PORT}/ssr/?manual&rt=1&denoise=0&aa=off&scene=${scene}`
-      : `http://127.0.0.1:${PORT}/showcase/bench.html?manual&scene=${scene}&pose=${pose}&left=ours-rt&right=ours-rt&denoise=0&aa=off&s.frameIndex=7`;
-    const p = await openPage(url);
+    const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&rt=1&denoise=0&aa=off&scene=${scene}`);
     pages.push(p);
     try {
-      if (!ssr && !(await p.T('window.__p.entries()')).includes(scene)) { console.log(`  (${scene}: not available, skipped)`); continue; }
-      const set = (mixed, reproject) => (ssr
-        ? p.T(`(window.__p.stop(), window.__p.setSettings({ frameIndex: 7, hitLobeFilterMixed: ${mixed}, hitLobeFilterMixedReproject: ${reproject} }))`)
-        : p.T(`(async () => { const P = window.__p; P.setSetting('s.hitLobeFilterMixed', ${mixed === 1 ? 'null' : mixed}); P.setSetting('s.hitLobeFilterMixedReproject', ${reproject ? 'null' : 'false'}); await P.settled?.(); })()`));
-      const lag = (deg) => p.T(ssr ? `window.__p.metrics.motionLag({ deg: ${deg}, frames: ${frames} })` : `window.__p.metrics.motionLag({ method: 'ours-rt', deg: ${deg}, frames: ${frames} })`);
+      if (process.env.LAG_SKIP_MISSING && !(await p.T('window.__p.kit'))) { console.log(`  (${scene}: not available, skipped)`); continue; }
+      const set = (mixed, mode, index = fixed ? 7 : 'random') => p.T(`(window.__p.stop(), ${fi(index)}, window.__p.setSettings({ hitLobeFilterMixed: ${mixed}, hitLobeFilterMixedReproject: '${mode}' }))`);
+      const lag = (deg) => p.T(`window.__p.metrics.motionLag({ deg: ${deg}, frames: ${frames}, repeats: ${repeats} })`);
       const row = { scene: spec, lag: {} };
-      for (const [label, mixed, reproject] of configs) {
-        await set(mixed, reproject);
+      for (const [label, mixed, mode] of configs) {
+        await set(mixed, mode);
         for (const deg of degs) {
           const r = await lag(deg);
           const R = r.regions.reflection ?? r.regions.whole;
-          (row.lag[label] ??= {})[deg] = { mean: R.mean, pctOver: R.pctOver, px: R.px };
+          (row.lag[label] ??= {})[deg] = { mean: R.mean, msd: R.msd, pctOver: R.pctOver, px: R.px };
         }
+        for (const deg of moving) { const x = row.lag[label][deg]; x.lag = fixed ? x.mean : Math.sqrt(Math.max(0, x.msd - row.lag[label][0].msd)); }
       }
-      if (ssr) {
-        await set(1, true);
+      {
+        // at rest: a fixed frame index, so two runs trace the same rays
+        await set(1, 'off', 7);
         const ref = await p.T(`(${LAG_REST})(true)`);
         if (process.env.LAG_SHOTS) savePng(`lobe-mix-rest-${scene}.png`, ref.url);
-        await set(0, false);
+        await set(0, 'off', 7);
         await p.T(`(${LAG_REST})(true)`);
-        await set(0, true);
-        row.rest = await p.T(`(${LAG_REST})(false)`);
+        row.rest = {};
+        for (const mode of ['surface', 'reflection']) { await set(0, mode, 7); row.rest[mode] = await p.T(`(${LAG_REST})(false)`); }
       }
-      errors.push(...(await p.T(ssr ? 'window.__p.gpuErrors' : 'window.__p.gpuErrors()')), ...results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
+      errors.push(...(await p.T('window.__p.gpuErrors')), ...results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
       out.results.push(row);
       fs.writeFileSync(file, JSON.stringify(out, null, 1));
-      for (const deg of degs) console.log(`  ${spec} ${deg} deg/frame: reflection |moving - caught up| ${configs.map(([l]) => `${l} ${row.lag[l][deg].mean.toFixed(4)} (${row.lag[l][deg].pctOver.toFixed(3)} % > 2)`).join(', ')}`);
-      if (row.rest) console.log(`  ${spec} at rest, reprojected vs as is: ${row.rest.diff} px differ (max ${row.rest.max})`);
+      for (const deg of moving) console.log(`  ${spec} ${deg} deg/frame: reflection ${fixed ? 'mean |moving - caught up|' : 'RMS lag (msd moving / still)'}: ${configs.map(([l]) => { const x = row.lag[l][deg]; return `${l} ${x.lag.toFixed(4)}${fixed ? ` (${x.pctOver.toFixed(3)} % > 2)` : ` (${x.msd.toFixed(3)} / ${row.lag[l][0].msd.toFixed(3)})`}`; }).join(', ')}`);
+      if (row.rest) console.log(`  ${spec} at rest vs as is: ${Object.entries(row.rest).map(([m, r]) => `${m} ${r.diff} px differ (max ${r.max})`).join(', ')}`);
     } finally {
       p.close(); const k = pages.indexOf(p); if (k >= 0) pages.splice(k, 1);
     }
   }
   check('lobe-mix-motion: every scene ran, no GPU errors', out.results.length > 0 && errors.length === 0, `${file}${errors.length ? '; ' + errors[0] : ''}`);
   const rest = out.results.filter((r) => r.rest);
-  check('lobe-mix-motion: at rest the reprojected hit source = last frame\'s as is (0 px differ)', rest.length > 0 && rest.every((r) => r.rest.diff === 0),
-    rest.map((r) => `${r.scene} ${r.rest.diff} px`).join(', '));
-  const cmp = out.results.flatMap((r) => degs.map((d) => ({ s: `${r.scene}@${d}`, off: r.lag.off[d].mean, as: r.lag['as is'][d].mean, re: r.lag.reprojected[d].mean })));
+  check('lobe-mix-motion: at rest the reprojected hit source (surface, reflection) = last frame\'s as is (0 px differ)', rest.length > 0 && rest.every((r) => Object.values(r.rest).every((x) => x.diff === 0)),
+    rest.map((r) => `${r.scene} ${Object.entries(r.rest).map(([m, x]) => `${m} ${x.diff} px`).join(' ')}`).join(', '));
+  const cmp = out.results.flatMap((r) => moving.map((d) => ({ s: `${r.scene}@${d}`, off: r.lag['option off'][d].lag, as: r.lag['as is'][d].lag, su: r.lag.surface[d].lag, re: r.lag.reflection[d].lag })));
   const lagging = cmp.filter((c) => c.as > c.off + 0.002);
-  check('lobe-mix-motion: reprojecting the hit source lowers the motion lag wherever there is one (|moving - caught up|, reflection)', lagging.length > 0 && lagging.every((c) => c.re < c.as),
-    cmp.map((c) => `${c.s}: off ${c.off.toFixed(4)} as is ${c.as.toFixed(4)} reprojected ${c.re.toFixed(4)}`).join('; '));
+  check('lobe-mix-motion: the default reprojection (reflection) lowers the motion lag wherever there is one (|moving - caught up|, reflection region)', lagging.length > 0 && lagging.every((c) => c.re < c.as),
+    cmp.map((c) => `${c.s}: option off ${c.off.toFixed(4)} as is ${c.as.toFixed(4)} surface ${c.su.toFixed(4)} reflection ${c.re.toFixed(4)}`).join('; '));
 }
 
 /**

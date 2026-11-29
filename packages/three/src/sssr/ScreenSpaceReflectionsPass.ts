@@ -379,7 +379,7 @@ export class ScreenSpaceReflectionsPass {
       if (this.rtShade) this.rtShade.setFrame(frame.frameIndex);
       this.rt.dispatch(cmd, { tracer: core, inputs, hitShadingBindGroup: this.rtShade?.bindGroup ?? hitShadingBindGroup }, { ...this.traceSettings, hitColor: useHistory ? 'history' : 'current', hitShading, hitLobeFilter: this.traceSettings.hitLobeFilter ?? this.settings.hitLobeFilter, hitShadeOcclusion: this.traceSettings.hitShadeOcclusion ?? this.settings.hitShadeOcclusion,
         hitLobeFilterMixed: this.traceSettings.hitLobeFilterMixed ?? this.settings.hitLobeFilterMixed,
-        hitLobeFilterMixedReproject: this.traceSettings.hitLobeFilterMixedReproject ?? this.settings.hitLobeFilterMixedReproject, // W115 (T13)
+        hitLobeFilterMixedReproject: this.traceSettings.hitLobeFilterMixedReproject ?? this.settings.hitLobeFilterMixedReproject, // W115 (T13, D5820)
         roughnessThreshold: this.settings.roughnessThreshold, fallbackColor: [0, 0, 0],
         tracedMissRate: halfRate ? 'half' : 'full', tracedHalfRateMinRoughness: halfRateMin });
         // W72 (D5021) / W76: the traced lobe filter follows the lobe split the tracer ran (core takes it from `outputs.settings`)

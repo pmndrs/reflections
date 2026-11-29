@@ -9,7 +9,7 @@
 //   rt.dispatch(cmd, { tracer: ssr, inputs });     // same encoder, after the tracer
 //
 // Bind groups: 0 the pass, 1 the radiance fallback (misses), 2 the provider, 3 the hit shading.
-import { constantRadianceFallback, mirrorBiasSplit, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
+import { constantRadianceFallback, DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, mirrorBiasSplit, type HitSourceReprojection, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
 import { dedupeWgslChunks } from '../probes/layouts';
 import { mat4Invert, mat4Mul } from '../sssr/math';
 import { PassTimer } from '../sssr/timer';
@@ -129,11 +129,13 @@ export interface TracedReflectionsSettings {
   hitLobeFilterMixed?: number;
   /**
    * W115 (T13, D5820), as the SSSR tracer's `hitLobeFilterMixedReproject` (pass the tracer's): that
-   * test reads last frame's source where each sample's surface was last frame (`inputs.motion`); off
-   * screen then or a camera distance more than 10 % off (a disocclusion), the same pixel's as before.
-   * Default true; no effect without `inputs.motion`.
+   * test reads last frame's source where each sample was last frame: 'surface' through
+   * `inputs.motion`, 'reflection' where its reflection was (the virtual point at last frame's hit
+   * distance, through the camera's previous view-projection), 'off' the same pixel. Off screen then
+   * or a reflecting surface more than 10 % nearer or farther (a disocclusion): the same pixel's.
+   * Default {@link DEFAULT_HIT_SOURCE_REPROJECTION}; no effect without `inputs.motion`.
    */
-  hitLobeFilterMixedReproject?: boolean;
+  hitLobeFilterMixedReproject?: HitSourceReprojection;
   // (W71's hitLobeFilterGrazing, X1 #3, was removed by W76: a no-op on the lobe filter, D5002)
   /**
    * W72 (X2 #6, D5021): the SSSR tracer's `mirrorBias`, `mirrorBiasCompensate` and `hitColorFilter`.
@@ -264,9 +266,12 @@ const C = 0x4; // GPUShaderStage.COMPUTE
 const tex = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: C, texture: { sampleType: 'unfilterable-float' } });
 const sto = (binding: number, format: GPUTextureFormat): GPUBindGroupLayoutEntry => ({ binding, visibility: C, storageTexture: { access: 'write-only', format } });
 const buf = (binding: number, type: GPUBufferBindingType): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type } });
-/** W115 (T13, D5820): the lobe filter where hits mix reads last frame's source reprojected through motion. */
-const reprojectSource = (s: TracedReflectionsSettings, inputs: ScreenSpaceReflectionsInputs) =>
-  (s.hitLobeFilterMixed ?? 1) < 1 && s.hitLobeFilterMixedReproject !== false && !!inputs.motion;
+/** W115 (T13, D5820): RT word 80, how the lobe filter where hits mix reads last frame's source: 0 as is, 1 the surface's motion, 2 the reflection's. */
+const reprojectSource = (s: TracedReflectionsSettings, inputs: ScreenSpaceReflectionsInputs): number => {
+  const mode = s.hitLobeFilterMixedReproject ?? DEFAULT_HIT_SOURCE_REPROJECTION;
+  if ((s.hitLobeFilterMixed ?? 1) >= 1 || mode === 'off' || !inputs.motion) return 0;
+  return mode === 'reflection' ? 2 : 1;
+};
 
 /** The trace pass's own bindings in group 0 (binding 7 is read-write, 5 and 6 read-only; 8-11 write-only; 1-4, 12-14 sampled). */
 const OWN_STORAGE_BUFFERS = 3, OWN_STORAGE_TEXTURES = 4, OWN_SAMPLED_TEXTURES = 7;
@@ -331,8 +336,8 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
   // last frame's source for hitLobeFilterMixed (W52, D3641), made on first use; W115 (T13, D5820): with each
   // pixel's camera distance in g (rg32float), written by the pack pass at the end of the frame, for the reprojection
   let sourceHistory: GPUTexture | null = null;
-  const noSource = device.createTexture({ label: 'rt no previous source', size: [1, 1], format: 'rg32float', usage: GPUTextureUsage.TEXTURE_BINDING });
-  const packBgl = device.createBindGroupLayout({ label: 'rt source history', entries: [buf(0, 'uniform'), tex(1), tex(2), sto(3, 'rg32float')] });
+  const noSource = device.createTexture({ label: 'rt no previous source', size: [1, 1], format: HIT_SOURCE_HISTORY_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING });
+  const packBgl = device.createBindGroupLayout({ label: 'rt source history', entries: [buf(0, 'uniform'), tex(1), tex(2), sto(3, HIT_SOURCE_HISTORY_FORMAT), tex(4)] });
   let packPipe: GPUComputePipeline | null = null;
   const providerBgl = device.createBindGroupLayout({
     label: `rt provider ${provider.name}`,
@@ -456,7 +461,8 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
     f[67] = Math.max(0, s.hitLobeOcclusionLength ?? DEFAULT_HIT_LOBE_OCCLUSION_LENGTH);
     const lobeRays = Math.min(16, Math.max(0, Math.floor(s.hitLobeOcclusionRays ?? 0)));
     u[79] = lobeRays === 1 ? 2 : lobeRays; // one ray of the pattern lands on the lobe's grazing side (below the surface): 2 is the least that tests it
-    u[80] = reprojectSource(s, frame.inputs) ? 1 : 0; // W115 (T13, D5820)
+    u[80] = reprojectSource(s, frame.inputs); // W115 (T13, D5820)
+    f.set(mat4Mul(cam.prevProjection ?? cam.projection, cam.prevView ?? cam.view), 84);
     // 68-75: W74 (X4) the half-rate fill
     bilateralFillWeightWords(resolveBilateralFillWeights({
       planeTolerance: s.fillPlaneTolerance, normalPower: s.fillNormalPower, roughnessTolerance: s.fillRoughnessTolerance,
@@ -496,8 +502,8 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
     writeParams(frame, settings, !!coneTexture);
     const mixed = (settings.hitLobeFilterMixed ?? 1) < 1;
     // a fresh history is zeroed (code 0, distance 0), as the copy's first frame was
-    if (mixed) sourceHistory ??= device.createTexture({ label: 'rt source history', size: [W, H], format: 'rg32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
-    const reproject = mixed && reprojectSource(settings, inputs);
+    if (mixed) sourceHistory ??= device.createTexture({ label: 'rt source history', size: [W, H], format: HIT_SOURCE_HISTORY_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
+    const reproject = mixed && reprojectSource(settings, inputs) > 0;
     const traceGroup = device.createBindGroup({
       label: 'rt trace', layout: traceBgl,
       entries: [
@@ -586,7 +592,8 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
         entries: [{ binding: 0, resource: { buffer: params } },
           { binding: 1, resource: out.depthHierarchy.createView({ baseMipLevel: 0, mipLevelCount: 1 }) },
           { binding: 2, resource: source.createView() },
-          { binding: 3, resource: sourceHistory!.createView() }],
+          { binding: 3, resource: sourceHistory!.createView() },
+          { binding: 4, resource: out.hitDistance.createView() }],
       });
       p = cmd.beginComputePass({ label: 'rt source history', timestampWrites: timer?.pass('rt source history') });
       p.setPipeline(packPipe); p.setBindGroup(0, packGroup); p.dispatchWorkgroups(Math.ceil(W / 8), Math.ceil(H / 8));

@@ -635,21 +635,35 @@ ${SCREEN_VISIBILITY_WGSL}
 // or 4) among 3x3 samples 5 px apart around the reflecting pixel (11x11 px, about the FFX
 // denoiser's reach), hitLobeFilter is scaled by hitLobeFilterMixed. (A share-weighted scale over a
 // 7x7 footprint left the skirt lip at 73 vs 63 for this, PT 48: the denoiser reaches further.)
-${hitSource ? `// W115 (T13, D5820): each sample reads last frame's code where its surface was last frame (motion);
-// off screen then, or (g = camera distance) a distance more than 10 % off (a disocclusion), the
-// same pixel's as before. At rest (motion 0) the same pixel.
+${hitSource ? `// W115 (T13, D5820): each sample reads last frame's code where it was last frame: bit 0 of
+// hitSourceReproject. Bit 2 ('reflection'): where the reflection was, the virtual point at last
+// frame's hit distance (b of the history, read where the surface was) behind the surface along the
+// view ray, through last frame's view-projection; else ('surface') where the surface was (motion).
+// Off screen then, or (bit 1, the history's g = camera distance) a reflecting surface more than
+// 10 % nearer or farther (a disocclusion): the same pixel's, as without. At rest the same pixel.
+fn hsPrevUv(X: vec3f, v: vec3f, t: f32) -> vec2f {
+  var clip = P.prevViewProjection * vec4f(v, 0.0); // a miss: the reflection at infinity
+  if (t > 0.0 && t < 1e4) { clip = P.prevViewProjection * vec4f(X + v * t, 1.0); }
+  if (clip.w <= 0.0) { return vec2f(-1.0); }
+  return vec2f(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w);
+}
 fn hitSourceCode(p: vec2i) -> u32 {
   if ((P.hitSourceReproject & 1u) != 0u) {
     let z = loadDepth(p, 0);
-    let prev = (vec2f(p) + 0.5) * P.inverseRenderSize - textureLoad(t_motion, p, 0).xy * P.motionVectorScale;
+    let uv = (vec2f(p) + 0.5) * P.inverseRenderSize;
+    var prev = uv - textureLoad(t_motion, p, 0).xy * P.motionVectorScale;
+    let dims = vec2f(textureDimensions(t_hit_source));
     if (!isBackground(z) && all(prev >= vec2f(0.0)) && all(prev < vec2f(1.0))) {
-      let h = textureLoad(t_hit_source, vec2i(prev * vec2f(textureDimensions(t_hit_source))), 0);
-      var valid = true;
-      if ((P.hitSourceReproject & 2u) != 0u) {
-        let d = length(screenSpaceToWorldSpace(vec3f((vec2f(p) + 0.5) * P.inverseRenderSize, z)) - P.invView[3].xyz);
-        valid = abs(h.y - d) <= 0.1 * d;
+      let X = screenSpaceToWorldSpace(vec3f(uv, z));
+      let d = length(X - P.invView[3].xyz);
+      if ((P.hitSourceReproject & 4u) != 0u) {
+        let t = textureLoad(t_hit_source, vec2i(prev * dims), 0).z;
+        prev = hsPrevUv(X, (X - P.invView[3].xyz) / d, t);
       }
-      if (valid) { return u32(h.x + 0.5); }
+      if (all(prev >= vec2f(0.0)) && all(prev < vec2f(1.0))) {
+        let h = textureLoad(t_hit_source, vec2i(prev * dims), 0);
+        if ((P.hitSourceReproject & 2u) == 0u || abs(h.y - d) <= 0.1 * d) { return u32(h.x + 0.5); }
+      }
     }
   }
   return u32(textureLoad(t_hit_source, p, 0).x + 0.5);

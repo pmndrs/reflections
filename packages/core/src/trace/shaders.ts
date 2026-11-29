@@ -9,7 +9,7 @@ import { PROBE_LOOKUP_ORIGIN_WGSL } from '../probes/lookupOrigin';
 import { SCREEN_VISIBILITY_WGSL, shadeLobeWgslFor } from './hitShading';
 
 /** Byte size of the uniform block (struct RtParams). */
-export const RT_PARAMS_SIZE = 336; // 84 words (W72 owns 76-78, W107 79, W115 80; 81-83 padding)
+export const RT_PARAMS_SIZE = 400; // 100 words (W72 owns 76-78, W107 79, W115 80 and 84-99; 81-83 padding)
 
 /** u32 words before the per-tile counters in the state buffer. */
 export const RT_STATE_HEADER = 16;
@@ -90,8 +90,9 @@ struct RtParams {
   coneAlphaScale: f32,          // 77: W72 (D5024): the cone at on-screen reused hits (hitColorConeScale x filter share; 0 = off)
   pxPerUnit: f32,               // 78: 0.5 x height x projection[1][1] (px per world unit at clip w 1)
   hitLobeOcclusionRays: u32,    // 79: W107 (T14, D5700): lobe rays per hit (0 = off)
-  sourceReproject: u32,         // 80: W115 (T13, D5820): the lobe filter where hits mix reads last frame's source through motion
+  sourceReproject: u32,         // 80: W115 (T13, D5820): the lobe filter where hits mix reads last frame's source moved: 1 the surface's motion, 2 the reflection's
   _pad81: u32, _pad82: u32, _pad83: u32,
+  prevViewProjection: mat4x4f,  // 84-99: W115: last frame's world to clip (the reflection's reprojection)
 };
 @group(0) @binding(0) var<uniform> P: RtParams;
 `;
@@ -325,16 +326,31 @@ fn onScreenRadiance(hitP: vec3f, hitN: vec3f, out_color: ptr<function, vec3f>, c
 // screen-space hit among 3x3 samples 5 px apart in last frame's source (RT_SOURCE 0 on a glossy,
 // non-background pixel: intersect's own result, which a confident hit is, since the rest went to
 // the miss list) looks up with hitLobeFilter x hitLobeFilterMixed. W115 (T13, D5820): with
-// sourceReproject, each sample reads last frame's code where its surface was last frame (motion);
-// off screen then or a camera distance more than 10 % off (a disocclusion), the same pixel's.
+// sourceReproject, each sample reads last frame's code where it was last frame: 1 where its surface
+// was (motion), 2 where its reflection was (the virtual point at last frame's hit distance behind
+// the surface, through last frame's view-projection); off screen then or a reflecting surface more
+// than 10 % nearer or farther (a disocclusion), the same pixel's. The SSSR tracer's hitSourceCode.
+fn rtPrevUv(X: vec3f, v: vec3f, t: f32) -> vec2f {
+  var clip = P.prevViewProjection * vec4f(v, 0.0); // a miss: the reflection at infinity
+  if (t > 0.0 && t < 1e4) { clip = P.prevViewProjection * vec4f(X + v * t, 1.0); }
+  if (clip.w <= 0.0) { return vec2f(-1.0); }
+  return vec2f(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w);
+}
 fn prevSourceCode(p: vec2u, z: f32) -> u32 {
   if (P.sourceReproject != 0u && !isBackground(z)) {
     let uv = (vec2f(p) + 0.5) * P.inverseRenderSize;
-    let prev = uv - textureLoad(t_motion, p, 0).xy * P.motionVectorScale;
+    var prev = uv - textureLoad(t_motion, p, 0).xy * P.motionVectorScale;
     if (all(prev >= vec2f(0.0)) && all(prev < vec2f(1.0))) {
-      let h = textureLoad(t_prev_source, vec2u(prev * vec2f(P.renderSize)), 0);
-      let d = length(worldFromDepth(uv, z) - P.cameraPosition);
-      if (abs(h.y - d) <= 0.1 * d) { return u32(h.x + 0.5); }
+      let X = worldFromDepth(uv, z);
+      let d = length(X - P.cameraPosition);
+      if (P.sourceReproject == 2u) {
+        let t = textureLoad(t_prev_source, vec2u(prev * vec2f(P.renderSize)), 0).z;
+        prev = rtPrevUv(X, (X - P.cameraPosition) / d, t);
+      }
+      if (all(prev >= vec2f(0.0)) && all(prev < vec2f(1.0))) {
+        let h = textureLoad(t_prev_source, vec2u(prev * vec2f(P.renderSize)), 0);
+        if (abs(h.y - d) <= 0.1 * d) { return u32(h.x + 0.5); }
+      }
     }
   }
   return u32(textureLoad(t_prev_source, p, 0).x + 0.5);
@@ -470,14 +486,16 @@ fn fillSlot(gi: u32, wg: vec3u, nwg: vec3u) -> u32 { return (wg.y * nwg.x + wg.x
 
 /**
  * W115 (T13, D5820): the source history, at the end of a frame with the lobe filter where hits mix:
- * r = this frame's final source code, g = the pixel's camera distance (0 on the background), for
- * next frame's reprojected read (rtLobeMixScale here, the SSSR tracer's lobeFilterMixScale).
+ * r = this frame's final source code, g = the pixel's camera distance (0 on the background), b = its
+ * hit distance (the reflection's virtual point), for next frame's reprojected read (rtLobeMixScale
+ * here, the SSSR tracer's lobeFilterMixScale). rgba16float: the codes are exact, the distances to 1/2048.
  */
 export const RT_SOURCE_HISTORY_WGSL = /* wgsl */ `
 ${RT_PARAMS_WGSL}
 @group(0) @binding(1) var t_depth: texture_2d<f32>;
 @group(0) @binding(2) var t_source: texture_2d<f32>;
-@group(0) @binding(3) var o_history: texture_storage_2d<rg32float, write>;
+@group(0) @binding(3) var o_history: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(4) var t_hit: texture_2d<f32>;
 fn worldFromDepth(uv: vec2f, z: f32) -> vec3f {
   let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
   let w = P.invViewProjection * ndc;
@@ -490,7 +508,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let z = textureLoad(t_depth, id.xy, 0).x;
   var d = 0.0;
   if (!isBackground(z)) { d = length(worldFromDepth((vec2f(id.xy) + 0.5) * P.inverseRenderSize, z) - P.cameraPosition); }
-  textureStore(o_history, id.xy, vec4f(textureLoad(t_source, id.xy, 0).x, d, 0.0, 0.0));
+  textureStore(o_history, id.xy, vec4f(textureLoad(t_source, id.xy, 0).x, d, min(textureLoad(t_hit, id.xy, 0).x, 6e4), 0.0));
 }
 `;
 

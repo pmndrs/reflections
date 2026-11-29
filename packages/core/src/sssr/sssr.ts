@@ -345,15 +345,17 @@ export interface ScreenSpaceReflectionsSettings {
    */
   hitLobeFilterMixed?: number;
   /**
-   * W115 (T13, D5820): `hitLobeFilterMixed` reads last frame's hit source reprojected through
-   * `inputs.motion` (each of its 3x3 samples at that sample's previous position), so in motion it
-   * follows the geometry instead of trailing it by a frame. Where the history is invalid (off
-   * screen last frame; with an `rg32float` hit source whose g is the camera distance, as the traced
-   * pass's `sourceHistory`: a distance off by more than 10 %, a disocclusion) it reads last frame's
-   * value at the same pixel, as before. At rest the same as false. Default true; no effect without
-   * `inputs.motion` or while `hitLobeFilterMixed` is 1.
+   * W115 (T13, D5820): how `hitLobeFilterMixed` reads last frame's hit source in motion, each of
+   * its 3x3 samples at that sample's previous position. 'surface': through `inputs.motion` (where
+   * the reflecting surface was). 'reflection': where the reflection was, the virtual point behind
+   * the surface at last frame's hit distance, through the camera's previous view-projection
+   * (needs the traced pass's `sourceHistory` as `inputs.hitSource`; else 'surface'). 'off': the
+   * same pixel (W52). Where the history is invalid (off screen last frame; with the source history,
+   * a reflecting surface whose camera distance is more than 10 % off, a disocclusion) the same
+   * pixel's, as 'off'. At rest all three agree. Default {@link DEFAULT_HIT_SOURCE_REPROJECTION};
+   * no effect without `inputs.motion` or while `hitLobeFilterMixed` is 1.
    */
-  hitLobeFilterMixedReproject?: boolean;
+  hitLobeFilterMixedReproject?: HitSourceReprojection;
   /**
    * Re-shade occlusion without a BVH (W52, D3642): 'screen' = a re-shaded hit's lobe marches 8
    * depth-buffer samples along R from the hit (out to 0.3 x its camera distance); blocked, its
@@ -552,8 +554,9 @@ export interface ScreenSpaceReflectionsInputs {
    * Last frame's per-pixel hit source (W52, D3641): RT_SOURCE codes in r (0 = the screen-space
    * result, 1 traced hit, 2 traced miss, 3 capped, 4 traced hit shaded from the screen), render
    * size, any float format; e.g. the traced pass's `source` before this frame's dispatch clears it,
-   * or its `sourceHistory` (rg32float, g = camera distance, W115: lets the reprojection detect
-   * disocclusions). Read with the option `hitSource` for `settings.hitLobeFilterMixed`.
+   * or its `sourceHistory` (rgba16float, g = camera distance, b = hit distance; W115: lets the
+   * reprojection follow the reflection and detect disocclusions). Read with the option `hitSource`
+   * for `settings.hitLobeFilterMixed`.
    */
   hitSource?: GPUTexture;
   camera: ScreenSpaceCamera;
@@ -673,14 +676,22 @@ export function screenSpaceInputsFromFrame(
   };
 }
 
+/** W115 (T13, D5820): how the lobe filter where hits mix reads last frame's hit source in motion. */
+export type HitSourceReprojection = 'off' | 'surface' | 'reflection';
+/** W115: `hitLobeFilterMixedReproject`'s default. */
+export const DEFAULT_HIT_SOURCE_REPROJECTION: HitSourceReprojection = 'reflection';
+/** The traced pass's source history format (W115): r code, g camera distance, b hit distance. */
+export const HIT_SOURCE_HISTORY_FORMAT: GPUTextureFormat = 'rgba16float';
 /**
- * W115 (T13, D5820): Params word 159. Bit 0: reproject the hit source through `motion` (the setting, default on;
- * needs the texture and motion, and the lobe filter where hits mix below 1); bit 1: the hit source's g holds the
- * camera distance (rg32float, the traced pass's `sourceHistory`), so a disocclusion falls back.
+ * W115 (T13, D5820): Params word 159. Bit 0: reproject the hit source (needs the texture and motion, and the lobe
+ * filter where hits mix below 1); bit 1: it is the traced pass's source history (camera and hit distance), so a
+ * disocclusion falls back; bit 2: through the reflection (virtual point; needs bit 1), else the surface's motion.
  */
 function hitSourceReprojectFlags(s: ScreenSpaceReflectionsSettings, hitSource: GPUTexture | undefined, motion: GPUTexture | undefined): number {
-  if (!hitSource || !motion || (s.hitLobeFilterMixed ?? 1) >= 1 || s.hitLobeFilterMixedReproject === false) return 0;
-  return 1 | (hitSource.format === 'rg32float' ? 2 : 0);
+  const mode = s.hitLobeFilterMixedReproject ?? DEFAULT_HIT_SOURCE_REPROJECTION;
+  if (!hitSource || !motion || (s.hitLobeFilterMixed ?? 1) >= 1 || mode === 'off') return 0;
+  const history = hitSource.format === HIT_SOURCE_HISTORY_FORMAT;
+  return 1 | (history ? 2 : 0) | (history && mode === 'reflection' ? 4 : 0);
 }
 
 const C = 0x4; // GPUShaderStage.COMPUTE (a literal, so importing core never touches WebGPU globals)
