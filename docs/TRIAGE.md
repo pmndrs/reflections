@@ -58,7 +58,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** | T82 | T37, T72, T81 | T7, T35, T52, T59, T74 |
-| **low** | T47, T60, T61, T62, T63, T64 | T6, T50, T51 | T31, T39 |
+| **low** | T47, T60, T61, T62, T63, T64 | T6, T31, T50, T51 | T39 |
 
 ## The full table
 
@@ -91,7 +91,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T31 | Clear coat: subtract the coat's IBL in the composite (grazing edge line), then SSR / RT for the coat layer | low | L | experiment | D3512, D3741, D3541, D603, W41, W44, W58, W11 | Start with the coat env term (F_Schlick(0.04) x DFG at the coat roughness, coat normal) on carConcept's skirt line. |
+| T31 | Clear coat, the rest (W132 built the swap, D6160; dropped the coat ray, D6161): get `h.clearcoat=base` under the drift bar | low | M | audit | D6160, D6161, D101, W132 | 'base' lowers paint / lip error (carConcept paint RT 21.0 -> 19.2, lip 33.3 -> 29.9) but rest drift +3-11 %: try the base signal only where the base ray hit (probe elsewhere), or wait for D101's sharper r < 0.2 lookups. End-of-backlog audit. |
 
 ### Denoiser (other repo)
 
@@ -153,7 +153,7 @@ Findings and calls a new worker might otherwise redo. Each has a pointer.
 - **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo); hits x material AO / env intensity off (was T17, W117: `h.hitMaterialScale`, showcase `?hitMat=1`, D5860).
 - **The skirt halo** comes from three things together: the quad copy across the silhouette, the re-shade x the lobe filter, and the denoiser spreading bright floor hits over dark traced ones. At 1080p it is mostly gone. W50, W52, W53, W58; D3610, D3643. What's left is T10 and T38.
 - **The chrome star** comes from three's geometry roughness plus the denoiser's spatial spread; the lobe filter adds to it only through the star's neighbours. Normals, probe resolution and the re-shade are not the cause, and the floor-under-car lead is ruled out for the star (0.1 % of its rays). W56; D3720, D3721.
-- **The thin line in `view=off`** is three's clear-coat env reflection on the grazing bevel. It doesn't seed the halo. W58, D3741.
+- **The thin line in `view=off`** is three's clear-coat env reflection on the grazing bevel. It doesn't seed the halo. W58, D3741. W132 can subtract it (`view=offCoat`: lip 12.0 -> 1.9); the bright teeth along the skirt in `final` are the quad copy (D3740), not the coat.
 - **The floor under the car is too bright** because the specular of the underside hit is unoccluded. That is T14, not a shadow problem: the floor is a metal mirror. W56, D3681.
 - **Lobe occlusion's flicker rise is the darkening, not its rays.** 2, 4 and 8 lobe rays raise the car's wheel orbit std alike (+5-6 %), and `t.hitSpecular=0` (the same regions darker by dropping the lobe) raises it +6 % and other metrics more. A fixed ray pattern adds no noise; more rays don't lower it. 2 rays = 4 within 0.7 on every region. W107, D5700.
 - **Wheel interiors and the cabin** are base three's IBL, not our reflections. The glass reflection matches the PT (121.9 vs 121.7). W54. See T65-T67.

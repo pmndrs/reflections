@@ -420,8 +420,8 @@ export const SETTINGS: Setting[] = [
   }),
   sel('h.clearcoat', 'hybrid', 'Clear coat reflection', [['three', 'three (probes / env along the coat normal)'], ['delta', 'delta (+ the base layer\'s correction)'], ['base', 'base (the base layer\'s radiance)']], 'three', {
     appliesTo: OURS, api: 'hybrid.clearcoatReflection.value (composite clearcoatReflection: 0 three, 1 delta, 2 base)',
-    tradeoff: 'W132 (T31, D6160): the clear coat\'s own environment term, which the base swap leaves in three\'s lit image (the thin line on carConcept\'s skirt, the probe in the paint). three = unchanged; delta = the coat\'s probe term plus what the swap changed for the base layer (its SSR / RT hits, occlusion), clamped at 0; base = the base layer\'s composited radiance (its roughness and normal). Needs the G-buffer\'s clearcoat target. Live.',
-    cost: 'one probe lookup per coated px in the composite',
+    tradeoff: 'W132 (T31, D6160): the clear coat\'s own environment term, which the base swap leaves in three\'s lit image (the thin line on carConcept\'s skirt, the probe in the paint). three = unchanged; delta = the coat\'s probe term plus what the swap changed for the base layer (its SSR / RT hits, occlusion), clamped at 0; base = the base layer\'s composited radiance (its roughness and normal). Measured (D6160): base brings carConcept\'s paint (MAD raw / denoised / RT 19.5 / 19.9 / 21.0 -> 16.3 / 18.3 / 19.2) and lip (33.3 -> 29.9 RT) and toyCar closer to the PT, but raises rest drift 3-11 % (the coat carries the base\'s noise): off; delta moves < 1 and drifts more. Needs the G-buffer\'s clearcoat target. Live.',
+    cost: 'base / delta: one probe lookup per coated px in the composite, ~+0.05-0.1 ms at 1080p (carConcept, W132); three: none',
   }),
   num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
     appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- three (opt-in): the clear coat's own reflection can be swapped too. Until now the composite replaced the base layer's
+  environment reflection and left three's clear-coat reflection (the probes along the coat's normal) in the image:
+  the thin bright line along a car's lower edges. `HybridReflections.clearcoatReflection.value` (also an option):
+  `0` keeps three's (default), `2` gives the coat the base layer's reflection (its SSR / RT hits and occlusion),
+  `1` adds the base layer's correction to three's coat term. On the CarConcept paint `2` comes closer to a path
+  tracer, but the coat then shimmers with the base layer's noise, so it stays off. The G-buffer's `clearcoat` target is
+  now rgba16float (factor, roughness, the coat's normal) and `shadingRoughness` rg16float: 56 bytes per sample with
+  every target (was 50; `reflectionsRequiredLimits` already asks for 64).
 - Babylon: the denoiser. `new ScreenSpaceReflections({ engine, probes, denoiser })` takes any temporal denoiser shaped
   like the `denoiser` package's (e.g. `FfxReflectionDenoiser` from `denoiser/ffx`, made on `getDevice(engine)` with
   `roughnessThreshold: 0.447 ** 2`) and runs it on the traced signal, as the three.js and pixi adapters do.

@@ -387,7 +387,8 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
       const replacement: N = mode.greaterThan(1.5).select(S, Pcc.add(D).max(0));
       return c.w.mul(replacement.sub(Pcc));
     };
-    return mode.greaterThan(0.5).and(c.cc.greaterThan(0)).select(inner(), vec3(0));
+    // nested, so with the mode at 0 (three's term, the default) not even the coat target is read
+    return mode.greaterThan(0.5).select(c.cc.greaterThan(0).select(inner(), vec3(0)), vec3(0));
   };
 
   // debug / returned terms (own nodes: built only where a view reads them)
