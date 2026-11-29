@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Babylon: specular occlusion (the ambient texture's `seo`, horizon and bent-normal occlusion) now dims only the
+  probe / environment part of the reflection, as Babylon applies it to its own environment term and as the three
+  composite does; screen-space hits take the clear coat's and sheen's attenuation alone. Mirror-like reflections over
+  an AO-mapped surface no longer show the AO map's grooves (the example's `?scene=ibl` spheres: 2306 hit pixels
+  brighter by 35 / 255 on average). `FrameGraphReflectionsCompositeTask.hitMaterialScale = 1` restores the old
+  weighting; new debug view `hitFactor`. The strip plugin packs both factors into velocity.z (new encoding; decode
+  with `DECODE_SPECULAR_FACTORS_WGSL`'s `decodeSpecularFactors` / `decodeSpecularHitFactor`, or `decodeSpecularFactors()`
+  on the CPU). Output without SSR hits on occluded pixels is unchanged up to 3 / 255 (the specular factor is now 9-bit).
 - three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
   option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual
   roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor

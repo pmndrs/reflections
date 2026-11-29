@@ -18,6 +18,15 @@
 // (Babylon's getEnergyConservationFactor). Pixels of materials without the plugin read factor 1, no
 // compensation: the bare split-sum weight.
 //
+// The specular factor's occlusion (specular AO, horizon and bent-normal occlusion) is Babylon's for
+// its environment term, so it goes on the probe / environment part of the reflection only; a
+// screen-space hit takes the clear coat's and sheen's attenuation alone (D3000, as three's composite:
+// D4511). core's radiance is lerp(fallback, hit, confidence), so the factor is lerped the same way:
+//
+//   specularFactor -> mix(specularFactor, hitFactor, confidence)
+//
+// exact where confidence is 0 or 1. `hitMaterialScale` 1 puts the whole factor on hits too (before W125).
+//
 // Debug views (`debugView`): see COMPOSITE_VIEWS.
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Effect } from '@babylonjs/core/Materials/effect.js';
@@ -47,6 +56,7 @@ export const COMPOSITE_VIEWS = [
   'weight', // split-sum weight
   'motion', // linear velocity x 20 + 0.5
   'specularFactor', // the strip plugin's scalar factor (specular AO, horizon occlusion, ...); red where energy compensation is on
+  'hitFactor', // the factor screen-space hits take (coat / sheen attenuation; D3000), blue where the occlusion stays off them
 ] as const;
 export type CompositeView = (typeof COMPOSITE_VIEWS)[number];
 
@@ -71,6 +81,7 @@ uniform amount: f32;
 uniform brdfRGBD: f32;
 uniform depthInverted: f32;
 uniform specularFactors: f32;
+uniform hitMaterialScale: f32;
 ${DECODE_SPECULAR_FACTORS_WGSL}
 
 #define CUSTOM_FRAGMENT_DEFINITIONS
@@ -96,11 +107,14 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   if (uniforms.brdfRGBD > 0.5) { brdf = vec4f(pow(brdf.rgb, vec3f(2.2)) / max(brdf.a, 1e-4), 1.0); }
   let velocity = textureLoad(velocitySampler, px, 0);
   let factors = decodeSpecularFactors(velocity.z);
+  let hitFactor = mix(decodeSpecularHitFactor(velocity.z), factors.x, uniforms.hitMaterialScale);
+  let confidence = textureLoad(confidenceSampler, px, 0).x;
   var weight = mix(brdf.xxx, brdf.yyy, f0);
   if (uniforms.specularFactors > 0.5) {
-    // Babylon's getEnergyConservationFactor when the material has it on, times the scalar factor
+    // Babylon's getEnergyConservationFactor when the material has it on, times the scalar factor:
+    // the whole of it on the fallback part of the radiance, the hit factor on the hit part (D3000)
     let energy = select(vec3f(1.0), 1.0 + f0 * (1.0 / max(brdf.y, 1e-4) - 1.0), factors.y > 0.5);
-    weight *= factors.x * energy;
+    weight *= mix(factors.x, hitFactor, clamp(confidence, 0.0, 1.0)) * energy;
   }
   let radiance = textureLoad(radianceSampler, px, 0);
   let reflection = select(vec3f(0.0), weight * radiance.rgb * uniforms.amount, geometry);
@@ -110,7 +124,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     case 1: { c = lit.rgb; }
     case 2: { c = reflection; }
     case 3: { c = select(vec3f(0.0), radiance.rgb, geometry); }
-    case 4: { c = vec3f(textureLoad(confidenceSampler, px, 0).x); }
+    case 4: { c = vec3f(confidence); }
     case 5: { c = vec3f(textureLoad(hitDistanceSampler, px, 0).x / 10.0); }
     case 6: { c = select(vec3f(0.0), n * 0.5 + 0.5, geometry); }
     case 7: { c = select(vec3f(0.0), vec3f(roughness), geometry); }
@@ -118,6 +132,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     case 9: { c = select(vec3f(0.0), weight, geometry); }
     case 10: { c = vec3f(velocity.xy * 20.0 + 0.5, 0.0); }
     case 11: { c = select(vec3f(0.0), vec3f(max(factors.x, factors.y), factors.x, factors.x), geometry); }
+    case 12: { c = select(vec3f(0.0), hitFactor * select(vec3f(1.0), vec3f(0.3, 0.3, 1.0), factors.x < hitFactor - 1e-3), geometry); }
     default: {}
   }
   fragmentOutputs.color = vec4f(c, 1.0);
@@ -147,6 +162,14 @@ export class FrameGraphReflectionsCompositeTask extends FrameGraphPostProcessTas
    * specular IBL. Off: the bare split-sum weight.
    */
   specularFactors = true;
+  /**
+   * 0..1: how much of the specular factor's occlusion (specular AO, horizon and bent-normal
+   * occlusion) screen-space hits take. 0 (default): hits take the clear coat and sheen attenuation
+   * only, the occlusion stays on the probe / environment part, as Babylon puts it on its environment
+   * term (D3000; three's `HybridReflections.hitMaterialScale`, D5860). 1: the whole factor on every
+   * reflection (the composite before W125).
+   */
+  hitMaterialScale = 0;
   declare readonly postProcess: ThinCustomPostProcess;
   private readonly brdf: BaseTexture;
   private readonly invViewProjection = new Matrix();
@@ -156,7 +179,7 @@ export class FrameGraphReflectionsCompositeTask extends FrameGraphPostProcessTas
     super(name, frameGraph, new ThinCustomPostProcess(name, frameGraph.engine, {
       fragmentShader: NAME,
       shaderLanguage: 1, // WGSL
-      uniforms: ['invViewProjection', 'cameraPosition', 'debugView', 'amount', 'brdfRGBD', 'depthInverted', 'specularFactors'],
+      uniforms: ['invViewProjection', 'cameraPosition', 'debugView', 'amount', 'brdfRGBD', 'depthInverted', 'specularFactors', 'hitMaterialScale'],
       samplers: ['depthSampler', 'normalSampler', 'reflectivitySampler', 'radianceSampler', 'confidenceSampler', 'hitDistanceSampler', 'velocitySampler', 'brdfSampler'],
     }));
     this.brdf = GetEnvironmentBRDFTexture(scene);
@@ -183,6 +206,7 @@ export class FrameGraphReflectionsCompositeTask extends FrameGraphPostProcessTas
     effect.setFloat('brdfRGBD', this.brdf.isRGBD ? 1 : 0);
     effect.setFloat('depthInverted', this._frameGraph.engine.useReverseDepthBuffer ? 1 : 0);
     effect.setFloat('specularFactors', this.specularFactors ? 1 : 0);
+    effect.setFloat('hitMaterialScale', Math.min(1, Math.max(0, this.hitMaterialScale)));
     effect.setTexture('brdfSampler', this.brdf);
   }
 

@@ -3918,6 +3918,23 @@ async function babylonChecks(pages) {
       await shot('final');
       await p.T("window.__p.setView('specularFactor')");
       await shot('view-specularFactor');
+      // W125 (D3000): the factor's occlusion on the fallback only; screen-space hits on AO / horizon-occluded
+      // pixels get brighter, misses don't change (up to the tracer's run-to-run noise: p99 0)
+      const before2 = results.logs.length;
+      const h = await p.T('window.__p.hitOcclusion()');
+      const errs2 = results.logs.slice(before2).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+      console.log(`  babylon ibl hits on occluded pixels (SSR on, probes off), hitMaterialScale 1 -> 0: ${JSON.stringify(h)}`);
+      check('babylon: specular occlusion on the fallback only (D3000): occluded SSR hits brighten, occluded misses unchanged',
+        errs2.length === 0 && h.occludedHits.pixels > 200 && h.occludedHits.mean > 0.5 && h.occludedHits.signedLuma > 0 && h.occludedMisses.pixels > 1000 && h.occludedMisses.p99 === 0 && h.occludedMisses.mean < 0.5,
+        errs2.length ? errs2.slice(0, 2).join(' | ') : `hits ${h.occludedHits.pixels} px mean ${h.occludedHits.mean} p99 ${h.occludedHits.p99} (signed luma +${h.occludedHits.signedLuma}); misses ${h.occludedMisses.pixels} px mean ${h.occludedMisses.mean} p99 ${h.occludedMisses.p99} (/255; the tracer is not bit-deterministic run to run, W34)`);
+      await p.T('window.__p.setSSR(true)');
+      await p.T("window.__p.setView('final')");
+      await shot('ssr-final');
+      await p.T('window.__p.composite.hitMaterialScale = 1');
+      await shot('ssr-final-hitMaterialScale1'); // before W125: the occlusion on the hits too
+      await p.T('window.__p.composite.hitMaterialScale = 0');
+      await p.T("window.__p.setView('hitFactor')");
+      await shot('view-hitFactor');
     }
   }
 }

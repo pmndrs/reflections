@@ -51,7 +51,7 @@ import '@babylonjs/core/Engines/WebGPU/Extensions/index.js';
 import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent.js';
 import {
   BabylonCubeCapture, BabylonProbeSet, COMPOSITE_VIEWS, FrameGraphReflectionsCompositeTask, FrameGraphReflectionsTask, ScreenSpaceReflections,
-  getDevice, getGPUTexture, stripSpecularIBL, type CompositeView,
+  decodeSpecularFactors, getDevice, getGPUTexture, stripSpecularIBL, type CompositeView,
 } from '@pmndrs/reflections/babylon';
 
 const q = new URLSearchParams(location.search);
@@ -725,8 +725,7 @@ async function iblCompare() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     if (1 - mat.data[i * 4 + 3] > 0.999) continue; // background
-    const packed = vel.data[i * 4 + 2];
-    const ms = packed > 1.5, factor = 1 - (packed - (ms ? 2 : 0));
+    const { factor, energy: ms } = decodeSpecularFactors(vel.data[i * 4 + 2]);
     const k = ((H - 1 - y) * W + x) * 4; // canvas row
     const d = (img: Uint8ClampedArray) => Math.max(Math.abs(img[k] - babylon[k]), Math.abs(img[k + 1] - babylon[k + 1]), Math.abs(img[k + 2] - babylon[k + 2]));
     const groups: (keyof typeof sets)[] = ['geometry'];
@@ -741,6 +740,53 @@ async function iblCompare() {
   const out: Record<string, unknown> = {};
   for (const g of Object.keys(sets) as (keyof typeof sets)[]) out[g] = { pixels: sets[g].length, before: summary(diffs.before[g]), after: summary(diffs.after[g]) };
   return out;
+}
+
+/**
+ * W125 (D3000): where the specular factor's occlusion goes under SSR. ?scene=ibl, SSR on, probes off:
+ * the view 'reflection' (what the composite adds) with `hitMaterialScale` 1 (the whole factor on
+ * every reflection, before W125) and 0 (the occlusion on the fallback only, the default). Over the
+ * pixels with an occlusion factor (specular factor < hit factor) and a screen-space hit (confidence >
+ * 0.5), and over the pixels without a hit (must not change, up to the tracer's run-to-run noise: two
+ * frames of the same view differ in ~8000 confidence texels): pixels, mean and p99 of the max-channel
+ * change (8-bit), and the mean signed luminance change (brighter > 0).
+ */
+async function hitOcclusion() {
+  stopLoop();
+  const saved = { probes: probes.enabled, view: composite!.debugView, scale: composite!.hitMaterialScale, ssr: ssr.enabled };
+  ssr.enabled = true; probes.enabled = false;
+  composite!.setView('reflection');
+  composite!.hitMaterialScale = 1;
+  const before = await settled();
+  const t = ssr.lastFrame!.textures;
+  const vel = await readTexture(t.motion);
+  const conf = await readTexture(ssr.core!.outputs.confidence);
+  composite!.hitMaterialScale = 0;
+  const after = await settled();
+  composite!.debugView = saved.view; composite!.hitMaterialScale = saved.scale;
+  probes.enabled = saved.probes; ssr.enabled = saved.ssr;
+  await settled();
+  const W = t.motion.width, H = t.motion.height;
+  const hit: number[] = [], miss: number[] = [];
+  let signed = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    const f = decodeSpecularFactors(vel.data[i * 4 + 2]);
+    if (f.factor > f.hitFactor - 1e-3) continue; // no occlusion here
+    const k = ((H - 1 - y) * W + x) * 4; // canvas row (Babylon's targets are Y-flipped)
+    const d = Math.max(Math.abs(after[k] - before[k]), Math.abs(after[k + 1] - before[k + 1]), Math.abs(after[k + 2] - before[k + 2]));
+    const c = conf.data[i];
+    if (c > 0.5) {
+      hit.push(d);
+      signed += 0.2126 * (after[k] - before[k]) + 0.7152 * (after[k + 1] - before[k + 1]) + 0.0722 * (after[k + 2] - before[k + 2]);
+    } else if (c === 0) miss.push(d);
+  }
+  const summary = (a: number[]) => {
+    if (!a.length) return { pixels: 0, mean: NaN, p99: NaN, max: NaN };
+    const s = [...a].sort((p, r) => p - r);
+    return { pixels: a.length, mean: Number((a.reduce((p, r) => p + r, 0) / a.length).toFixed(3)), p99: s[Math.min(s.length - 1, Math.floor(s.length * 0.99))], max: s[s.length - 1] };
+  };
+  return { occludedHits: { ...summary(hit), signedLuma: Number((signed / Math.max(hit.length, 1)).toFixed(3)) }, occludedMisses: summary(miss) };
 }
 
 Object.assign(window, {
@@ -801,6 +847,6 @@ Object.assign(window, {
       composite!.setView('final');
       return { missPixels: px, frames: count, meanFrameDiff: Number((sum / count).toFixed(4)), meanLuma: Number((luma / count).toFixed(3)) };
     },
-    stats, orientation, motionCheck, iblCompare,
+    stats, orientation, motionCheck, iblCompare, hitOcclusion,
   },
 });
