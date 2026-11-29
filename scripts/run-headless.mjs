@@ -1951,6 +1951,23 @@ async function ssrRtChecks(pages) {
     await rtHitShadingLines(p, id);
     if (id === 'contact') await rtShadingNormalChecks(p, '@pmndrs/raytracer');
   }
+  {
+    // W130 (T82, D6120): traceBackgroundMisses sends rays that marched into the sky on screen to the tracer too: on
+    // mirrorWall the floor beside the wall reflects the sky, which FFX's list leaves out and the BVH confirms as misses
+    const b = results.logs.length;
+    await p.T("window.__p.load('mirrorWall')");
+    const bg = {};
+    for (const on of [false, true]) {
+      await p.T(`window.__p.setSettings({ traceBackgroundMisses: ${on} })`);
+      await p.T('window.__p.step(2)');
+      bg[on] = await p.T('window.__p.traceStats()');
+    }
+    await p.T('window.__p.setSettings({ traceBackgroundMisses: undefined })');
+    const e = results.logs.slice(b).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
+    check('rt mirrorWall: traceBackgroundMisses traces the sky-bound rays FFX leaves out, and they miss (W130)',
+      e.length === 0 && bg.true.traced > bg.false.traced + 10000 && bg.true.tracedMisses - bg.false.tracedMisses > 0.9 * (bg.true.traced - bg.false.traced),
+      e.length ? e.slice(0, 2).join(' | ') : `traced ${bg.false.traced} -> ${bg.true.traced}, traced misses ${bg.false.tracedMisses} -> ${bg.true.tracedMisses}`);
+  }
   await halfRateChecks(p); // W74 (X4, D5060)
   await rtMaterialChecks(p, '@pmndrs/raytracer'); // W49 (D1701 / D1702)
   if (args.includes('--rt-material-assets')) await rtMaterialAssetSurvey(p, '@pmndrs/raytracer');

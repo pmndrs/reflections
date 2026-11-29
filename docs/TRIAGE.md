@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** | T82 | T37, T72, T81 | T35, T52, T59, T74 |
+| **med** |  | T37, T72, T81 | T35, T52, T59, T74 |
 | **low** | T47, T60, T61, T62, T63, T64 | T6, T31, T50, T51 | T39 |
 
 ## The full table
@@ -79,7 +79,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T82 | With RT, traced misses from the environment: `h.missEnvRoughness` 0.447 lowers glossy error vs the PT on 13 of 14 kit views (mirrorWall 21.0 -> 5.9) and steadies floors -8..-36 %, but raises offscreen +15-17 % and Sponza +7 % orbit std (W127) | med | S | experiment | D6063, D5961, W122, W127 | Find what flickers on offscreen / Sponza with it (untraced or length-capped rays, sky noise into the denoiser); then the maintainer's call on it as the RT default. |
 
 ### Probes
 

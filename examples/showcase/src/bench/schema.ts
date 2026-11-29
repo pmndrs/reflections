@@ -370,6 +370,10 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'Only misses at perceptual roughness <= this go to the ray tracer (FFX hybrid sample: 0.469). Lower = fewer traced rays (cheaper); rougher misses keep the probe.',
     cost: 'trace 0.357 ms at 174k misses -> 0.535 ms at 281k (1080p, W8)',
   }),
+  bool('s.traceBackgroundMisses', 'rt', 'Trace rays that marched into the sky', false, {
+    appliesTo: RT, api: 'settings.traceBackgroundMisses',
+    tradeoff: 'W130 (T82, D6120): FFX leaves a ray that reached the background on screen to the fallback (an escape). The march also reaches it behind geometry the screen does not hold; on, the ray tracer checks those rays: true escapes become traced misses, the rest traced hits.',
+  }),
   num('s.missConfidenceThreshold', 'rt', 'Miss confidence', 0, 1, 0.01, 0.9, { appliesTo: RT, api: 'settings.missConfidenceThreshold', tradeoff: 'A ray goes to the miss list when its SSR confidence is below this: higher traces more edge-faded rays.' }),
   num('t.maxTracedRaysPerFrame', 'rt', 'Ray budget per frame', 0, 2000000, 1000, null, { defaultNote: 'unlimited', appliesTo: RT, api: 'traceSettings.maxTracedRaysPerFrame', tradeoff: 'Caps the traced rays (D9); entries past it keep the probe. A fair share per tile, rotating (D1100).' }),
   num('t.maxRaysPerTile', 'rt', 'Rays per 8x8 tile', 1, 64, 1, 64, { appliesTo: RT, api: 'traceSettings.maxRaysPerTile', tradeoff: 'Per-tile cap (D9, D56): spreads a capped budget over the screen.' }),
@@ -423,13 +427,22 @@ export const SETTINGS: Setting[] = [
   }),
   num('h.missEnvRoughness', 'hybrid', 'Near-mirror misses: full environment', 0, 0.447, 0.01, 0, {
     apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentRoughness.value (composite missEnvironmentRoughness; set before building the composites)',
-    tradeoff: 'W122 (T25, D5961): below this perceptual roughness (fading from half of it) a miss takes three\'s PMREM of scene.environment (max(256, width / 4) px faces, the unprojected reflection) instead of the probes (the set\'s resolution, box-projected). Sharper HDRI in near-mirror floors; loses what the probe holds besides the environment (the model, a room) on those px. 0 = off.',
+    tradeoff: 'W122 (T25, D5961), W130 (T82, D6120): below this perceptual roughness (fading from half of it) a traced miss (h.missEnvTraced) takes three\'s PMREM of scene.environment along the unprojected reflection instead of the probes (box-projected: the room painted onto the sky). With RT and s.traceBackgroundMisses, 0.447 vs the path tracer (13 sky-lit kit views): glossy MAD -5.0 (12 better, 0 worse; mirrorWall 21.0 -> 5.9, thinPost 11.7 -> 3.8); orbit std floors -13 to -40 %, mirrorWall -20 %, moving / thinPost -13 %, Sponza +0.2 %, but kit-offscreen +5.8 % (the reflected wall-top / sky edge, sharp and right where the probe smeared it). Off by the flicker rule; the maintainer\'s audit. 0 = off.',
     cost: 'one PMREM lookup per px below the threshold (compiled in only when > 0)',
   }),
   sel('h.clearcoat', 'hybrid', 'Clear coat reflection', [['three', 'three (probes / env along the coat normal)'], ['delta', 'delta (+ the base layer\'s correction)'], ['base', 'base (the base layer\'s radiance)']], 'three', {
     appliesTo: OURS, api: 'hybrid.clearcoatReflection.value (composite clearcoatReflection: 0 three, 1 delta, 2 base)',
     tradeoff: 'W132 (T31, D6160): the clear coat\'s own environment term, which the base swap leaves in three\'s lit image (the thin line on carConcept\'s skirt, the probe in the paint). three = unchanged; delta = the coat\'s probe term plus what the swap changed for the base layer (its SSR / RT hits, occlusion), clamped at 0; base = the base layer\'s composited radiance (its roughness and normal). Measured (D6160): base brings carConcept\'s paint (MAD raw / denoised / RT 19.5 / 19.9 / 21.0 -> 16.3 / 18.3 / 19.2) and lip (33.3 -> 29.9 RT) and toyCar closer to the PT, but raises rest drift 3-11 % (the coat carries the base\'s noise): off; delta moves < 1 and drifts more. Needs the G-buffer\'s clearcoat target. Live.',
     cost: 'base / delta: one probe lookup per coated px in the composite, ~+0.05-0.1 ms at 1080p (carConcept, W132); three: none',
+  }),
+  bool('h.missEnvTraced', 'hybrid', 'Near-mirror misses: traced misses only', true, {
+    appliesTo: OURS, api: 'hybrid.missEnvironmentTracedOnly.value (composite missEnvironmentTracedOnly)',
+    tradeoff: 'W130 (T82, D6120): on, h.missEnvRoughness applies only where the ray tracer traced the ray out of the scene; misses no ray confirmed keep the probes (off = every miss, W122: Sponza +7 % orbit std, its raw speckle x4, from untraced px under the curtains\' embroidery and the floor\'s glossy rim taking the sky). Without RT, on leaves every miss on the probes.',
+  }),
+  num('h.missEnvEdge', 'hybrid', 'Near-mirror misses: edge fade (px)', 0, 16, 1, 0, {
+    apply: 'rebuild', appliesTo: OURS, api: 'hybrid.missEnvironmentEdge (composite missEnvironmentEdge)',
+    tradeoff: 'W130 (T82, D6120): the environment share x the traced-miss share of 3x3 taps this many px apart, so a traced miss beside hits fades to the probe. 4: kit-offscreen orbit +5.8 -> +2.8 % (2-8 px alike), glossy MAD vs the PT -5.00 -> -4.93; the other scenes within 1 % of without. 0 = off.',
+    cost: 'nine source taps per px below the threshold (compiled in only when > 0)',
   }),
   num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
     appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',

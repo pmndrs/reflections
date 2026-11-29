@@ -617,7 +617,7 @@ export function intersectWgsl(variant: Variant, inverted: boolean, fallbackWgsl:
   // distance, not its own ray's, so it carries no sample (pdf 0). The same predicate as main's fill decision; an
   // entry past the fill list's capacity, traced after all, also stays at 0 (the denoiser then skips it).
   const sampleFill = missList ? `
-  if (P.tracedHalfRate != 0u && confidence < P.missConfidenceThreshold && !isBackground(hit.z) && (*r).roughness <= P.missRoughnessThreshold && halfRateFill(r)) { g_sample = vec4f(0.0); }` : '';
+  if (P.tracedHalfRate != 0u && confidence < P.missConfidenceThreshold && traceableMiss(hit.z) && (*r).roughness <= P.missRoughnessThreshold && halfRateFill(r)) { g_sample = vec4f(0.0); }` : '';
   const sampleSet = sampleDirection ? `\n  g_sample = sampleDirectionPdf(r, world_space_reflected_direction);${sampleFill}` : '';
   const pyr = hitColorPyramid; // W72 (D5020): bindings 20-21
   // W73 (rayReuse 'ratio', D5040): the variant that also stores each ray's record for the resolve. With
@@ -625,9 +625,9 @@ export function intersectWgsl(variant: Variant, inverted: boolean, fallbackWgsl:
   const reuseDecl = rayReuse ? `\n@group(0) @binding(19) var<storage, read_write> rayRecords: array<vec4u>;\n${RAY_RECORD_STORE_WGSL}` : '';
   const reuseMirror = rayReuse ? '\n    reuse_value = mix(environment_lookup, hit_radiance, confidence);' : '';
   const reuseInit = rayReuse ? '\n  var reuse_value = hit_radiance * confidence;' : '';
-  const finishTail = rayReuse ? `let miss = confidence < P.missConfidenceThreshold && !isBackground(hit.z) && (*r).roughness <= P.missRoughnessThreshold;
+  const finishTail = rayReuse ? `let miss = confidence < P.missConfidenceThreshold && traceableMiss(hit.z) && (*r).roughness <= P.missRoughnessThreshold;
   storeRayRecord((*r).coords, reuse_value, confidence, normalize(world_space_reflected_direction), world_ray_length, ${missList ? 'miss' : 'false'});
-  return miss;` : 'return confidence < P.missConfidenceThreshold && !isBackground(hit.z) && (*r).roughness <= P.missRoughnessThreshold;';
+  return miss;` : 'return confidence < P.missConfidenceThreshold && traceableMiss(hit.z) && (*r).roughness <= P.missRoughnessThreshold;';
   return /* wgsl */ `
 ${sg ? 'enable subgroups;\ndiagnostic(off, subgroup_uniformity);' : ''}
 ${PARAMS_WGSL}
@@ -818,6 +818,10 @@ fn coneGrazingScale(n_dot_v: f32, alpha: f32) -> f32 {
 
 // W71 (X1 #2): bit 1 of x1Flags. (Bit 0 was X1 #4's historyEdgeConfidence, removed by W76: D5003.)
 const X1_THICKNESS_RELATIVE: u32 = 2u;
+// W130 (T82, D6120): bit 2, traceBackgroundMisses: a ray that marched into the background (FFX: an escape the
+// fallback answers) goes to the miss list too, so the ray-traced pass checks it against the scene.
+const X1_TRACE_BACKGROUND: u32 = 4u;
+fn traceableMiss(z: f32) -> bool { return !isBackground(z) || (P.x1Flags & X1_TRACE_BACKGROUND) != 0u; }
 
 ${hitRecursion ? HIT_RECURSION_WGSL : ''}fn reshadeHit(hit_uv: vec2f, world_hit: vec3f, ray_direction: vec3f, cone_mip: f32) -> vec3f {
   let p = clamp(vec2i(vec2f(P.renderSize) * hit_uv), vec2i(0), vec2i(P.renderSize) - 1);

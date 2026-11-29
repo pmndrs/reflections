@@ -133,12 +133,29 @@ export interface ScreenSpaceCompositeOptions {
    * probes' environment slot and captures hold the environment at the set's resolution and box-projected, so a
    * near-mirror floor shows the HDRI soft and shifted where the path tracer shows it sharp. What a probe holds
    * besides the environment (the model, the room) is lost on those pixels: no ray saw it, so nothing here can
-   * tell the two apart. three's lit term (subtracted) stays the probes'. A float node or uniform; 0 (default) = off.
+   * tell the two apart (W130: with {@link missEnvironmentTracedOnly}, the ray-traced pass can). three's lit term
+   * (subtracted) stays the probes'. A float node or uniform; 0 (default) = off.
    * Compiled in only when it is non-zero (a uniform: its value) when the composite is built: rebuild after turning it on.
    */
   missEnvironmentRoughness?: N;
   /** W122 (T25): the environment {@link missEnvironmentRoughness} reads. Default `environment`. */
   missEnvironment?: THREE.Texture | null;
+  /**
+   * W130 (T82, D6120), a float node or uniform in [0, 1]: 1 applies {@link missEnvironmentRoughness} only where the
+   * ray-traced pass traced the ray and it left the scene (`RT_SOURCE.tracedMiss`); other misses keep the probes. A
+   * miss no ray confirmed is often no escape (a screen-space march that ran out under a curtain's embroidery or past
+   * a column: Sponza flickered +7 % with the sky there). Without RT nothing is a traced miss, so 1 turns the option
+   * off. Pair it with the tracer's `traceBackgroundMisses`, or rays that marched into the sky on screen keep the
+   * probe. 0 = every miss (W122). Default 0 here; `HybridReflections` passes 1.
+   */
+  missEnvironmentTracedOnly?: N;
+  /**
+   * W130 (T82, D6120): px between the taps of a 3x3 neighbourhood whose traced-miss share scales the environment
+   * share, so a traced miss beside hits fades to the probe (the reflected wall-top / sky edge, a bright ring): half
+   * of offscreen's added orbit flicker at 4 px, error vs the path tracer -4.93 instead of -5.00. A number, read when
+   * the composite is built; 0 (default) = off (nine source taps when on).
+   */
+  missEnvironmentEdge?: number;
   /**
    * W75 (plan X5, D5080, D5081): composite a half-res reflection upsampled to this size instead of
    * the pass's own targets (`HybridReflections` passes it when `ssr.settings.reflectionResolution` is
@@ -335,9 +352,22 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const missOn = (x: N) => x !== undefined && x !== null && (typeof x === 'number' ? x > 0 : typeof x.value !== 'number' || x.value > 0);
   if (options.probes && missEnv && missOn(options.missEnvironmentRoughness)) {
     const t: N = float(options.missEnvironmentRoughness);
-    const share: N = t.greaterThan(0).select(float(1).sub(smoothstep(t.mul(0.5), t.max(1e-4), float(nr.w))), float(0));
-    // at the mip the probes' 'alpha' lod mapping (D101) picks for this roughness: PMREMNode maps roughness with r187's
-    // `maxLod r (2 - r)`, a quarter to a third of a mip blurrier below r 0.3 (three's shading roughness is >= 0.045)
+    let share: N = t.greaterThan(0).select(float(1).sub(smoothstep(t.mul(0.5), t.max(1e-4), float(nr.w))), float(0));
+    // W130 (T82, D6120): only where the ray-traced pass traced the ray and it left the scene
+    if (options.missEnvironmentTracedOnly !== undefined && options.missEnvironmentTracedOnly !== null) {
+      const srcTex = options.upsampled ? options.upsampled.source : ssr.source;
+      const tracedMissAt = (u: N): N => texture(srcTex, u).x.add(0.5).floor().equal(RT_SOURCE.tracedMiss).select(float(1), float(0));
+      let escaped: N = tracedMissAt(at);
+      const edge = options.missEnvironmentEdge ?? 0;
+      if (edge > 0) {
+        // the traced-miss share of 3x3 taps `edge` px apart: a miss beside hits fades to the probe
+        const px: N = vec2(edge).div(vec2((textureSize as N)(texture(srcTex), int(0))));
+        let frac: N = float(0);
+        for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) frac = frac.add(tracedMissAt(at.add(vec2(dx, dy).mul(px))));
+        escaped = escaped.mul(frac.div(9));
+      }
+      share = share.mul(mix(float(1), escaped, float(options.missEnvironmentTracedOnly).clamp(0, 1)));
+    }
     const sharp: N = (pmremTexture as N)(missEnv, R, missEnvironmentLevel({ r: roughness, maxLod: float(pmremMaxLod(missEnv)) })).rgb.mul(scale);
     missFallback = mix(probeSpecular, sharp, share).toVar();
   }
