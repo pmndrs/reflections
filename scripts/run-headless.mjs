@@ -4069,8 +4069,8 @@ async function babylonChecks(pages) {
     pages.push(p);
     await p.T('window.__p.step(2)');
     const g = await p.T('window.__p.seamGuides()');
-    const raw = await p.T('window.__p.restFlicker(false)');
-    const den = await p.T('window.__p.restFlicker(true)');
+    const raw = await p.T('window.__p.denoiseFlicker(false)');
+    const den = await p.T('window.__p.denoiseFlicker(true)');
     const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception|error/i.test(l));
     console.log(`  babylon denoise seam guides: ${JSON.stringify(g)}; rest flicker raw ${JSON.stringify(raw)}, denoised ${JSON.stringify(den)}`);
     check('babylon: the denoise seam hands FFX roughness = 1 - gloss (roughnessUnpack) and unit normals', errs.length === 0 && g.ok && g.px > 1000 && g.roughnessMaxErr < 1e-3 && g.normalMaxErr < 4e-3 && g.normalLengthMaxErr < 4e-3,

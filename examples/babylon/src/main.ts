@@ -841,7 +841,7 @@ async function seamGuides() {
  * input), over the glossy geometry (perceptual roughness < 0.447) of the canvas: mean |frame - previous| (8-bit, max
  * channel) over `n` frames after `warm`. `denoise` sets `ssr.denoise` for the run.
  */
-async function restFlicker(denoise: boolean, n = 16, warm = 30) {
+async function denoiseFlicker(denoise: boolean, n = 16, warm = 30) {
   stopLoop();
   const saved = { denoise: ssr.denoise, frameIndex: ssr.settings.frameIndex };
   ssr.denoise = denoise;
@@ -954,6 +954,6 @@ Object.assign(window, {
       composite!.setView('final');
       return { missPixels: px, frames: count, meanFrameDiff: Number((sum / count).toFixed(4)), meanLuma: Number((luma / count).toFixed(3)) };
     },
-    stats, orientation, motionCheck, iblCompare, hitOcclusion, seamGuides, restFlicker, diffuseCheck,
+    stats, orientation, motionCheck, iblCompare, hitOcclusion, seamGuides, denoiseFlicker, diffuseCheck,
   },
 });

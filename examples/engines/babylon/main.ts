@@ -359,11 +359,12 @@ async function main() {
 
   // headless driver (scripts/run-headless.mjs, sections `catalog` and `engines`)
   (window as unknown as { __p: unknown }).__p = {
-    stop() { looping = false; engine.stopRenderLoop(); },
+    /** Stops the loop (and the animation); with the denoiser, restarts its history and lets it settle on the still frame (as engines/three). */
+    stop() { looping = false; engine.stopRenderLoop(); if (ssr.denoising) { ssr.resetHistory(); for (let i = 0; i < 60; i++) frame(); } },
     /** Render n frames, then the PNG data URL of the canvas. */
     async shot(n = 1) { await sized(); await traced(); for (let i = 0; i < n - 1; i++) frame(); frame(); const url = canvas.toDataURL('image/png'); await getDevice(engine).queue.onSubmittedWorkDone(); return url; },
-    /** The baseline of `brief.compare`: true turns screen space off (probes only). */
-    setCompare(on: boolean) { setSSR(!on); },
+    /** The baseline of `brief.compare`: true turns screen space off (probes only); then lets the denoiser's history settle. */
+    setCompare(on: boolean) { setSSR(!on); if (!looping) for (let i = 0; i < 60; i++) frame(); },
     setView,
     setTime,
     /** Denoiser on / off (off: the raw samples at blue-noise frame 0). */

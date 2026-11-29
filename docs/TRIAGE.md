@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **med** |  | T6, T37, T54, T72, T81 | T7, T35, T52, T59, T74 |
 | **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
@@ -116,10 +116,9 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T48 | Re-shade and denoiser on Babylon / pixi: diffuse albedo and F0 in their G-buffers, no denoiser hookup `flicker` | med | L | experiment | D55, D1803, W18, W19, D1802 | Hook the denoiser into examples/babylon first; check roughnessUnpack on the GPU there. |
 | T50 | Babylon leftovers: coat base layer in colour (D3002), velocity.z as the factor channel (D3003), handedness / texture-origin conventions in core (D1800, D1801) | low | M | waiting | D3002, D3003, D1800, D1801, W125 | W125 did D3000 and moved the capture onto core's face remap (D1805). The rest waits on its trigger: a tinted coat or coloured metal under a coat (D3002, needs an rgb factor channel), something else reading velocity.z or core taking a per-pixel specular-factor input (D3003), an engine besides Babylon needing the same conversion (D1800 / D1801: pixi-3d is right-handed with top-left targets, so it doesn't). |
 | T51 | pixi: material occlusion on reflections (D4512), one submit per frame with a denoiser (D2006) | low | M | waiting | D4512, D2006, W125 | W125 built the env-only compare and matched pixi-3d's Fresnel (D6020). D4512 waits on pixi-3d: occlusion maps are out of a pass shader's reach (D2101) and the material shader has one colour output, so it needs a G-buffer / MRT output from pixi-3d (and a pixi-3d scene with AO maps to show it); then apply it to the fallback only, as Babylon does (D3000). D2006 waits on denoiser-core taking an encoder (the denoiser repo). |
-| T52 | pixi-3d closed beta: G-buffer source, material values, no-env-specular switch, HDR filters, stale arcade probe | med | L | waiting | D2100, D2101, D2102, D2005, D2003, W19 | Waiting on pixi-3d going public with a G-buffer output and a no-environment-specular switch. |
+| T52 | pixi-3d closed beta: G-buffer source, material values, no-env-specular switch, HDR filters, stale arcade probe | med | L | waiting | D2100, D2101, D2102, D2005, D2003, W19 | Waiting on pixi-3d going public with a G-buffer output and a no-environment-specular switch. With an MRT output, also the hits' colour without direct specular (Babylon's D6100, W129; pixi already has the denoiser and albedo + metalness). |
 
 ### Test scenes & tooling
 

@@ -16,7 +16,7 @@ parts wired in. This page lists what each has.
 | Bounce light from the probes | Yes | Yes | Yes (`probeIrradiance`) | No |
 | Screen-space reflections | Yes | Yes | Yes | Yes |
 | Ray-traced fallback | Yes | Yes | No | No |
-| Denoiser seam | Yes | Yes | No | Yes |
+| Denoiser seam | Yes | Yes | Yes | Yes |
 | Presets (`default`, `performance`) | Yes | Yes | No | No |
 | Hybrid resolve (`HybridReflections`) | Yes | Yes | No | No |
 | One-call setup (`Reflections.create`) | Yes | Yes, in a hook | No | No |
@@ -59,7 +59,7 @@ result to the lit image. That is screen space with probes behind it. It is not t
 | Adapter | Required | Optional |
 | --- | --- | --- |
 | three.js, React Three Fiber | `three` `>=0.187.0` | `@pmndrs/raytracer` `^0.1.0` and `@pmndrs/bvh` `^0.1.0` for ray tracing, `denoiser` `^2.0.0` |
-| Babylon.js | `@babylonjs/core` `>=9.35.0 <10` | none |
+| Babylon.js | `@babylonjs/core` `>=9.35.0 <10` | `denoiser` `^2.0.0` |
 | pixi.js | `pixi.js` `>=8.22.0 <9`, and pixi-3d (closed beta) | `denoiser` `^2.0.0` |
 
 All of them need a browser with WebGPU. There is no WebGL path.

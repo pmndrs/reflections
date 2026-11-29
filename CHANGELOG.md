@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Babylon: the denoiser. `new ScreenSpaceReflections({ engine, probes, denoiser })` takes any temporal denoiser shaped
+  like the `denoiser` package's (e.g. `FfxReflectionDenoiser` from `denoiser/ffx`, made on `getDevice(engine)` with
+  `roughnessThreshold: 0.447 ** 2`) and runs it on the traced signal, as the three.js and pixi adapters do.
+  `ssr.radiance` is then the denoised reflection (same texture every frame, so the frame graph needs no rebuild;
+  `rawRadiance` is the tracer's own), `ssr.denoise` switches it, `ssr.resetHistory()` drops the camera's and the
+  denoiser's history. The engine page runs it by default: the glossy floor's raw speckle is gone, and while the camera
+  moves its frame-to-frame jitter drops 10-44 % (`?denoise=0` shows the raw samples). The adapter takes the instance
+  and does not depend on `denoiser` (install `denoiser` `^2.0.0` yourself, as for the other adapters).
+- Babylon (opt-in): screen-space hits can take a colour without Babylon's light highlights, as three's do. Add
+  `PREPASS_IRRADIANCE_TEXTURE_TYPE` to the geometry task and set `FrameGraphReflectionsTask.diffuseTexture =
+  geometry.geometryIrradianceTexture` (`BabylonGBuffer.diffuse` outside a frame graph); `stripSpecularIBL` writes the
+  lit colour minus its direct specular there. One more colour target; a small change on the engine page, so the
+  examples leave it off (`?diffuse=1`).
 - pixi: the `ReflectionsFilter` composite weights the reflection with pixi-3d's own roughness-aware Fresnel (its
   iblBit's `k_S`, and its 0.045 roughness floor), so it adds back exactly the environment term
   `REFLECTIONS_SCENE_COLOR_BIT` takes out. Before, glossy surfaces at grazing angles reflected darker than pixi-3d
