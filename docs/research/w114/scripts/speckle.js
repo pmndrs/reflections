@@ -24,7 +24,7 @@ async function read(tex, bpp) {
 }
 if (PAGE === 'ssr') await P.load(typeof SCENE === 'undefined' ? 'mirrorWall' : SCENE);
 if (PAGE === 'showcase' && typeof POSE !== 'undefined') P.setCamera(...POSE);
-const KEYS = ['hitColorFilter', 'hitColorConeScale', 'mirrorBias', 'mirrorBiasCompensate', 'hitLobeFilter', 'frameIndex'];
+const KEYS = ['hitColorFilter', 'hitColorPyramidOddSizes', 'hitColorConeScale', 'mirrorBias', 'mirrorBiasCompensate', 'hitLobeFilter', 'frameIndex'];
 const res = {};
 for (const [name, s] of CONFIGS) {
   for (const k of KEYS) delete settings()[k];
