@@ -57,7 +57,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** |  | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T45, T47, T56, T60, T61, T62, T63, T64, T75 | T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -132,7 +132,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | T56 | Tooling odds left after W119: the shared Sponza view for examples/ssr and the showcase (D4803), the dts build's ~10 GB heap (split per engine) | low | S | ready | D4803, W119 | W119 did the cone wait (D5301), the cube2d compile error, the three-side upscale (D3620); dropped the #29 grey-out (merged, npm) and the weight export (D4801: the blend view needs every weight; guarded). |
 | T72 | Drop-in follow-ups (W84): an `antialias: 'upscaler'` option on `Reflections` (optional peer, dynamic import; cuts the remaining shimmer), a `/react` entry for `useReflections` once R3F v10 leaves alpha, auto / time-sliced re-bake, moving-mesh refit wiring, `hitColor: 'final'` | med | M | ready | W84 | The upscaler AA option first (flicker); the `/react` entry waits on R3F v10 stable and the maintainer's call. |
 | T74 | NRC hit shading (W86): opt-in once pmndrs/pathtracer publishes its hash cache + strict-indirect transport as a package and a `HitShading` injection exists; historyFrames >= 128 and a freeze option for the flicker rule; measure drift at training stride 8-64 first | med | L | waiting | W86, docs/research/w86 | Waiting on pathtracer packaging; probes stay the default. |
-| T75 | Site + CI: GitHub Actions don't start until the org's billing is fixed or the repo is public (W83) | low | S | waiting | W83, W119 | The rest is done: domain / base path (2026-11-27); W119 renamed the two settings labels that carried FFX (`th.ffx.*`: 'Denoiser temporal stability / roughness gate (three side)'; the API column still names the denoiser package's own `FfxReflectionDenoiser` / `ffxReflections`, which are its API, not ours); the showcase panel already links compare and bench (since W21; both ship, W89). |
 
 ### Platform / waiting
 
@@ -158,6 +157,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 Findings and calls a new worker might otherwise redo. Each has a pointer.
 
+- **Site + CI (was T75) are done.** CI and the Pages deploy run green on every push to main (checked 2026-11-29: runs 46265393157 / 46265393160); the base path, the FFX labels (W119) and the showcase's compare / bench links are done.
 - **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo); hits x material AO / env intensity off (was T17, W117: `h.hitMaterialScale`, showcase `?hitMat=1`, D5860).
 - **The skirt halo** comes from three things together: the quad copy across the silhouette, the re-shade x the lobe filter, and the denoiser spreading bright floor hits over dark traced ones. At 1080p it is mostly gone. W50, W52, W53, W58; D3610, D3643. What's left is T10 and T38.
 - **The chrome star** comes from three's geometry roughness plus the denoiser's spatial spread; the lobe filter adds to it only through the star's neighbours. Normals, probe resolution and the re-shade are not the cause, and the floor-under-car lead is ruled out for the star (0.1 % of its rays). W56; D3720, D3721.
