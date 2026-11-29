@@ -30,7 +30,9 @@ import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware'> {
+export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade'> {
+  /** W118 (T32, D5880): initial `HybridReflections.specularOcclusionFade.value`. Default 0 (off). */
+  specularOcclusionFade?: number;
   /**
    * A denoiser-core `TemporalDenoiser<SpecularInputs>` on the pass's device. Its roughness gate
    * should match the tracer's (FFX: `roughnessThreshold` in alpha, 0.447^2 for our default). Null:
@@ -94,6 +96,13 @@ export class HybridReflections {
    * composite: 1 (default) keeps the probe off hits it lies behind, 0 = FFX's confidence blend.
    */
   readonly depthAware = uniform(1);
+  /**
+   * W118 (T32, D5880): with an `ao`, the perceptual roughness below which Lagarde's specular occlusion fades
+   * toward 1 on pixels no ray answered (the composite's `specularOcclusionFade`), shared by every composite.
+   * 0 (default) = off: near-mirror misses beside an object keep the full term (dark, right under a car,
+   * wrong beside a lit object). 0.447 (the tracer's threshold) lifts the dark rims.
+   */
+  readonly specularOcclusionFade = uniform(0);
   /** The tracer's perceptual roughness threshold, for the source view. */
   readonly roughnessThreshold = uniform(0.447);
   /** Denoise when a denoiser is attached. Default true. */
@@ -209,6 +218,7 @@ export class HybridReflections {
       console.warn(`HybridReflections: unknown preset '${String(options.preset)}' (${REFLECTION_PRESET_NAMES.join(', ')}); ignored`);
     } else if (options.preset && options.denoiserHitSource === undefined) this.presetMode = REFLECTION_PRESETS[options.preset].denoiser.hitSource;
     this.denoiserSampleDirection = options.denoiserSampleDirection ?? false;
+    this.specularOcclusionFade.value = options.specularOcclusionFade ?? 0;
     this.keepBlack = options.denoiserKeepHistoryOnBlack ?? true;
     this.keepBlackExplicit = options.denoiserKeepHistoryOnBlack !== undefined;
     this.setDenoiser(options.denoiser ?? null);
@@ -335,10 +345,11 @@ export class HybridReflections {
   }
 
   private compositeAt(opts: { uv?: N; signalOnly?: boolean; upsampled?: ScreenSpaceCompositeOptions['upsampled'] }): ScreenSpaceComposite {
-    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, ...rest } = this.options;
+    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, ...rest } = this.options;
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
+      specularOcclusionFade: this.specularOcclusionFade,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });
   }

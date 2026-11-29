@@ -81,6 +81,14 @@ export interface ScreenSpaceCompositeOptions {
    */
   ao?: THREE.Texture | ((uv: N) => N) | null;
   /**
+   * W118 (T32, D5880), with `ao` only: a perceptual roughness below which Lagarde's term fades toward 1
+   * on pixels no ray answered (RT off, capped): linearly, 1 at roughness 0, the full term from this
+   * value up. Near-mirror misses beside an object are the ray that went under it; Lagarde's AO guess
+   * paints that black, right when the hidden face is dark (a car's underside), wrong when it is lit (an
+   * object on a mirror floor under a key light). A float node or uniform; 0 (default) = off.
+   */
+  specularOcclusionFade?: N;
+  /**
    * The denoised specular radiance (rgba16float, render size), e.g. `HybridReflections.denoised`.
    * Used where `denoise` is 1; the raw signal elsewhere.
    */
@@ -247,7 +255,14 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
     // from the AO would occlude it twice. Untraced pixels (no RT, capped, rougher than the tracer)
     // keep it.
     const tracedMiss: N = sourceAt().add(0.5).floor().equal(RT_SOURCE.tracedMiss);
-    specularOcclusion = tracedMiss.select(float(1), lagarde).toVar();
+    // W118 (T32, D5880): optional fade toward 1 below a perceptual roughness on untraced pixels
+    let untraced: N = lagarde;
+    if (options.specularOcclusionFade !== undefined && options.specularOcclusionFade !== null) {
+      const fade: N = float(options.specularOcclusionFade);
+      const share: N = fade.greaterThan(0).select(float(nr.w).div(fade.max(1e-4)).clamp(0, 1), float(1));
+      untraced = mix(float(1), lagarde, share);
+    }
+    specularOcclusion = tracedMiss.select(float(1), untraced).toVar();
   }
 
   // final = lit + amount x weight x (specular - probeSpecular): three's own IBL term swapped for ours
