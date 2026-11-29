@@ -3871,6 +3871,56 @@ async function compareReadout(pages) {
  * frames, 4 measured): per region (frame, glossy) the reference's mean luma and each method's MAD against it. The reference
  * image goes to OUT/pt-reference-<label>-<scene>.png, the numbers to OUT/pt-reference-<label>.json (`PT_LABEL`, default 'run').
  */
+/**
+ * `--only kit-pt` (W127, T54): examples/ssr's kit scenes on the bench (`kit-<id>`) against the path tracer, under a list of
+ * configs (the hybrid's cut-offs). One page per scene / pose with the PT as side B, so the reference is traced once and
+ * every config is measured against the same frame. Per config: the bench keys set (the previous config's cleared), then
+ * Measure (mean of KIT_FRAMES frames after KIT_WARMUP) for each method. Regions: frame, glossy (r < 0.447), reflective
+ * (r < 0.8). Env: KIT_LABEL, KIT_SCENES ('contact@default,moving@default,...'; default every kit at 'default' plus
+ * mirrorWall@low, offscreen@mirror, facingMirrors@left, roughnessRamp@strips), KIT_SPP (64), KIT_METHODS
+ * ('ours-rt,ours-denoised'), KIT_CONFIGS (JSON [{ label, set: { key: value }, methods? }]; default: the defaults alone),
+ * KIT_QUERY (extra bench URL query for every page, e.g. keyLight=0), KIT_SHOTS=1 (PT and method frames as PNGs). Output: $OUT/kit-pt-<label>.json.
+ */
+const KIT_DEFAULT_SCENES = 'contact@default,contact@low,mirrorWall@default,mirrorWall@low,moving@default,facingMirrors@default,facingMirrors@left,offscreen@default,offscreen@mirror,roughnessRamp@default,roughnessRamp@strips,thinPost@default,boxRoom@default';
+async function kitPT(pages) {
+  const label = process.env.KIT_LABEL ?? 'run';
+  const spp = Number(process.env.KIT_SPP ?? 64), frames = Number(process.env.KIT_FRAMES ?? 8), warmup = Number(process.env.KIT_WARMUP ?? 40);
+  const methods = (process.env.KIT_METHODS ?? 'ours-rt,ours-denoised').split(',');
+  const configs = process.env.KIT_CONFIGS ? JSON.parse(process.env.KIT_CONFIGS) : [{ label: 'defaults', set: {} }];
+  const shots = process.env.KIT_SHOTS === '1';
+  const out = { label, spp, frames, warmup, methods, configs, date: new Date().toISOString(), results: [] };
+  const file = path.join(OUT, `kit-pt-${label}.json`);
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const spec of (process.env.KIT_SCENES ?? KIT_DEFAULT_SCENES).split(',')) {
+    const [scene, pose = 'default'] = spec.split('@');
+    const before = results.logs.length;
+    const p = await openPage(`http://127.0.0.1:${PORT}/showcase/bench.html?manual&scene=kit-${scene}&pose=${pose}&left=${methods[0]}&right=pathtraced&mode=side${process.env.KIT_QUERY ? '&' + process.env.KIT_QUERY : ''}`);
+    pages.push(p);
+    const keys = new Set();
+    for (const cfg of configs) {
+      const set = { ...Object.fromEntries([...keys].map((k) => [k, null])), ...cfg.set };
+      for (const k of Object.keys(cfg.set)) keys.add(k);
+      const t0 = Date.now();
+      const m = await p.T(`(async () => { const P = window.__p; for (const [k, v] of Object.entries(${JSON.stringify(set)})) P.setSetting(k, v);
+        const pend = P.pending(); if (pend.methods.length || pend.page) await P.rebuild(); // creation-time keys (the PT too when they change the scene)
+        await P.step(2); return P.measure({ samples: ${spp}, warmup: ${warmup}, frames: ${frames}, methods: ${JSON.stringify(cfg.methods ?? methods)} }); })()`);
+      const rows = Object.fromEntries(m.rows.map((r) => [r.region, { px: r.px, pt: +r.refLuma.toFixed(2), ...Object.fromEntries(Object.entries(r.methods).map(([k, x]) => [k, { mad: +x.mad.toFixed(3), luma: +x.luma.toFixed(2), std: +x.std.toFixed(3) }])) }]));
+      out.results.push({ scene, pose, config: cfg.label, set: cfg.set, spp: m.referenceSamples, rows });
+      console.log(`  ${scene}@${pose} [${cfg.label}] ${((Date.now() - t0) / 1000).toFixed(0)} s: ${['frame', 'reflective', 'glossy'].map((r) => rows[r] ? `${r} (${rows[r].px} px) ${(cfg.methods ?? methods).map((id) => `${id} ${rows[r][id]?.mad}`).join(' / ')}` : '').join('; ')}`);
+      if (shots) {
+        const imgs = await p.T(`(() => { const P = window.__p, i = P.lastImages(); if (!i) return null; const { width: w, height: h } = i; const png = (rgba) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0); return c.toDataURL('image/png'); };
+          const rgb = (m) => { const o = new Uint8ClampedArray(w * h * 4); for (let k = 0; k < w * h; k++) { o[k * 4] = m[k * 3]; o[k * 4 + 1] = m[k * 3 + 1]; o[k * 4 + 2] = m[k * 3 + 2]; o[k * 4 + 3] = 255; } return o; };
+          return { ref: png(new Uint8ClampedArray(i.ref)), ...Object.fromEntries([...i.means].map(([k, m]) => [k, png(rgb(m))])) }; })()`);
+        if (imgs) for (const [k, u] of Object.entries(imgs)) savePng(`kit-pt-${label}-${scene}-${pose}-${k === 'ref' ? 'pt' : k}-${cfg.label.replace(/[^a-z0-9.]+/gi, '_')}.png`, u);
+      }
+      fs.writeFileSync(file, JSON.stringify(out, null, 1));
+    }
+    const errs = results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l));
+    check(`kit-pt ${scene}@${pose}: ${configs.length} config(s) measured vs the PT, no GPU errors`, errs.length === 0, errs[0] ?? '');
+    p.close();
+  }
+}
+
 async function ptReferenceRun(pages) {
   console.log('W89 path-traced reference per scene (bench Measure):');
   const label = process.env.PT_LABEL ?? 'run';
@@ -5045,6 +5095,7 @@ async function main() {
     if (runs('bench')) await benchChecks(pages); // W51: the tuning bench
     if (only === 'ssr-exp-metrics') await ssrExpMetricsSmoke({ openPage, check, PORT, OUT, results, savePng }, pages); // X0 (W70)
     if (only === 'ssr-exp-baseline') await ssrExpBaseline({ openPage, check, PORT, OUT, results, savePng }, pages); // X0 (W70)
+    if (only === 'kit-pt') await kitPT(pages); // W127 (T54): the ssr kits on the bench vs the path tracer, per config (KIT_*), JSON to out/kit-pt-<label>.json
     if (only === 'pt-reference') await ptReferenceRun(pages); // W89: the PT reference per bench scene (PT_LABEL, PT_SPP, PT_SCENES)
     if (only === 'flicker') await flicker({ openPage, check, PORT, OUT, results, savePng }, pages); // W85 (T1): flicker metrics over scenes x configs (scripts/flicker.mjs)
     if (only === 'ssr-exp-run') await ssrExpRun({ openPage, check, PORT, OUT, results, savePng }, pages); // X0 (W70): one metric call on one page (SSR_EXP_URL, SSR_EXP_EVAL)

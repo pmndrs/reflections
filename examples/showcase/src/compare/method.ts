@@ -145,6 +145,7 @@ export const sceneInfo = (kit: ShowcaseScene): SceneInfo => ({ views: kit.views,
  * unblurred, so through CubeMapNode) captures a black sky and every mirror reads black.
  */
 export async function freshEnvironment(kit: ShowcaseScene, entry: ShowcaseEntry) {
+  if (!entry.hdri) return kit.scene.environment; // W127: the kit scenes build their own (procedural, per build)
   const hdr = await new HDRLoader().loadAsync(assetUrl('hdri', entry.hdri));
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const { scene } = kit;
