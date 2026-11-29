@@ -9,7 +9,7 @@
 //   rt.dispatch(cmd, { tracer: ssr, inputs });     // same encoder, after the tracer
 //
 // Bind groups: 0 the pass, 1 the radiance fallback (misses), 2 the provider, 3 the hit shading.
-import { constantRadianceFallback, DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, mirrorBiasSplit, type HitSourceReprojection, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
+import { constantRadianceFallback, DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, lobeFilterShare, mirrorBiasSplit, type HitSourceReprojection, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
 import { dedupeWgslChunks } from '../probes/layouts';
 import { mat4Invert, mat4Mul } from '../sssr/math';
 import { PassTimer } from '../sssr/timer';
@@ -149,6 +149,8 @@ export interface TracedReflectionsSettings {
   mirrorBias?: number;
   mirrorBiasCompensate?: boolean;
   hitColorFilter?: 'off' | 'cone';
+  /** W126 (T6, D6040): the SSSR tracer's `hitLobeFilterShare`. Default: the tracer's last dispatch's. */
+  hitLobeFilterShare?: 'split' | 'full';
   /** W72 (D5024): the SSSR tracer's `hitColorConeScale`. Default (W76): the tracer's last dispatch's. */
   hitColorConeScale?: number;
   /** The SSSR tracer's `roughnessThreshold` (perceptual; pass the tracer's), read by `hitLobeFilterMixed` only. Default 0.447. */
@@ -477,7 +479,7 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
     u[74] = [2, 3, 4].includes(s.fillFootprint as number) ? s.fillFootprint! : 3;
     u[75] = dispatches; // the stochastic fill's frame (W74 review)
     // W72 (X2 #6, D5021): 76
-    f[76] = mirrorBiasSplit(s).filter;
+    f[76] = lobeFilterShare(s); // W126 (D6040): or the whole alpha with hitLobeFilterShare 'full'
     // 77-78: W72 (D5024) the cone at on-screen reused hits, when the tracer built a pyramid of this frame's colour
     f[77] = cone ? Math.max(0, s.hitColorConeScale ?? 1) * mirrorBiasSplit(s).filter : 0;
     f[78] = 0.5 * H * frame.inputs.camera.projection[5];
@@ -493,6 +495,7 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
       ...settings0,
       mirrorBias: settings0.mirrorBias ?? ran.mirrorBias, mirrorBiasCompensate: settings0.mirrorBiasCompensate ?? ran.mirrorBiasCompensate,
       hitColorFilter: settings0.hitColorFilter ?? ran.hitColorFilter, hitColorConeScale: settings0.hitColorConeScale ?? ran.hitColorConeScale,
+      hitLobeFilterShare: settings0.hitLobeFilterShare ?? ran.hitLobeFilterShare,
     };
     if (tracer.width !== W || tracer.height !== H) throw new Error(`rt: tracer is ${tracer.width}x${tracer.height}, pass is ${W}x${H}`);
     if (!out.missList || !out.missCounter || !out.missArgs) throw new Error('rt: the SSSR tracer was created without `missList: true`');

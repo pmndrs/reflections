@@ -131,8 +131,8 @@ struct Params {
   hitSourceReproject: u32,        // 159 (W115, D5820): bit 0 reproject the hit source through motion, bit 1 its g = camera distance
   hitRecursion: f32,              // 160 (W124, T15, D6000): the weight of last frame's specular at re-shaded hits (0 = off)
   hasHitRecursion: u32,           // 161: the history and the hit-distance history are bound
-  _pad162: u32,
-  _pad163: u32,
+  lobeFilterAlphaScale: f32,     // 162 (W126, T6, D6040): the lobe filter's share of the pixel's alpha (hitLobeFilterShare)
+  vndfU1Max: f32,                // 163 (W126, T6, D6041): the VNDF sample's U1 at most this (vndfEdgeClamp: 254.5 / 255; off: 1)
   prevCameraPosition: vec4f,      // 164-167: last frame's camera position (world; the recursion's virtual points)
 };
 @group(0) @binding(0) var<uniform> P: Params;
@@ -867,7 +867,12 @@ fn sampleReflectionVector(view_direction: vec3f, normal: vec3f, roughness: f32, 
   // Both scales are exactly 1 / the select picks mirrorBias by default (bit for bit).
   let bias = select(P.mirrorBias, 0.0, P.mirrorBiasCompensate != 0u);
   let a = roughness * P.sampleAlphaScale;
-  let sampled_normal_tbn = sampleGGXVNDF(view_direction_tbn, a, a, u.x * (1.0 - bias), u.y);
+  // W126 (T6, D6041): the blue noise is unorm8, so u.x is exactly 1.0 for 0.2 % of rays (u >= 254.5 / 255). U1 = 1 is
+  // the disk's rim, a microfacet normal in the tangent plane at any alpha, and the "reflected" ray runs along or into
+  // the surface: on a near-mirror floor it stops on the floor at once (a miss: the probe's dark speck) or just past
+  // validateHit's 2 px window (a false hit on the floor: a bright speck), times four with the quad copy. With
+  // vndfEdgeClamp U1 stays at most VNDF_U1_MAX (254.5 / 255, the next value down: the lobe's real tail).
+  let sampled_normal_tbn = sampleGGXVNDF(view_direction_tbn, a, a, min(u.x, P.vndfU1Max) * (1.0 - bias), u.y);
   let reflected_direction_tbn = reflect(-view_direction_tbn, sampled_normal_tbn);
   let TBN_col0 = vec3f(TBN_row0[0], TBN_row1[0], TBN_row2[0]);
   let TBN_col1 = vec3f(TBN_row0[1], TBN_row1[1], TBN_row2[1]);
@@ -1173,7 +1178,7 @@ fn finishRay(r: ptr<function, Ray>) -> bool {
       }
     }` : ''}
     if (P.hitShadingMode == HIT_SHADING_RESHADE) {
-      let spread = P.hitLobeFilter * lobeFilterMixScale((*r).coords) * (*r).roughness * P.filterAlphaScale; // D3550: the ray stands for its lobe; W72 (D5021): x the share the sample leaves to filters
+      let spread = P.hitLobeFilter * lobeFilterMixScale((*r).coords) * (*r).roughness * P.lobeFilterAlphaScale; // D3550: the ray stands for its lobe; W72 (D5021): x the share the sample leaves to filters; W126 (D6040): or all of it
       hitLobeSpread = spread * spread;
       hsoPixel = (*r).coords;
       hit_radiance = reshadeHit(hit.xy, world_space_hit, normalize(world_space_reflected_direction), cone_mip);

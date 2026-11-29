@@ -276,6 +276,9 @@ async function main() {
   Object.assign(ssr.settings, ssrSettingsFromQuery(q)); // W76: ?s.<field>=<value> from the first frame
   // W121 (T11, D5940): ?backFace=1|0, the back-face depth layer (unset: the package default, DEFAULT_BACK_FACE_DEPTH without RT, off with it)
   if (q.has('backFace')) ssr.settings.backFaceDepth = q.get('backFace') !== '0';
+  // W126 (T6, D6040 / D6041): ?lobeShare=split|full (settings.hitLobeFilterShare), ?vndfClamp=1|0 (settings.vndfEdgeClamp)
+  if (q.has('lobeShare')) ssr.settings.hitLobeFilterShare = q.get('lobeShare') === 'full' ? 'full' : 'split';
+  if (q.has('vndfClamp')) ssr.settings.vndfEdgeClamp = q.get('vndfClamp') !== '0';
   if (q.get('res') === 'mixed' || q.has('halfResMin')) console.warn("?res=mixed / ?halfResMin= were removed (W76, D5084: halfResMinRoughness and the full-res mirror path); running ?res=half");
   const gpuErrors: string[] = [];
   device.addEventListener('uncapturederror', (e) => { const m = (e as GPUUncapturedErrorEvent).error.message; gpuErrors.push(m); console.error('[webgpu uncapturederror]', m); });
