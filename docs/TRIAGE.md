@@ -55,7 +55,7 @@ Row ids per cell. Out-of-scope rows are left out.
 |---|---|---|---|
 | **high** |  |  |  |
 | **med** | T14, T17, T29 | T4, T6, T11, T15, T18, T25, T26, T27, T37, T54, T72 | T7, T35, T48, T52, T59, T74 |
-| **low** | T2, T9, T12, T13, T19, T32, T40, T42, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75, T76, T79, T80 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **low** | T2, T9, T12, T19, T32, T40, T42, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75, T76, T79, T80 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -78,7 +78,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 |---|---|---|---|---|---|---|
 | T11 | Back-face depth layer (RT off): sphere fringe, dark band under the sill, white gap under the car, contact crescent. W80's `maxCandidates` (opt-in) cuts thinPost misses 27 % but leaves this | med | M | experiment | D2402, D4303, W41, W44, W21, W22, W80 | One back-face depth target + thickness test; measure fringe px (W44's metric) and the sill band with RT off. |
 | T12 | Depth-scaled SSR thickness: built (`thicknessDepthFactor` / `thicknessDepthMode`, W71); W76 made 'relative' 0.02 the default with RT on. RT off stays 0 | low | S | decide | X1 #2, D5001, D1001, D1000, W71, W76 | Decide the RT-off default from W71's sweep (streak % and stripe ratio); flicker must not rise. |
-| T13 | hitLobeFilterMixed reads last frame's hit source without reprojection (one frame late in motion) | low | S | ready | D3641, W52 | Reproject the hit-source signal through motion before the lobe filter reads it. |
 
 ### Hit shading & occlusion
 
