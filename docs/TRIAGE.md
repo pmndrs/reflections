@@ -57,8 +57,8 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **med** |  | T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T6, T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -68,7 +68,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T6 | Raw-signal fireflies with the denoiser off: r 0.35 sphere, car paint, offscreen floor at 512 px, pixi arcade `flicker` | med | M | experiment | W12, W17, W60, W18, W19, D50 | Track with T1's speckle count; re-measure after T3 / T4. W60's case is the SSR / probe blend against a sharper probe. |
+| T6 | What W126 left of the raw (denoiser-off) fireflies: 1-spp lobe noise, a pixel flipping between a hit and the probe (car paint relStd 1.2-1.4, 22 % hits / 65 % misses), hits jittering over bright emitters (sphere's light bar, arcade signs) and the edges of a very bright object seen through a 512 px probe. Its causes with a source fix are done (D6041 default, D6040 option) `flicker` | low | M | experiment | W126, D50, D6040, D6041, D5047 | Only for a denoiser-off pipeline: a minimal resolve (D50) such as `rayReuse: 'ratio'` mixing sources, or a clamp to the local mean before the composite; measure on `docs/research/w126/scripts/firefly.js` (temporal p999, not T1's speckle, which misses 2x2 quad specks). |
 | T7 | Reflection-aware motion for the upscaler and denoiser: reflected detail smears in motion. The reactive mask exists (D4202, W36); reflection reprojection does not `flicker` | med | L | experiment | D4202, D3500, W36, decision 14 | Prototype the hit's reprojection (FFX reflection reprojection) as an upscaler input on facingMirrors; compare with the reactive mask. |
 
 ### Edges & silhouettes

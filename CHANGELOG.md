@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Screen-space reflections: fewer random specks on near-mirror floors without a denoiser. The tracer's blue noise is
+  8-bit, so for 0.2 % of rays the GGX sample landed on the very edge of its sampling disk, where the reflected ray runs
+  along or into the surface; it then "hit" the floor it left, and showed as a dark speck (a miss, filled from the probe)
+  or a bright one (the floor's own colour), 2x2 px with the quad copy, different every frame. The sample now stays just
+  inside the edge (`settings.vndfEdgeClamp`, default `DEFAULT_VNDF_EDGE_CLAMP`, true; false is the previous sampler bit
+  for bit). On examples/ssr's offscreen floor the raw noise drops by a quarter and the worst raw outliers by a quarter,
+  the denoised worst outliers by four; flicker at rest and in motion goes down on the scenes measured.
+- `hitLobeFilterShare: 'split' | 'full'` (core and three `settings`, default `DEFAULT_HIT_LOBE_FILTER_SHARE`, 'split';
+  the ray-traced pass follows the tracer): with mirror bias compensation, how much of the pixel's roughness the lobe
+  filter (`hitLobeFilter`) widens a re-shaded or traced hit's specular by. 'full' takes the whole roughness: the bright
+  raw specks on car paint (a light seen through a mirror floor) come down by about 40 %, at slightly more flicker on
+  near-mirror scenes, so it is opt-in.
 - pixi: the `ReflectionsFilter` composite weights the reflection with pixi-3d's own roughness-aware Fresnel (its
   iblBit's `k_S`, and its 0.045 roughness floor), so it adds back exactly the environment term
   `REFLECTIONS_SCENE_COLOR_BIT` takes out. Before, glossy surfaces at grazing angles reflected darker than pixi-3d

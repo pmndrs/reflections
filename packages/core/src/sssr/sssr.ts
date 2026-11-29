@@ -177,8 +177,13 @@ export function mirrorBiasSplit(s0: Pick<ScreenSpaceReflectionsSettings, 'mirror
   return compensated ? { sample: Math.sqrt(1 - f), filter: Math.sqrt(f), compensated } : { sample: 1, filter: 1, compensated };
 }
 
-/** W126 (T6, D6041): `vndfEdgeClamp` when unset. */
-export const DEFAULT_VNDF_EDGE_CLAMP = false;
+/**
+ * W126 (T6, D6041): `vndfEdgeClamp` when unset: on. offscreen's r 0.02 floor raw relStd 0.055 -> 0.041, p999 2.13 ->
+ * 1.61 x the mean, denoised p999 0.66 -> 0.16; T1 flicker: contact / mirrorWall / offscreen rest drift -6 / -10 / -2 %,
+ * orbit std -2..-5 %, carConcept w50 orbit -3 %; the other bench scenes within 0.3 % (a different 0.2 % of samples);
+ * error vs the PT unchanged (carConcept w50 within 0.2). false = FFX's sampler, bit for bit.
+ */
+export const DEFAULT_VNDF_EDGE_CLAMP = true;
 /** W126 (D6041): the largest VNDF U1 with `vndfEdgeClamp`: 254.5 / 255, between the blue noise's last two unorm8 values. */
 export const VNDF_U1_MAX = 254.5 / 255;
 /** W126 (T6, D6040): `hitLobeFilterShare` when unset. */
