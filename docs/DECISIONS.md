@@ -4,6 +4,7 @@ Every call the maintainer made on the Reflections Decisions page (https://claude
 
 | # | Decision | Status | Answer | Source |
 |---|---|---|---|---|
+| 22 | [Bench review: lobe occlusion, wheel probes, the rest](#bench-review-1129) | closed | Lobe occlusion on; wheel probes shelved; lead's defaults for the rest | W107, W102/W108, W110, W114, W116 |
 | 21 | [Make `quadCopy: 'sameSurface'` the default?](#quad-copy-default) | closed | Default after a check on the other scenes | W58 (D3740) |
 | 20 | [Build occlusion for traced hits' specular (hub, floor under the car)](#hit-lobe-occlusion) | closed | Build lobe occlusion (option, off by default) | W54/W56 (D3681) |
 | 19 | [three's geometry roughness on our pages](#geometry-roughness) | closed | Examples off when AA is on | W56 (D3720) |
@@ -26,6 +27,20 @@ Every call the maintainer made on the Reflections Decisions page (https://claude
 | 3 | [Keep roughness-from-normal-variance on by default in the examples?](#specaa-default) | closed | Keep it on | W46 · D3570 |
 | 2 | [How much blur at reflection hits (hitLobeFilter)?](#lobe-filter) | closed | Keep 1 (default) | W45 · D3550 |
 | 1 | [File the three.js issue about stock materials and node properties?](#three-issue) | closed | File it as drafted | D3572 |
+
+## Bench review: lobe occlusion, wheel probes, the rest
+
+<a id="bench-review-1129"></a>
+**Status:** closed (answered 2026-11-29) · **Source:** W107 (T14), W102 / W108 (T21, T23), W110 (T18), W114 (cone scale), W116 (T81) · **Answer:** Lobe occlusion on; wheel probes shelved; lead's defaults for the rest
+
+The maintainer toggled the open options on the showcase bench.
+
+Maintainer's note: "1. Occlusion: 1 looks good, 2 has some slight improvements but I dont know the cost. 2. The wheel probes arent doing as much as Id hope. lets shelve that line of work for now. 3. I dont know what settings im changing here. At this point im not really seeing changes. go with the logical defaults, lets go through all the phases and get clear. I will audit quality and things at the end and discuss the settings to change"
+
+Outcome:
+- **Lobe occlusion for traced hits (T14): on by default with RT.** 1 ray runs as 2 (W107), so "1" and "2" on the bench were the same setting; the difference seen was frame noise. Cost +0.54 ms at 1080p with RT on; wheel orbit flicker +5 % (the darkening's contrast, the same rise as dropping the hit specular). The maintainer saw it and accepted it.
+- **Wheel-well probes (T21) and oriented car boxes (T23): shelved.** Both stay as options (`?carProbes=wheels`, `?carProbeOrient=oriented`), off.
+- **The rest takes the lead's defaults under the flicker rule**, to be audited at the end: emissive maps at traced hits off (T18); cone scale stays 1 (W114); denoiser signal scale stays 1 (T81; the lasting fix belongs in the denoiser repo); ratio reuse stays 'copy' (T4); quad rotation off (T2); RCAS sharpness 0 (T9); RT-off thickness stays 0 (T12); geometry roughness kept under AA (T29); half-rate RT misses and half-res trace stay options (T40, T42); the composite's two probe walks stay (T80); blended probe seams parked (T27).
 
 ## Make `quadCopy: 'sameSurface'` the default?
 

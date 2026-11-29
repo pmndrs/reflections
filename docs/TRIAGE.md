@@ -32,6 +32,8 @@ Status values:
 
 ## Top 10, in order
 
+**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29.
+
 **Status 2026-11-27 (0.1.0 published).** The Top 10 below is from 2026-11-13. Since then T1 and T53 are done (W85: `--only flicker`, the T53 scenes, baseline), T10 is settled: quadCopy stays off (2026-11-28, see the Settled list), and T58 is done (0.1.0 on npm as `latest`). 2026-11-28: the maintainer said to go with the lead's recommendations. Wave W102-W106: W102 (T22 done, T21 default off for flicker, T29 held), W103 (Babylon gap 50 -> 7/255, an example bug), W104 (T24 done, T55 mostly), W106 (T3 already built) merged 2026-11-29; W105 (T30) merged: option, off. W106 found T3 already built (W72) and the default (W76); row closed, the leftover is T76. W114 (T76) done 2026-11-29: the cone lost thin lights because its pyramid dropped rows at odd mip sizes; area-weighted now (D5801), row deleted. W107 (T14) merged 2026-11-29: lobe occlusion built, off by default (flicker +5 % on the wheel); T14 is a maintainer call. W108 (T23) done (oriented probe boxes; D5720-D5722). W109 (T41, T43) done: one probe walk for a lit material's radiance + irradiance (same pixels), the probe table packed and uploaded only on change (D5740, D5741); follow-ups T77 (the RT hit shading's copy) and T78 (the composite's two walks). Audit 2026-11-29: every row checked against main; T5 and T16 deleted (removed in W76), built-but-not-promoted options (T4, T12, T40, T42) are now `decide`, partly built rows trimmed (T7, T9, T11, T14, T18, T37), raytracer-era wording (T20, T45, T57).
 
 1. **T1: flicker and firefly metrics.** Flicker is the #1 pain point, and none of the flicker experiments (T2-T7) can be judged without numbers per region (D3622, X0). First step: build X0's rest drift, orbit flicker, 2x2 energy, edge pan and raw speckle count as bench Measure columns, then baseline every scene.
@@ -54,8 +56,8 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** | T14, T17, T29 | T4, T6, T11, T15, T18, T25, T26, T27, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
-| **low** | T2, T9, T12, T19, T32, T40, T42, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75, T80 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
+| **med** | T14, T17 | T6, T11, T15, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **low** | T19, T32, T45, T47, T55, T56, T57, T60, T61, T62, T63, T64, T75 | T20, T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
 
@@ -65,18 +67,14 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T2 | Rotate the quad's traced pixel (X1 #1): W85 found no consistent gain (orbit +3-9 % on 3 scenes, -16 % offscreen only); option kept, default fixed | low | S | experiment | X1 #1, W39, D3663, W85 | Revisit only with T4 (ratio reuse). |
-| T4 | Ratio-estimator ray reuse (X3): built as `rayReuse: 'ratio'` (W73, b1eeae4), default stays 'copy' (ratio raised denoised std 30-50 %) `flicker` | med | M | decide | X3, decision 13, D50, D3550, D3663, W73 | Promote only if a later change (T37's BRDF weights upstream) makes ratio's denoised std fall below copy's. |
 | T6 | Raw-signal fireflies with the denoiser off: r 0.35 sphere, car paint, offscreen floor at 512 px, pixi arcade `flicker` | med | M | experiment | W12, W17, W60, W18, W19, D50 | Track with T1's speckle count; re-measure after T3 / T4. W60's case is the SSR / probe blend against a sharper probe. |
 | T7 | Reflection-aware motion for the upscaler and denoiser: reflected detail smears in motion. The reactive mask exists (D4202, W36); reflection reprojection does not `flicker` | med | L | experiment | D4202, D3500, W36, decision 14 | Prototype the hit's reprojection (FFX reflection reprojection) as an upscaler input on facingMirrors; compare with the reactive mask. |
-| T9 | Display sharpness: the AA softens the image. RCAS at 0.8 raised mirror-edge flicker 0.16 -> 4.2 % (W36), so sharpness stays 0 (D4201) | low | S | experiment | W40, D4201, D3500, W36 | Only values between 0 and 0.8, and with ?upscale=; keep only if T1's flicker numbers don't rise. |
 
 ### Edges & silhouettes
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
 | T11 | Back-face depth layer (RT off): sphere fringe, dark band under the sill, white gap under the car, contact crescent. W80's `maxCandidates` (opt-in) cuts thinPost misses 27 % but leaves this | med | M | experiment | D2402, D4303, W41, W44, W21, W22, W80 | One back-face depth target + thickness test; measure fringe px (W44's metric) and the sill band with RT off. |
-| T12 | Depth-scaled SSR thickness: built (`thicknessDepthFactor` / `thicknessDepthMode`, W71); W76 made 'relative' 0.02 the default with RT on. RT off stays 0 | low | S | decide | X1 #2, D5001, D1001, D1000, W71, W76 | Decide the RT-off default from W71's sweep (streak % and stripe ratio); flicker must not rise. |
 
 ### Hit shading & occlusion
 
@@ -85,7 +83,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 | T14 | Lobe occlusion for traced hits' specular: built by W107 as `traceSettings.hitLobeOcclusionRays` (off). 2 rays: floor under the car 22.3 -> 7.3 (PT 3.4), floorWheel 47.5 -> 42.1 (30.1), frame MAD 13.2 -> 12.5, +0.54 ms at 1080p; wheel orbit std +5 % (the darkening's contrast: `t.hitSpecular=0` raises it as much) | med | S | decide | D5700, D3681, decision 20, W107 | Lead / maintainer: accept the +5 % wheel flicker for PT-like darkening (2 rays at 0.3, examples or library default), or keep it an option. Left: the hub's screen-space half (no BVH; wheel probes cover it), shade the blocker (D3513). |
 | T15 | Mirror-in-mirror under the re-shade shows the probe, not the other mirror's reflection | med | M | experiment | D3544, D4500, W44 | Blend last frame's specular where the camera's R and the ray's R agree; measure on facingMirrors. |
 | T17 | Hit weight ignores AO and envMapIntensity: dark-AO or env-0 materials still show SSR / traced hits at full Fresnel | med | S | decide | D2800, D4511 | Put it on the Decisions page: one multiply behind a setting, default today's output. |
-| T18 | Traced hits: base colour (W97), alpha test and roughness / metalness maps (W110, D5760-D5762) done and on, the latter stored at up to 512 (W113, D5800: Sponza -60 MB, same pixels); emissive maps built, opt-in (`textures.emissive`: carConcept wheel flicker +13 % for its biggest accuracy gain: **decide**). Left: normal maps (D2901; +1 texture per material), blend transparency, normal side, undrawn triangles (D3600); bvh's `BvhCandidate` without a material (the run table) | med | M | decide / ready | D902, D2901, D3600, D5540, D5760, D5761, D5800, W97, W110, W113 | Maintainer: emissive maps on? Then normal maps if wanted. |
 | T19 | Traced hits read 1.10x on-screen brightness at 256 px probes; ssr-rt checks pin probeRes=128 | low | S | experiment | W31, HANDOFF quality experiments | Compare the hits' roughness-1 lookup at 128 vs 256 px on contact; unpin the checks once explained. |
 | T20 | RT scene coverage on @pmndrs/raytracer: skinned / morph meshes (`refit()` is top-level only, D5202), hit shadow casters ignore castShadow (`rayMasks` off by default) | low | M | ready | D5202, D5452, D2600, D3591, D2601 | Wire per-instance masks and a skinned-mesh rebuild path when a scene needs them. No kit scene does today. |
 
@@ -95,14 +92,12 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 |---|---|---|---|---|---|---|
 | T25 | Near-mirror floors show the HDRI blurred: misses take the probe, the PT and three's SSR show it sharp | med | M | experiment | W21, W30, D1806 | Try a full-resolution environment past the probes for misses below the mirror threshold (three's path, not core). |
 | T26 | SSR-to-probe step on glossy floors is radiance, not blur; our env-slot captures read ~8/255 darker than PMREM ones | med | M | experiment | W26, D3201, D903, D25 | Compare the two roughness-1 irradiances of mirrorWall's sky (env slot vs PMREM), then re-run --only seam. |
-| T27 | Blended seams between neighbouring probes (hero in the RT-off floor, floor-quadrant probes) | med | M | decide | D4401, D4800, W38, W61 | Parked by the maintainer (2026-11-12); put it on the Decisions page after T21 / T23 land. |
 | T28 | Probe research leftovers: r < 0.2 extra mip, BC6H split, SH9 vs L1, octa-hemi, prefilter, bake slices, 1024 px oddity | low | M | experiment | D3, D4, D57, D60, D63, D64, D101, D804, D806, D4300, W1, W37, W60 | Leave until a scene shows one; each is a run in examples/probe-bench or examples/probes. |
 
 ### Composite & materials
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T29 | Examples drop three's geometry roughness when the AA is on `flicker` | med | S | decide | decision 19, D3720, W56, W102 | W102: gate failed. Off under the upscaler raises flicker (orbit std +2-3 % on carConcept and Sponza, speckle +11-62 %); 0.25 too (speckle +7-21 %). Three's term stays. Revisit with T30 (a variance-form specular AA replacing three's term). |
 | T31 | Clear coat: subtract the coat's IBL in the composite (grazing edge line), then SSR / RT for the coat layer | low | L | experiment | D3512, D3741, D3541, D603, W41, W44, W58, W11 | Start with the coat env term (F_Schlick(0.04) x DFG at the coat roughness, coat normal) on carConcept's skirt line. |
 | T32 | Specular occlusion darkens near-mirror misses beside lit objects with RT off | low | S | ready | D4513, D3551, W39, W45, decision 7 | Fade SO toward 1 below the tracer's threshold, or weight it by hit distance / confidence. |
 | T34 | Transparent objects in the G-buffer (glass is not split out of the pass) | low | L | experiment | D404, D3520, W42, W54 | No action: W54 found the glass reflection matches the PT (121.9 vs 121.7). Revisit on a scene where it doesn't. |
@@ -119,10 +114,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T40 | Half-rate glossy RT misses + bilateral fill: built (`tracedMissRate: 'half'`, `bilateralFill`, W74, 6b2e35f), option, not the RT default | low | S | decide | X4, decision 14, W74 | Revisit only at a lower roughness gate. |
-| T42 | Half-res trace and denoise with joint bilateral upsample: built (`reflectionResolution: 'half'`, W75, 8117447); the 'performance' preset uses it (W77); W76 removed the mirror full-res step | low | S | decide | X5, D1400, W75, W76, W77 | Nothing unless someone re-tests full-res mirrors. |
-| T80 | The hybrid composite walks the probe volumes twice per pixel: its lookup at the nudged P (W87, D5420) and the proxy share at the raw P (D2400) | low | S | decide | W109, D5740, D5420, D2400 | One walk needs both at one position: the share at the nudged P moves pixels at volume faces (a step change, then `--only flicker`). |
-| T81 | Bright reflections read dim: the FFX denoiser filters a reflection a few units bright toward its dark neighbourhood (absolute constants), and the upscaler drops a second share. W116: SSSR is linear (strip x16 -> x16.00 raw); denoised r 0.05 x1.22 (7 % of the PT at x16), r 0.15 x13.3. Built: seam `signalScale` (`denoiserSignalScale`, default 1); 1/16 restores it (93 %) but every T1 scene flickers more (carConcept orbit +8 % at 0.25, +13 % at 1/16) | med | M | decide | W116, D5840, W114 | Maintainer: keep the default (stable, dim emitters) or take a scale. Lasting fix in the `denoiser` repo: FFX's radiance weight / variance relative to a pre-exposure (measure flicker there); the upscaler's share (raw AA on x10.2 at r 0.05, part auto pre-exposure) in @pmndrs/upscaler. |
+| T81 | Bright reflections read dim: the FFX denoiser filters a reflection a few units bright toward its dark neighbourhood (absolute constants), and the upscaler drops a second share. W116: SSSR is linear (strip x16 -> x16.00 raw); denoised r 0.05 x1.22 (7 % of the PT at x16), r 0.15 x13.3. Built: seam `signalScale` (`denoiserSignalScale`, default 1); 1/16 restores it (93 %) but every T1 scene flickers more (carConcept orbit +8 % at 0.25, +13 % at 1/16) | med | M | waiting | W116, D5840, W114 | Maintainer 2026-11-29 (decision 22): default stays 1. Lasting fix in the `denoiser` repo (FFX's radiance weight / variance relative to a pre-exposure; measure flicker there) and @pmndrs/upscaler (its share: raw AA on x10.2 at r 0.05). Hand over when that work starts. |
 | T44 | Denoised hybrid's extra signal pass and second probe lookup | low | M | ready | D1401, W10 | Write probeEnv to a second MRT target; time the denoised hybrid (0.9-1.4 ms over raw at 1080p). |
 | T45 | Shadow-ray traversal order on hit shadow rays: D2601 was about three-mesh-bvh's port (deleted in W89); @pmndrs/raytracer walks its own way | low | S | experiment | D2601, D5452, W25 | Re-time against the raytracer's walk on moving and Sponza at 1080p, or delete. |
 | T46 | Time the three adapter's G-buffer, copies and composite (8th coat target); caller-allocated outputs; RT buffer headroom | low | M | ready | W6, D606, D2002, D3541, HANDOFF Performance | Timestamp each pass; then let core take caller-allocated outputs (33 MB of copies per 1080p frame). |
@@ -173,6 +165,7 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 Findings and calls a new worker might otherwise redo. Each has a pointer.
 
+- **Decision 22 (2026-11-29, bench review; maintainer: "go with the logical defaults ... I will audit quality at the end").** Lobe occlusion for traced hits goes on with RT (T14, W117). Wheel-well probes and oriented car boxes are shelved as options (T21, T23). Lead's defaults, each still a setting for the audit: emissive maps at traced hits off (was T18; normal maps not wanted yet); ratio reuse 'copy' (was T4); quad rotation off (was T2); RCAS sharpness 0 (was T9); RT-off thickness 0 (was T12); three's geometry roughness kept under AA (was T29); `tracedMissRate: 'half'` and `reflectionResolution: 'half'` stay options (were T40, T42); the composite keeps two probe walks (was T80: one walk moves pixels at volume faces for ~0.05 ms); blended probe seams parked (was T27); cone scale 1 (W114); denoiser signal scale 1 (T81, now waiting on the denoiser repo).
 - **The skirt halo** comes from three things together: the quad copy across the silhouette, the re-shade x the lobe filter, and the denoiser spreading bright floor hits over dark traced ones. At 1080p it is mostly gone. W50, W52, W53, W58; D3610, D3643. What's left is T10 and T38.
 - **The chrome star** comes from three's geometry roughness plus the denoiser's spatial spread; the lobe filter adds to it only through the star's neighbours. Normals, probe resolution and the re-shade are not the cause, and the floor-under-car lead is ruled out for the star (0.1 % of its rays). W56; D3720, D3721.
 - **The thin line in `view=off`** is three's clear-coat env reflection on the grazing bevel. It doesn't seed the halo. W58, D3741.
