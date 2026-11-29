@@ -18,7 +18,7 @@ const out = Object.fromEntries(names.map((k) => [k, { bake: [], rebake: [], rend
 for (let r = 0; r < rounds; r++) {
   for (const k of r % 2 ? [...names].reverse() : names) {
     const b = await P.setProbeVolumes(variants[k]);
-    await P.step(8);
+    await P.step(8); await new Promise((ok) => setTimeout(ok, 3000)); await P.step(30); // settle after the rebuild
     const rb = await P.rebake({}, repeat);
     await P.step(8);
     const rt = await P.renderTime(n);
