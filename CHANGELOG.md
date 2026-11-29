@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Traced misses from the environment, only where a ray confirmed the escape (opt-in). `HybridReflections.missEnvironmentRoughness`
+  (still 0 = off) now applies to traced misses only: `missEnvironmentTracedOnly` (uniform, default 1; 0 = every miss, as before).
+  Misses no ray confirmed took the bright sky under Sponza's curtains (+7 % orbit flicker); now +0.2 %. The screen-space tracer's new
+  `traceBackgroundMisses` setting (default false, FFX) sends rays that marched into the sky on screen to the ray tracer too, so a mirror
+  floor reflecting the sky gets it from the environment. With RT and both on, 0.447: glossy error vs the path tracer -5.0 on 13 kit
+  views (none worse; mirrorWall 21.0 -> 5.9) and floors 13-40 % steadier in motion, but the offscreen kit +5.8 % (its reflected
+  wall-top edge, now sharp); `missEnvironmentEdge: 4` fades a miss beside hits to the probe (+2.8 %). Bench keys `h.missEnvTraced`,
+  `h.missEnvEdge`, `s.traceBackgroundMisses`; examples `?missEnvAll=1`.
 - Babylon: the denoiser. `new ScreenSpaceReflections({ engine, probes, denoiser })` takes any temporal denoiser shaped
   like the `denoiser` package's (e.g. `FfxReflectionDenoiser` from `denoiser/ffx`, made on `getDevice(engine)` with
   `roughnessThreshold: 0.447 ** 2`) and runs it on the traced signal, as the three.js and pixi adapters do.

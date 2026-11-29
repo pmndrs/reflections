@@ -1,0 +1,2510 @@
+{
+ "label": "w130-sun",
+ "spp": 64,
+ "frames": 8,
+ "warmup": 40,
+ "methods": [
+  "ours-rt"
+ ],
+ "configs": [
+  {
+   "label": "defaults",
+   "set": {}
+  },
+  {
+   "label": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   }
+  },
+  {
+   "label": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   }
+  },
+  {
+   "label": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   }
+  }
+ ],
+ "date": "2026-11-29T16:29:53.305Z",
+ "results": [
+  {
+   "scene": "contact",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.72,
+     "ours-rt": {
+      "mad": 14.691,
+      "luma": 135.8,
+      "std": 0.025
+     }
+    },
+    "glossy": {
+     "px": 279619,
+     "pt": 109.56,
+     "ours-rt": {
+      "mad": 17.29,
+      "luma": 123.66,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 505037,
+     "pt": 122.29,
+     "ours-rt": {
+      "mad": 15.071,
+      "luma": 135.71,
+      "std": 0.025
+     }
+    },
+    "band": {
+     "px": 272811,
+     "pt": 130.56,
+     "ours-rt": {
+      "mad": 12.757,
+      "luma": 143.4,
+      "std": 0.015
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.72,
+     "ours-rt": {
+      "mad": 14.076,
+      "luma": 136,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 279619,
+     "pt": 109.56,
+     "ours-rt": {
+      "mad": 16.15,
+      "luma": 124.02,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 505037,
+     "pt": 122.29,
+     "ours-rt": {
+      "mad": 14.44,
+      "luma": 135.91,
+      "std": 0.025
+     }
+    },
+    "band": {
+     "px": 272811,
+     "pt": 130.56,
+     "ours-rt": {
+      "mad": 12.743,
+      "luma": 143.38,
+      "std": 0.015
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.72,
+     "ours-rt": {
+      "mad": 14.087,
+      "luma": 136.01,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 279619,
+     "pt": 109.56,
+     "ours-rt": {
+      "mad": 16.169,
+      "luma": 124.04,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 505037,
+     "pt": 122.29,
+     "ours-rt": {
+      "mad": 14.45,
+      "luma": 135.92,
+      "std": 0.025
+     }
+    },
+    "band": {
+     "px": 272811,
+     "pt": 130.56,
+     "ours-rt": {
+      "mad": 12.751,
+      "luma": 143.39,
+      "std": 0.015
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.72,
+     "ours-rt": {
+      "mad": 14.079,
+      "luma": 136,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 279619,
+     "pt": 109.56,
+     "ours-rt": {
+      "mad": 16.155,
+      "luma": 124.02,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 505037,
+     "pt": 122.29,
+     "ours-rt": {
+      "mad": 14.442,
+      "luma": 135.92,
+      "std": 0.025
+     }
+    },
+    "band": {
+     "px": 272811,
+     "pt": 130.56,
+     "ours-rt": {
+      "mad": 12.742,
+      "luma": 143.38,
+      "std": 0.015
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "low",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.32,
+     "ours-rt": {
+      "mad": 15.111,
+      "luma": 132.79,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 297535,
+     "pt": 108.73,
+     "ours-rt": {
+      "mad": 19.621,
+      "luma": 120.33,
+      "std": 0.022
+     }
+    },
+    "reflective": {
+     "px": 459734,
+     "pt": 120.48,
+     "ours-rt": {
+      "mad": 17.007,
+      "luma": 132.31,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 245534,
+     "pt": 125.91,
+     "ours-rt": {
+      "mad": 13.342,
+      "luma": 139.2,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "low",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.32,
+     "ours-rt": {
+      "mad": 12.76,
+      "luma": 134.63,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 297535,
+     "pt": 108.73,
+     "ours-rt": {
+      "mad": 15.525,
+      "luma": 123.52,
+      "std": 0.021
+     }
+    },
+    "reflective": {
+     "px": 459734,
+     "pt": 120.48,
+     "ours-rt": {
+      "mad": 14.357,
+      "luma": 134.38,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 245534,
+     "pt": 125.91,
+     "ours-rt": {
+      "mad": 13.344,
+      "luma": 139.2,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "low",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.32,
+     "ours-rt": {
+      "mad": 12.779,
+      "luma": 134.6,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 297535,
+     "pt": 108.73,
+     "ours-rt": {
+      "mad": 15.559,
+      "luma": 123.47,
+      "std": 0.021
+     }
+    },
+    "reflective": {
+     "px": 459734,
+     "pt": 120.48,
+     "ours-rt": {
+      "mad": 14.378,
+      "luma": 134.35,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 245534,
+     "pt": 125.91,
+     "ours-rt": {
+      "mad": 13.346,
+      "luma": 139.2,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "contact",
+   "pose": "low",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 122.32,
+     "ours-rt": {
+      "mad": 12.759,
+      "luma": 134.63,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 297535,
+     "pt": 108.73,
+     "ours-rt": {
+      "mad": 15.524,
+      "luma": 123.53,
+      "std": 0.021
+     }
+    },
+    "reflective": {
+     "px": 459734,
+     "pt": 120.48,
+     "ours-rt": {
+      "mad": 14.356,
+      "luma": 134.39,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 245534,
+     "pt": 125.91,
+     "ours-rt": {
+      "mad": 13.344,
+      "luma": 139.2,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 132.03,
+     "ours-rt": {
+      "mad": 17.427,
+      "luma": 140.35,
+      "std": 0.021
+     }
+    },
+    "glossy": {
+     "px": 201526,
+     "pt": 125.75,
+     "ours-rt": {
+      "mad": 26.95,
+      "luma": 131.67,
+      "std": 0.036
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 130.57,
+     "ours-rt": {
+      "mad": 23.323,
+      "luma": 141.83,
+      "std": 0.027
+     }
+    },
+    "band": {
+     "px": 188986,
+     "pt": 135.94,
+     "ours-rt": {
+      "mad": 19.153,
+      "luma": 152.89,
+      "std": 0.016
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 132.03,
+     "ours-rt": {
+      "mad": 13.052,
+      "luma": 144.12,
+      "std": 0.018
+     }
+    },
+    "glossy": {
+     "px": 201526,
+     "pt": 125.75,
+     "ours-rt": {
+      "mad": 15.698,
+      "luma": 141.35,
+      "std": 0.029
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 130.57,
+     "ours-rt": {
+      "mad": 17.443,
+      "luma": 146.88,
+      "std": 0.023
+     }
+    },
+    "band": {
+     "px": 188986,
+     "pt": 135.94,
+     "ours-rt": {
+      "mad": 19.153,
+      "luma": 152.9,
+      "std": 0.016
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 132.03,
+     "ours-rt": {
+      "mad": 13.053,
+      "luma": 144.08,
+      "std": 0.018
+     }
+    },
+    "glossy": {
+     "px": 201526,
+     "pt": 125.75,
+     "ours-rt": {
+      "mad": 15.701,
+      "luma": 141.26,
+      "std": 0.029
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 130.57,
+     "ours-rt": {
+      "mad": 17.445,
+      "luma": 146.84,
+      "std": 0.023
+     }
+    },
+    "band": {
+     "px": 188986,
+     "pt": 135.94,
+     "ours-rt": {
+      "mad": 19.153,
+      "luma": 152.9,
+      "std": 0.016
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 132.03,
+     "ours-rt": {
+      "mad": 13.052,
+      "luma": 144.12,
+      "std": 0.018
+     }
+    },
+    "glossy": {
+     "px": 201526,
+     "pt": 125.75,
+     "ours-rt": {
+      "mad": 15.699,
+      "luma": 141.35,
+      "std": 0.029
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 130.57,
+     "ours-rt": {
+      "mad": 17.443,
+      "luma": 146.88,
+      "std": 0.023
+     }
+    },
+    "band": {
+     "px": 188986,
+     "pt": 135.94,
+     "ours-rt": {
+      "mad": 19.153,
+      "luma": 152.9,
+      "std": 0.016
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "low",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 134.15,
+     "ours-rt": {
+      "mad": 17.978,
+      "luma": 146.11,
+      "std": 0.018
+     }
+    },
+    "glossy": {
+     "px": 235125,
+     "pt": 128.7,
+     "ours-rt": {
+      "mad": 23.415,
+      "luma": 138.67,
+      "std": 0.028
+     }
+    },
+    "reflective": {
+     "px": 464042,
+     "pt": 133.76,
+     "ours-rt": {
+      "mad": 20.058,
+      "luma": 147.14,
+      "std": 0.019
+     }
+    },
+    "band": {
+     "px": 243575,
+     "pt": 138.71,
+     "ours-rt": {
+      "mad": 16.377,
+      "luma": 155.33,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "low",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 134.15,
+     "ours-rt": {
+      "mad": 14.82,
+      "luma": 149.13,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 235125,
+     "pt": 128.7,
+     "ours-rt": {
+      "mad": 16.452,
+      "luma": 145.33,
+      "std": 0.025
+     }
+    },
+    "reflective": {
+     "px": 464042,
+     "pt": 133.76,
+     "ours-rt": {
+      "mad": 16.53,
+      "luma": 150.51,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 243575,
+     "pt": 138.71,
+     "ours-rt": {
+      "mad": 16.378,
+      "luma": 155.33,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "low",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 134.15,
+     "ours-rt": {
+      "mad": 14.823,
+      "luma": 149.11,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 235125,
+     "pt": 128.7,
+     "ours-rt": {
+      "mad": 16.457,
+      "luma": 145.3,
+      "std": 0.025
+     }
+    },
+    "reflective": {
+     "px": 464042,
+     "pt": 133.76,
+     "ours-rt": {
+      "mad": 16.532,
+      "luma": 150.5,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 243575,
+     "pt": 138.71,
+     "ours-rt": {
+      "mad": 16.378,
+      "luma": 155.33,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "mirrorWall",
+   "pose": "low",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 134.15,
+     "ours-rt": {
+      "mad": 14.82,
+      "luma": 149.13,
+      "std": 0.016
+     }
+    },
+    "glossy": {
+     "px": 235125,
+     "pt": 128.7,
+     "ours-rt": {
+      "mad": 16.451,
+      "luma": 145.33,
+      "std": 0.025
+     }
+    },
+    "reflective": {
+     "px": 464042,
+     "pt": 133.76,
+     "ours-rt": {
+      "mad": 16.529,
+      "luma": 150.51,
+      "std": 0.018
+     }
+    },
+    "band": {
+     "px": 243575,
+     "pt": 138.71,
+     "ours-rt": {
+      "mad": 16.377,
+      "luma": 155.33,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "moving",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 129.68,
+     "ours-rt": {
+      "mad": 17.768,
+      "luma": 137.63,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 215721,
+     "pt": 121.46,
+     "ours-rt": {
+      "mad": 27.133,
+      "luma": 127.3,
+      "std": 0.041
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 127.41,
+     "ours-rt": {
+      "mad": 23.773,
+      "luma": 138.18,
+      "std": 0.03
+     }
+    },
+    "band": {
+     "px": 189127,
+     "pt": 132.23,
+     "ours-rt": {
+      "mad": 19.07,
+      "luma": 148.45,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "moving",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 129.68,
+     "ours-rt": {
+      "mad": 13.373,
+      "luma": 141.37,
+      "std": 0.021
+     }
+    },
+    "glossy": {
+     "px": 215721,
+     "pt": 121.46,
+     "ours-rt": {
+      "mad": 16.579,
+      "luma": 136.26,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 127.41,
+     "ours-rt": {
+      "mad": 17.874,
+      "luma": 143.2,
+      "std": 0.027
+     }
+    },
+    "band": {
+     "px": 189127,
+     "pt": 132.23,
+     "ours-rt": {
+      "mad": 19.025,
+      "luma": 148.36,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "moving",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 129.68,
+     "ours-rt": {
+      "mad": 13.375,
+      "luma": 141.35,
+      "std": 0.021
+     }
+    },
+    "glossy": {
+     "px": 215721,
+     "pt": 121.46,
+     "ours-rt": {
+      "mad": 16.584,
+      "luma": 136.21,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 127.41,
+     "ours-rt": {
+      "mad": 17.877,
+      "luma": 143.17,
+      "std": 0.027
+     }
+    },
+    "band": {
+     "px": 189127,
+     "pt": 132.23,
+     "ours-rt": {
+      "mad": 19.028,
+      "luma": 148.39,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "moving",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 129.68,
+     "ours-rt": {
+      "mad": 13.368,
+      "luma": 141.36,
+      "std": 0.021
+     }
+    },
+    "glossy": {
+     "px": 215721,
+     "pt": 121.46,
+     "ours-rt": {
+      "mad": 16.567,
+      "luma": 136.23,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 385678,
+     "pt": 127.41,
+     "ours-rt": {
+      "mad": 17.867,
+      "luma": 143.19,
+      "std": 0.027
+     }
+    },
+    "band": {
+     "px": 189127,
+     "pt": 132.23,
+     "ours-rt": {
+      "mad": 19.011,
+      "luma": 148.33,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.13,
+     "ours-rt": {
+      "mad": 4.154,
+      "luma": 108.47,
+      "std": 0.02
+     }
+    },
+    "glossy": {
+     "px": 152252,
+     "pt": 114.96,
+     "ours-rt": {
+      "mad": 8.315,
+      "luma": 112.89,
+      "std": 0.049
+     }
+    },
+    "reflective": {
+     "px": 236497,
+     "pt": 104.77,
+     "ours-rt": {
+      "mad": 7.75,
+      "luma": 102.97,
+      "std": 0.04
+     }
+    },
+    "band": {
+     "px": 91184,
+     "pt": 88.31,
+     "ours-rt": {
+      "mad": 6.506,
+      "luma": 86.9,
+      "std": 0.024
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.13,
+     "ours-rt": {
+      "mad": 3.811,
+      "luma": 108.94,
+      "std": 0.02
+     }
+    },
+    "glossy": {
+     "px": 152252,
+     "pt": 114.96,
+     "ours-rt": {
+      "mad": 7.146,
+      "luma": 114.46,
+      "std": 0.048
+     }
+    },
+    "reflective": {
+     "px": 236497,
+     "pt": 104.77,
+     "ours-rt": {
+      "mad": 6.999,
+      "luma": 104,
+      "std": 0.04
+     }
+    },
+    "band": {
+     "px": 91184,
+     "pt": 88.31,
+     "ours-rt": {
+      "mad": 6.51,
+      "luma": 86.92,
+      "std": 0.026
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.13,
+     "ours-rt": {
+      "mad": 3.821,
+      "luma": 108.9,
+      "std": 0.02
+     }
+    },
+    "glossy": {
+     "px": 152252,
+     "pt": 114.96,
+     "ours-rt": {
+      "mad": 7.176,
+      "luma": 114.36,
+      "std": 0.048
+     }
+    },
+    "reflective": {
+     "px": 236497,
+     "pt": 104.77,
+     "ours-rt": {
+      "mad": 7.017,
+      "luma": 103.93,
+      "std": 0.04
+     }
+    },
+    "band": {
+     "px": 91184,
+     "pt": 88.31,
+     "ours-rt": {
+      "mad": 6.507,
+      "luma": 86.92,
+      "std": 0.025
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.13,
+     "ours-rt": {
+      "mad": 3.812,
+      "luma": 108.94,
+      "std": 0.02
+     }
+    },
+    "glossy": {
+     "px": 152252,
+     "pt": 114.96,
+     "ours-rt": {
+      "mad": 7.146,
+      "luma": 114.48,
+      "std": 0.048
+     }
+    },
+    "reflective": {
+     "px": 236497,
+     "pt": 104.77,
+     "ours-rt": {
+      "mad": 6.999,
+      "luma": 104.01,
+      "std": 0.04
+     }
+    },
+    "band": {
+     "px": 91184,
+     "pt": 88.31,
+     "ours-rt": {
+      "mad": 6.51,
+      "luma": 86.92,
+      "std": 0.026
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "left",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.46,
+     "ours-rt": {
+      "mad": 11.09,
+      "luma": 102.64,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 276455,
+     "pt": 109.65,
+     "ours-rt": {
+      "mad": 16.707,
+      "luma": 98.07,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 398086,
+     "pt": 112.42,
+     "ours-rt": {
+      "mad": 13.738,
+      "luma": 103.4,
+      "std": 0.029
+     }
+    },
+    "band": {
+     "px": 142589,
+     "pt": 118.48,
+     "ours-rt": {
+      "mad": 6.478,
+      "luma": 115.33,
+      "std": 0.017
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "left",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.46,
+     "ours-rt": {
+      "mad": 10.191,
+      "luma": 103.7,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 276455,
+     "pt": 109.65,
+     "ours-rt": {
+      "mad": 15.018,
+      "luma": 100.06,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 398086,
+     "pt": 112.42,
+     "ours-rt": {
+      "mad": 12.567,
+      "luma": 104.79,
+      "std": 0.029
+     }
+    },
+    "band": {
+     "px": 142589,
+     "pt": 118.48,
+     "ours-rt": {
+      "mad": 6.488,
+      "luma": 115.32,
+      "std": 0.016
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "left",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.46,
+     "ours-rt": {
+      "mad": 10.203,
+      "luma": 103.68,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 276455,
+     "pt": 109.65,
+     "ours-rt": {
+      "mad": 15.042,
+      "luma": 100.02,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 398086,
+     "pt": 112.42,
+     "ours-rt": {
+      "mad": 12.583,
+      "luma": 104.76,
+      "std": 0.029
+     }
+    },
+    "band": {
+     "px": 142589,
+     "pt": 118.48,
+     "ours-rt": {
+      "mad": 6.484,
+      "luma": 115.33,
+      "std": 0.017
+     }
+    }
+   }
+  },
+  {
+   "scene": "facingMirrors",
+   "pose": "left",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 109.46,
+     "ours-rt": {
+      "mad": 10.189,
+      "luma": 103.72,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 276455,
+     "pt": 109.65,
+     "ours-rt": {
+      "mad": 15.013,
+      "luma": 100.1,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 398086,
+     "pt": 112.42,
+     "ours-rt": {
+      "mad": 12.564,
+      "luma": 104.81,
+      "std": 0.029
+     }
+    },
+    "band": {
+     "px": 142589,
+     "pt": 118.48,
+     "ours-rt": {
+      "mad": 6.488,
+      "luma": 115.32,
+      "std": 0.016
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.91,
+     "ours-rt": {
+      "mad": 8.223,
+      "luma": 55.14,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 330371,
+     "pt": 55.14,
+     "ours-rt": {
+      "mad": 7.899,
+      "luma": 55.07,
+      "std": 0.036
+     }
+    },
+    "reflective": {
+     "px": 346892,
+     "pt": 56.37,
+     "ours-rt": {
+      "mad": 8.102,
+      "luma": 56.89,
+      "std": 0.035
+     }
+    },
+    "band": {
+     "px": 22163,
+     "pt": 61.95,
+     "ours-rt": {
+      "mad": 10.287,
+      "luma": 71.12,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.91,
+     "ours-rt": {
+      "mad": 7.813,
+      "luma": 55.26,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 330371,
+     "pt": 55.14,
+     "ours-rt": {
+      "mad": 7.254,
+      "luma": 55.26,
+      "std": 0.036
+     }
+    },
+    "reflective": {
+     "px": 346892,
+     "pt": 56.37,
+     "ours-rt": {
+      "mad": 7.488,
+      "luma": 57.06,
+      "std": 0.035
+     }
+    },
+    "band": {
+     "px": 22163,
+     "pt": 61.95,
+     "ours-rt": {
+      "mad": 10.291,
+      "luma": 71.13,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.91,
+     "ours-rt": {
+      "mad": 7.886,
+      "luma": 55.19,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 330371,
+     "pt": 55.14,
+     "ours-rt": {
+      "mad": 7.37,
+      "luma": 55.15,
+      "std": 0.036
+     }
+    },
+    "reflective": {
+     "px": 346892,
+     "pt": 56.37,
+     "ours-rt": {
+      "mad": 7.598,
+      "luma": 56.96,
+      "std": 0.035
+     }
+    },
+    "band": {
+     "px": 22163,
+     "pt": 61.95,
+     "ours-rt": {
+      "mad": 10.29,
+      "luma": 71.13,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.91,
+     "ours-rt": {
+      "mad": 7.892,
+      "luma": 55.37,
+      "std": 0.025
+     }
+    },
+    "glossy": {
+     "px": 330371,
+     "pt": 55.14,
+     "ours-rt": {
+      "mad": 7.374,
+      "luma": 55.42,
+      "std": 0.037
+     }
+    },
+    "reflective": {
+     "px": 346892,
+     "pt": 56.37,
+     "ours-rt": {
+      "mad": 7.606,
+      "luma": 57.22,
+      "std": 0.036
+     }
+    },
+    "band": {
+     "px": 22163,
+     "pt": 61.95,
+     "ours-rt": {
+      "mad": 10.34,
+      "luma": 71.17,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "mirror",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.14,
+     "ours-rt": {
+      "mad": 8.53,
+      "luma": 56.15,
+      "std": 0.017
+     }
+    },
+    "glossy": {
+     "px": 165073,
+     "pt": 53.35,
+     "ours-rt": {
+      "mad": 11.017,
+      "luma": 55.25,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 206677,
+     "pt": 58.56,
+     "ours-rt": {
+      "mad": 11.137,
+      "luma": 62.4,
+      "std": 0.03
+     }
+    },
+    "band": {
+     "px": 49096,
+     "pt": 67.92,
+     "ours-rt": {
+      "mad": 10.237,
+      "luma": 77.62,
+      "std": 0.014
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "mirror",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.14,
+     "ours-rt": {
+      "mad": 8.53,
+      "luma": 56.15,
+      "std": 0.017
+     }
+    },
+    "glossy": {
+     "px": 165073,
+     "pt": 53.35,
+     "ours-rt": {
+      "mad": 11.018,
+      "luma": 55.25,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 206677,
+     "pt": 58.56,
+     "ours-rt": {
+      "mad": 11.138,
+      "luma": 62.4,
+      "std": 0.03
+     }
+    },
+    "band": {
+     "px": 49096,
+     "pt": 67.92,
+     "ours-rt": {
+      "mad": 10.237,
+      "luma": 77.62,
+      "std": 0.014
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "mirror",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.14,
+     "ours-rt": {
+      "mad": 8.53,
+      "luma": 56.15,
+      "std": 0.017
+     }
+    },
+    "glossy": {
+     "px": 165073,
+     "pt": 53.35,
+     "ours-rt": {
+      "mad": 11.017,
+      "luma": 55.25,
+      "std": 0.035
+     }
+    },
+    "reflective": {
+     "px": 206677,
+     "pt": 58.56,
+     "ours-rt": {
+      "mad": 11.137,
+      "luma": 62.4,
+      "std": 0.03
+     }
+    },
+    "band": {
+     "px": 49096,
+     "pt": 67.92,
+     "ours-rt": {
+      "mad": 10.237,
+      "luma": 77.62,
+      "std": 0.014
+     }
+    }
+   }
+  },
+  {
+   "scene": "offscreen",
+   "pose": "mirror",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 51.14,
+     "ours-rt": {
+      "mad": 8.683,
+      "luma": 56.3,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 165073,
+     "pt": 53.35,
+     "ours-rt": {
+      "mad": 11.465,
+      "luma": 55.7,
+      "std": 0.043
+     }
+    },
+    "reflective": {
+     "px": 206677,
+     "pt": 58.56,
+     "ours-rt": {
+      "mad": 11.504,
+      "luma": 62.77,
+      "std": 0.038
+     }
+    },
+    "band": {
+     "px": 49096,
+     "pt": 67.92,
+     "ours-rt": {
+      "mad": 10.275,
+      "luma": 77.66,
+      "std": 0.02
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 99.64,
+     "ours-rt": {
+      "mad": 9.765,
+      "luma": 107.96,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 55266,
+     "pt": 109.82,
+     "ours-rt": {
+      "mad": 14.25,
+      "luma": 109.93,
+      "std": 0.072
+     }
+    },
+    "reflective": {
+     "px": 299511,
+     "pt": 130.22,
+     "ours-rt": {
+      "mad": 10.315,
+      "luma": 137.92,
+      "std": 0.031
+     }
+    },
+    "band": {
+     "px": 268452,
+     "pt": 133.28,
+     "ours-rt": {
+      "mad": 9.249,
+      "luma": 142.24,
+      "std": 0.025
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 99.64,
+     "ours-rt": {
+      "mad": 9.126,
+      "luma": 108.56,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 55266,
+     "pt": 109.82,
+     "ours-rt": {
+      "mad": 8.227,
+      "luma": 115.49,
+      "std": 0.063
+     }
+    },
+    "reflective": {
+     "px": 299511,
+     "pt": 130.22,
+     "ours-rt": {
+      "mad": 9.205,
+      "luma": 138.94,
+      "std": 0.029
+     }
+    },
+    "band": {
+     "px": 268452,
+     "pt": 133.28,
+     "ours-rt": {
+      "mad": 9.231,
+      "luma": 142.22,
+      "std": 0.025
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 99.64,
+     "ours-rt": {
+      "mad": 9.137,
+      "luma": 108.54,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 55266,
+     "pt": 109.82,
+     "ours-rt": {
+      "mad": 8.336,
+      "luma": 115.34,
+      "std": 0.064
+     }
+    },
+    "reflective": {
+     "px": 299511,
+     "pt": 130.22,
+     "ours-rt": {
+      "mad": 9.225,
+      "luma": 138.92,
+      "std": 0.03
+     }
+    },
+    "band": {
+     "px": 268452,
+     "pt": 133.28,
+     "ours-rt": {
+      "mad": 9.242,
+      "luma": 142.23,
+      "std": 0.025
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 99.64,
+     "ours-rt": {
+      "mad": 9.125,
+      "luma": 108.56,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 55266,
+     "pt": 109.82,
+     "ours-rt": {
+      "mad": 8.221,
+      "luma": 115.48,
+      "std": 0.063
+     }
+    },
+    "reflective": {
+     "px": 299511,
+     "pt": 130.22,
+     "ours-rt": {
+      "mad": 9.204,
+      "luma": 138.94,
+      "std": 0.029
+     }
+    },
+    "band": {
+     "px": 268452,
+     "pt": 133.28,
+     "ours-rt": {
+      "mad": 9.23,
+      "luma": 142.21,
+      "std": 0.025
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "strips",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 111.48,
+     "ours-rt": {
+      "mad": 8.949,
+      "luma": 118.4,
+      "std": 0.024
+     }
+    },
+    "glossy": {
+     "px": 112233,
+     "pt": 116.32,
+     "ours-rt": {
+      "mad": 8.919,
+      "luma": 118.9,
+      "std": 0.055
+     }
+    },
+    "reflective": {
+     "px": 418683,
+     "pt": 128.25,
+     "ours-rt": {
+      "mad": 8.359,
+      "luma": 134.09,
+      "std": 0.025
+     }
+    },
+    "band": {
+     "px": 392827,
+     "pt": 130.64,
+     "ours-rt": {
+      "mad": 8.188,
+      "luma": 136.39,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "strips",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 111.48,
+     "ours-rt": {
+      "mad": 8.816,
+      "luma": 118.22,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 112233,
+     "pt": 116.32,
+     "ours-rt": {
+      "mad": 8.311,
+      "luma": 118.09,
+      "std": 0.054
+     }
+    },
+    "reflective": {
+     "px": 418683,
+     "pt": 128.25,
+     "ours-rt": {
+      "mad": 8.194,
+      "luma": 133.88,
+      "std": 0.024
+     }
+    },
+    "band": {
+     "px": 392827,
+     "pt": 130.64,
+     "ours-rt": {
+      "mad": 8.107,
+      "luma": 136.24,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "strips",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 111.48,
+     "ours-rt": {
+      "mad": 8.852,
+      "luma": 118.27,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 112233,
+     "pt": 116.32,
+     "ours-rt": {
+      "mad": 8.476,
+      "luma": 118.32,
+      "std": 0.054
+     }
+    },
+    "reflective": {
+     "px": 418683,
+     "pt": 128.25,
+     "ours-rt": {
+      "mad": 8.239,
+      "luma": 133.94,
+      "std": 0.024
+     }
+    },
+    "band": {
+     "px": 392827,
+     "pt": 130.64,
+     "ours-rt": {
+      "mad": 8.144,
+      "luma": 136.3,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "roughnessRamp",
+   "pose": "strips",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 111.48,
+     "ours-rt": {
+      "mad": 8.815,
+      "luma": 118.22,
+      "std": 0.023
+     }
+    },
+    "glossy": {
+     "px": 112233,
+     "pt": 116.32,
+     "ours-rt": {
+      "mad": 8.305,
+      "luma": 118.08,
+      "std": 0.054
+     }
+    },
+    "reflective": {
+     "px": 418683,
+     "pt": 128.25,
+     "ours-rt": {
+      "mad": 8.192,
+      "luma": 133.87,
+      "std": 0.024
+     }
+    },
+    "band": {
+     "px": 392827,
+     "pt": 130.64,
+     "ours-rt": {
+      "mad": 8.105,
+      "luma": 136.24,
+      "std": 0.022
+     }
+    }
+   }
+  },
+  {
+   "scene": "thinPost",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 136.97,
+     "ours-rt": {
+      "mad": 14.916,
+      "luma": 147.55,
+      "std": 0.018
+     }
+    },
+    "glossy": {
+     "px": 201598,
+     "pt": 133.52,
+     "ours-rt": {
+      "mad": 21.968,
+      "luma": 144.12,
+      "std": 0.034
+     }
+    },
+    "reflective": {
+     "px": 390086,
+     "pt": 138.31,
+     "ours-rt": {
+      "mad": 19.75,
+      "luma": 152.43,
+      "std": 0.024
+     }
+    },
+    "band": {
+     "px": 188488,
+     "pt": 143.43,
+     "ours-rt": {
+      "mad": 17.378,
+      "luma": 161.31,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "thinPost",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 136.97,
+     "ours-rt": {
+      "mad": 12.275,
+      "luma": 149.43,
+      "std": 0.017
+     }
+    },
+    "glossy": {
+     "px": 201598,
+     "pt": 133.52,
+     "ours-rt": {
+      "mad": 15.174,
+      "luma": 148.96,
+      "std": 0.03
+     }
+    },
+    "reflective": {
+     "px": 390086,
+     "pt": 138.31,
+     "ours-rt": {
+      "mad": 16.239,
+      "luma": 154.93,
+      "std": 0.022
+     }
+    },
+    "band": {
+     "px": 188488,
+     "pt": 143.43,
+     "ours-rt": {
+      "mad": 17.379,
+      "luma": 161.31,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "thinPost",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 136.97,
+     "ours-rt": {
+      "mad": 12.279,
+      "luma": 149.43,
+      "std": 0.017
+     }
+    },
+    "glossy": {
+     "px": 201598,
+     "pt": 133.52,
+     "ours-rt": {
+      "mad": 15.182,
+      "luma": 148.95,
+      "std": 0.03
+     }
+    },
+    "reflective": {
+     "px": 390086,
+     "pt": 138.31,
+     "ours-rt": {
+      "mad": 16.245,
+      "luma": 154.93,
+      "std": 0.022
+     }
+    },
+    "band": {
+     "px": 188488,
+     "pt": 143.43,
+     "ours-rt": {
+      "mad": 17.381,
+      "luma": 161.32,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "thinPost",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 136.97,
+     "ours-rt": {
+      "mad": 12.275,
+      "luma": 149.43,
+      "std": 0.017
+     }
+    },
+    "glossy": {
+     "px": 201598,
+     "pt": 133.52,
+     "ours-rt": {
+      "mad": 15.174,
+      "luma": 148.96,
+      "std": 0.03
+     }
+    },
+    "reflective": {
+     "px": 390086,
+     "pt": 138.31,
+     "ours-rt": {
+      "mad": 16.239,
+      "luma": 154.93,
+      "std": 0.022
+     }
+    },
+    "band": {
+     "px": 188488,
+     "pt": 143.43,
+     "ours-rt": {
+      "mad": 17.379,
+      "luma": 161.31,
+      "std": 0.013
+     }
+    }
+   }
+  },
+  {
+   "scene": "boxRoom",
+   "pose": "default",
+   "config": "defaults",
+   "set": {},
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 75.35,
+     "ours-rt": {
+      "mad": 17.093,
+      "luma": 63.92,
+      "std": 0.009
+     }
+    },
+    "glossy": {
+     "px": 171945,
+     "pt": 44.57,
+     "ours-rt": {
+      "mad": 14.162,
+      "luma": 33.2,
+      "std": 0.016
+     }
+    },
+    "reflective": {
+     "px": 217386,
+     "pt": 44.69,
+     "ours-rt": {
+      "mad": 14.721,
+      "luma": 32.17,
+      "std": 0.014
+     }
+    },
+    "band": {
+     "px": 45441,
+     "pt": 45.13,
+     "ours-rt": {
+      "mad": 16.837,
+      "luma": 28.27,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "boxRoom",
+   "pose": "default",
+   "config": "final",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 75.35,
+     "ours-rt": {
+      "mad": 17.025,
+      "luma": 63.44,
+      "std": 0.009
+     }
+    },
+    "glossy": {
+     "px": 171945,
+     "pt": 44.57,
+     "ours-rt": {
+      "mad": 13.954,
+      "luma": 31.77,
+      "std": 0.016
+     }
+    },
+    "reflective": {
+     "px": 217386,
+     "pt": 44.69,
+     "ours-rt": {
+      "mad": 14.556,
+      "luma": 31.04,
+      "std": 0.015
+     }
+    },
+    "band": {
+     "px": 45441,
+     "pt": 45.13,
+     "ours-rt": {
+      "mad": 16.838,
+      "luma": 28.27,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "boxRoom",
+   "pose": "default",
+   "config": "final+edge4",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "s.traceBackgroundMisses": true,
+    "h.missEnvEdge": 4
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 75.35,
+     "ours-rt": {
+      "mad": 17.021,
+      "luma": 63.5,
+      "std": 0.01
+     }
+    },
+    "glossy": {
+     "px": 171945,
+     "pt": 44.57,
+     "ours-rt": {
+      "mad": 13.941,
+      "luma": 31.93,
+      "std": 0.016
+     }
+    },
+    "reflective": {
+     "px": 217386,
+     "pt": 44.69,
+     "ours-rt": {
+      "mad": 14.547,
+      "luma": 31.17,
+      "std": 0.015
+     }
+    },
+    "band": {
+     "px": 45441,
+     "pt": 45.13,
+     "ours-rt": {
+      "mad": 16.838,
+      "luma": 28.27,
+      "std": 0.01
+     }
+    }
+   }
+  },
+  {
+   "scene": "boxRoom",
+   "pose": "default",
+   "config": "all-W127",
+   "set": {
+    "h.missEnvRoughness": 0.447,
+    "h.missEnvTraced": false
+   },
+   "spp": 64,
+   "rows": {
+    "frame": {
+     "px": 518400,
+     "pt": 75.35,
+     "ours-rt": {
+      "mad": 17.011,
+      "luma": 63.48,
+      "std": 0.009
+     }
+    },
+    "glossy": {
+     "px": 171945,
+     "pt": 44.57,
+     "ours-rt": {
+      "mad": 13.915,
+      "luma": 31.86,
+      "std": 0.016
+     }
+    },
+    "reflective": {
+     "px": 217386,
+     "pt": 44.69,
+     "ours-rt": {
+      "mad": 14.525,
+      "luma": 31.11,
+      "std": 0.014
+     }
+    },
+    "band": {
+     "px": 45441,
+     "pt": 45.13,
+     "ours-rt": {
+      "mad": 16.834,
+      "luma": 28.28,
+      "std": 0.01
+     }
+    }
+   }
+  }
+ ]
+}
