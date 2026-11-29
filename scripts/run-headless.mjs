@@ -1712,8 +1712,11 @@ async function halfRateChecks(p) {
 
 async function ssrRtChecks(pages) {
   console.log('examples/ssr (?rt=1):');
-  // probes at 128 px: the size W25 / W28 measured the hit-shading checks at (the page follows the
-  // 256 px default since 443e35d; at 256 contact's D901 ratio reads 1.10 with @pmndrs/bvh, HANDOFF backlog)
+  // probes at 128 px: the size W25 / W28 measured the hit-shading checks at (the page follows the 256 px default since
+  // 443e35d). W118 (T19, D5881): contact's capture holds the key light's highlight on its mirror floor, a sub-texel spike
+  // the cube render point-samples, so the probe's floor face (and every roughness-1 lookup facing it) gains energy with
+  // the face size: D901 ratio 1.050 / 1.071 / 1.090 / 1.093 at 64 / 128 / 256 / 512 px, 1.051 at every size with the
+  // floor at roughness 0.5. The check holds hit lighting, not capture aliasing, so it keeps 128.
   // rtCone=0.012: these checks hold traced-hit lighting (D901) and confidence, not texture LOD; the default cone (0.05, blur over
   // flicker, maintainer 2026-11-27) reads textured hits softer and ~5 % brighter on contact (ratio 1.12 vs 1.07 at 0.012)
   const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&view=grid&rt=1&probeRes=128&rtCone=0.012`);
@@ -3087,7 +3090,7 @@ async function ssrRtBuilderChecks(pages) {
     p.close();
   }
   for (const builder of ['auto', 'tinybvh']) {
-    // probes at 128 px, as the ssr-rt section (D901 hit-shading checks)
+    // probes at 128 px, as the ssr-rt section (D901 hit-shading checks; why: D5881)
     // rtCone=0.012 as in ssr-rt: these checks hold hit lighting (D901), not texture LOD (the default cone 0.05 reads ~5 % brighter on contact)
     const p = await openPage(`http://127.0.0.1:${PORT}/ssr/?manual&view=grid&rt=1&bvhBuilder=${builder}&probeRes=128&rtCone=0.012`);
     pages.push(p);

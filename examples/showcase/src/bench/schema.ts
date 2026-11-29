@@ -392,6 +392,11 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'Lagarde\'s specular occlusion from screen-space AO on the probe / environment part (D66, D4510). Darkens probe-filled creases; traced misses skip it (D3551); grainy without a blur (backlog).',
     cost: '960x540 2.1 -> 2.3 ms wall per frame (D4510; GTAO included)',
   }),
+  num('h.specOccFade', 'hybrid', 'Specular occlusion: mirror fade', 0, 1, 0.01, 0, {
+    appliesTo: OURS, api: 'hybrid.specularOcclusionFade.value (composite specularOcclusionFade)',
+    tradeoff: 'W118 (T32, D5880), with specOcc only: below this perceptual roughness Lagarde\'s term fades toward 1 on pixels no ray answered (RT off, capped). Lifts the dark rims where a near-mirror floor meets a lit object (0.447, the tracer\'s threshold); also lifts the floor under a car, where dark was right. 0 = off.',
+    cost: 'a few ALU per px in the composite (not timed)',
+  }),
   sel('h.denoiserMotion', 'hybrid', 'Denoiser motion convention', [['ndc', 'ndc (denoiser-core / FFX)'], ['uv', 'uv']], 'ndc', { apply: 'rebuild', appliesTo: OURS_DN, api: 'HybridReflections({ denoiserMotion })', tradeoff: 'A convention, not a tuning knob: match your denoiser (the wrong one misreprojects and smears).' }),
   sel('h.denoiserRoughness', 'hybrid', 'Denoiser roughness space', [['perceptual', 'perceptual (FFX default)'], ['alpha', 'alpha']], 'perceptual', { apply: 'rebuild', appliesTo: OURS_DN, api: 'HybridReflections({ denoiserRoughness })', tradeoff: 'A convention: match the denoiser\'s `roughnessIsPerceptual`.' }),
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- three: `HybridReflections.specularOcclusionFade` (a live uniform, and the `specularOcclusionFade` option; composite
+  option of the same name). With an `ao` input, Lagarde's specular occlusion fades toward 1 below this perceptual
+  roughness on pixels no ray answered (ray tracing off, capped rays), lifting the dark rims where a near-mirror floor
+  meets an object. Default 0, off: against a path tracer those rims are mostly right (a car's underside, a lit cube's
+  contact line), and the fade gave back most of the occlusion's gain on every scene measured. No change by default.
 - Core denoise seam and three: `signalScale` (core `createReflectionDenoiseSeam` option and property,
   `DEFAULT_DENOISE_SIGNAL_SCALE` = 1) and `HybridReflections.denoiserSignalScale` (and the `denoiserSignalScale` option).
   The FFX reflection denoiser weighs samples by absolute radiance, so a sharp reflection of a bright emitter (a neon

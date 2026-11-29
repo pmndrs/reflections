@@ -731,6 +731,8 @@ async function main() {
   row('Depth-aware blend', depthBox);
   const soBox = document.createElement('input'); soBox.type = 'checkbox'; soBox.checked = specOcc;
   const setSpecOcc = (on: boolean) => { specOcc = on; soBox.checked = on; buildDisplay(); hybrid.resetHistory(); aa.reset(); refreshUI(); };
+  // W118 (T32, D5880): ?soFade=<r>, specular occlusion fades toward 1 below this perceptual roughness on untraced px (0 = off)
+  if (q.has('soFade')) hybrid.specularOcclusionFade.value = Number(q.get('soFade'));
   soBox.onchange = () => { setSpecOcc(soBox.checked); if (!looping) frame(); };
   row('Specular occlusion (GTAO, D66)', soBox);
   const pauseBox = document.createElement('input'); pauseBox.type = 'checkbox'; pauseBox.onchange = () => { paused = pauseBox.checked; };
@@ -877,6 +879,8 @@ async function main() {
       /** W39: Lagarde's specular occlusion from GTAO on the composite's probe part (D66, D4510); rebuilds the display. */
       setSpecOcc: (on: boolean) => setSpecOcc(on),
       get specOcc() { return specOcc; },
+      /** W118 (T32, D5880): the composite's specular-occlusion fade roughness (0 = off). */
+      setSpecOccFade(r: number) { hybrid.specularOcclusionFade.value = r; hybrid.resetHistory(); aa.reset(); },
       get ssao() { return ssao; },
       setRT(on: boolean) { ssr.rayTracing = on; },
       hybrid, get denoiserName() { return denoiser?.name ?? null; },
