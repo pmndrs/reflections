@@ -60,9 +60,10 @@ const SSSR_FIELDS: Record<string, 'n' | 'b' | 's'> = {
   maxCandidates: 'n', // W80 (D5180)
   backFaceDepth: 'b', // W121 (T11, D5940)
   hitRecursion: 'n', // W124 (T15, D6000)
+  hitLobeFilterShare: 's', vndfEdgeClamp: 'b', // W126 (T6, D6040, D6041)
 };
 /** W76: the fields `resolveScreenSpaceSettings` fills (the bench shows their effective value). */
-const RESOLVED_KEYS = new Set(['hitColorFilter', 'mirrorBias', 'mirrorBiasCompensate', 'thicknessDepthMode', 'thicknessDepthFactor']);
+const RESOLVED_KEYS = new Set(['hitColorFilter', 'mirrorBias', 'mirrorBiasCompensate', 'thicknessDepthMode', 'thicknessDepthFactor', 'hitLobeFilterShare']);
 /** `ScreenSpaceReflectionsPass.traceSettings` fields the bench sets as `t.<field>`. */
 const TRACE_FIELDS: Record<string, 'n' | 'b' | 's'> = {
   maxTracedRaysPerFrame: 'n', maxRaysPerTile: 'n', maxRayLength: 'n', rayLengthRoughnessFalloff: 'n', normalOffset: 'n', reuseOnScreenHits: 'b',

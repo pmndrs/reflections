@@ -211,6 +211,25 @@ export function mirrorBiasSplit(s0: Pick<ScreenSpaceReflectionsSettings, 'mirror
 }
 
 /**
+ * W126 (T6, D6041): `vndfEdgeClamp` when unset: on. offscreen's r 0.02 floor raw relStd 0.055 -> 0.041, p999 2.13 ->
+ * 1.61 x the mean, denoised p999 0.66 -> 0.16; T1 flicker: contact / mirrorWall / offscreen rest drift -6 / -10 / -2 %,
+ * orbit std -2..-5 %, carConcept w50 orbit -3 %; the other bench scenes within 0.3 % (a different 0.2 % of samples);
+ * error vs the PT unchanged (carConcept w50 within 0.2). false = FFX's sampler, bit for bit.
+ */
+export const DEFAULT_VNDF_EDGE_CLAMP = true;
+/** W126 (D6041): the largest VNDF U1 with `vndfEdgeClamp`: 254.5 / 255, between the blue noise's last two unorm8 values. */
+export const VNDF_U1_MAX = 254.5 / 255;
+/** W126 (T6, D6040): `hitLobeFilterShare` when unset. */
+export const DEFAULT_HIT_LOBE_FILTER_SHARE: 'split' | 'full' = 'split';
+/**
+ * W126 (D6040): the share of the pixel's alpha the lobe filter (`hitLobeFilter`) widens a re-shaded or traced
+ * hit's specular by: {@link mirrorBiasSplit}'s filter share with `hitLobeFilterShare` 'split', 1 with 'full'.
+ */
+export function lobeFilterShare(s: Pick<ScreenSpaceReflectionsSettings, 'mirrorBias' | 'mirrorBiasCompensate' | 'hitColorFilter' | 'hitLobeFilterShare'>): number {
+  return (s.hitLobeFilterShare ?? DEFAULT_HIT_LOBE_FILTER_SHARE) === 'full' ? 1 : mirrorBiasSplit(s).filter;
+}
+
+/**
  * W76 (the maintainer's call on X2, 2026-11-13): `hitColorFilter` when unset. 'cone' + compensation at
  * `mirrorBias` 0.5 was the only setting that kept a thin r 0.15 reflection the defaults lost (line
  * spread x1.00 of the path tracer's width). **The old path is one switch away: `hitColorFilter: 'off'`**
@@ -262,7 +281,7 @@ export function resolveScreenSpaceSettings<T extends Partial<ScreenSpaceReflecti
   const hitColorFilter = s.hitColorFilter ?? DEFAULT_HIT_COLOR_FILTER;
   const mirrorBiasCompensate = s.mirrorBiasCompensate ?? (s.mirrorBias === undefined ? DEFAULT_MIRROR_BIAS_COMPENSATE : false);
   const compensated = mirrorBiasCompensate && hitColorFilter === 'cone';
-  const out: T = { ...s, hitColorFilter, mirrorBiasCompensate, mirrorBias: s.mirrorBias ?? (compensated ? DEFAULT_COMPENSATED_MIRROR_BIAS : 0) };
+  const out: T = { ...s, hitColorFilter, mirrorBiasCompensate, mirrorBias: s.mirrorBias ?? (compensated ? DEFAULT_COMPENSATED_MIRROR_BIAS : 0), hitLobeFilterShare: s.hitLobeFilterShare ?? DEFAULT_HIT_LOBE_FILTER_SHARE };
   if (s.missesTraced) {
     // review: 'relative' only when the factor is unset too; an explicit factor keeps 'add' (its pre-W76 meaning)
     const mode = s.thicknessDepthMode ?? (s.thicknessDepthFactor === undefined ? 'relative' : 'add');
@@ -383,6 +402,16 @@ export interface ScreenSpaceReflectionsSettings {
    * that way). Default {@link DEFAULT_HIT_LOBE_FILTER}; 0 = the hit's own roughness (W44).
    */
   hitLobeFilter?: number;
+  /**
+   * W126 (T6, D6040): the share of the pixel's lobe `hitLobeFilter` widens by under `mirrorBiasCompensate`.
+   * 'split' (W72's double-blur budget, D5021): alpha x sqrt(mirrorBias), the same share as the cone, so
+   * sample and filters add up to the lobe. 'full': the whole alpha, as without compensation; the cone keeps
+   * its share. The specular part of a re-shaded or traced hit is then over-filtered (sqrt(1 - f + 1) alpha,
+   * x1.22 at f 0.5) and its raw outliers drop: a softbox seen through a mirror floor from car paint
+   * (carConcept door, top 0.1 % of raw samples 28 -> 13-16 x the mean). No effect without compensation (both
+   * shares are then 1). Default {@link DEFAULT_HIT_LOBE_FILTER_SHARE}.
+   */
+  hitLobeFilterShare?: 'split' | 'full';
   /**
    * The lobe filter where hits mix (W52, D3641): a re-shaded hit whose neighbourhood held
    * ray-traced hits last frame (`inputs.hitSource`, RT_SOURCE 1 or 4, among 3x3 samples 3 px apart)
@@ -565,6 +594,16 @@ export interface ScreenSpaceReflectionsSettings {
    * only gets through overlaps a few pixels wide. Cannot find surfaces hidden from the camera.
    */
   maxCandidates?: number;
+  /**
+   * W126 (T6, D6041): keep the GGX VNDF sample's radial number U1 below 1 ({@link VNDF_U1_MAX}). The blue
+   * noise is unorm8, so U1 is exactly 1.0 for 0.2 % of rays; U1 = 1 is the sampling disk's rim, a microfacet
+   * normal in the tangent plane at any roughness, and the ray runs along or into the surface: on a near-mirror
+   * floor (offscreen, r 0.02) it stops on the floor itself, a miss (the probe: a dark speck where the probe
+   * lacks the reflected object) or, just past validateHit's 2 px window, a false hit on the floor (a bright
+   * speck), copied over its 2x2 quad. FFX has the same unorm8 noise (false = FFX, bit for bit). Default
+   * {@link DEFAULT_VNDF_EDGE_CLAMP}.
+   */
+  vndfEdgeClamp?: boolean;
   /**
    * W121 (T11, D5940): use `inputs.backDepth`, the depth of the scene's back faces at or behind the front
    * depth (nearest first), in the march (needs the option `backFaceDepth`). Where the back face lies
@@ -1141,6 +1180,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     u[147] = split.compensated ? 1 : 0;
     f[148] = split.sample;
     f[149] = split.filter;
+    f[162] = lobeFilterShare(s); // W126 (T6, D6040): the lobe filter's share of the pixel's alpha
+    f[163] = (s.vndfEdgeClamp ?? DEFAULT_VNDF_EDGE_CLAMP) ? VNDF_U1_MAX : 1; // W126 (T6, D6041)
     u[158] = Math.min(8, Math.max(1, Math.round(s.maxCandidates ?? 1))); // W80 (D5180)
     u[157] = backFaceOn(inputs, s) ? 1 : 0; // W121 (T11, D5940)
     // W115 (T13, D5820): bit 0 reproject the hit source through motion, bit 1 its g is the camera distance
