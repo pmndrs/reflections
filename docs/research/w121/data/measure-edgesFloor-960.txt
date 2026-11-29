@@ -1,0 +1,2 @@
+{"name":"off","rows":{"frame":{"px":518400,"pt":180.9,"ours-raw":[176.1,11.2],"ours-denoised":[177.1,10.4]},"glossy":{"px":411632,"pt":188.1,"ours-raw":[182,13.8],"ours-denoised":[183.2,12.7]},"panelRefl":{"px":29280,"pt":154.2,"ours-raw":[140.5,19.7],"ours-denoised":[155.2,11.5]}}}
+{"name":"on","rows":{"frame":{"px":518400,"pt":180.9,"ours-raw":[176.2,11.2],"ours-denoised":[177.2,10.3]},"glossy":{"px":411632,"pt":188.1,"ours-raw":[182.1,13.7],"ours-denoised":[183.3,12.6]},"panelRefl":{"px":29280,"pt":154.2,"ours-raw":[142,18.3],"ours-denoised":[156.8,10.5]}}}

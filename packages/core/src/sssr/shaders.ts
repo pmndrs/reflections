@@ -903,8 +903,18 @@ fn validateHit(hit: vec3f, uv: vec2f, world_space_ray_direction: vec3f, screen_s
   let texel_coords = vec2i(screen_size * hit.xy);
   if (loadDepth(texel_coords / 2, 1) == FAR_PLANE) { return 0.0; }
   let surface_z = loadDepth(vec2i(getMipResolution(screen_size, hit_mip) * hit.xy), hit_mip);
-  let hit_normal = loadWorldSpaceNormal(texel_coords);
-  if (dot(hit_normal, world_space_ray_direction) > 0.0) { return 0.0; }
+  let hit_normal = loadWorldSpaceNormal(texel_coords);${bf ? `
+  // W121 (T11, D5940): where the back-face layer gives the object's extent, the march stopped inside it (a ray
+  // behind it would have passed): a hit, whatever the thickness says, unless the ray came straight from passing
+  // behind another object and this one starts behind that one's back face (it entered this slab out of sight,
+  // e.g. a wall hidden behind a sphere: the screen has the wrong texel), or the march did not stop at all (the
+  // budget ran out while passing behind: FFX validates that position too). Elsewhere the thickness test stands.
+  // Inside the slab the ray may face away from the visible surface (it entered from behind, e.g. a plate's or a
+  // sphere's underside seen from the floor): still a hit, with the visible side's colour, the only one the screen has.
+  let in_slab = P.backFace != 0u && stopped && hit_mip == 0 && backFaceSlab(vec2i(getMipResolution(screen_size, 0) * hit.xy), surface_z)
+      && (pass_back_z == FAR_PLANE || ${inverted ? 'surface_z >= pass_back_z' : 'surface_z <= pass_back_z'});
+  if (dot(hit_normal, world_space_ray_direction) > 0.0 && !in_slab) { return 0.0; }` : `
+  if (dot(hit_normal, world_space_ray_direction) > 0.0) { return 0.0; }`}
   let view_space_surface = screenSpaceToViewSpace(vec3f(hit.xy, surface_z));
   let view_space_hit = screenSpaceToViewSpace(hit);
   let distance = length(view_space_surface - view_space_hit);
@@ -913,13 +923,7 @@ fn validateHit(hit: vec3f, uv: vec2f, world_space_ray_direction: vec3f, screen_s
   let vignette = border.x * border.y;
   var confidence = 1.0 - smoothstep(0.0, depth_buffer_thickness, distance);
   confidence *= confidence;${bf ? `
-  // W121 (T11, D5940): where the back-face layer gives the object's extent, the march stopped inside it (a ray
-  // behind it would have passed): a hit, whatever the thickness says, unless the ray came straight from passing
-  // behind another object and this one starts behind that one's back face (it entered this slab out of sight,
-  // e.g. a wall hidden behind a sphere: the screen has the wrong texel), or the march did not stop at all (the
-  // budget ran out while passing behind: FFX validates that position too). Elsewhere the thickness test stands.
-  if (P.backFace != 0u && stopped && hit_mip == 0 && backFaceSlab(vec2i(getMipResolution(screen_size, 0) * hit.xy), surface_z)
-      && (pass_back_z == FAR_PLANE || ${inverted ? 'surface_z >= pass_back_z' : 'surface_z <= pass_back_z'})) { confidence = 1.0; }` : ''}
+  if (in_slab) { confidence = 1.0; }` : ''}
   return vignette * confidence;
 }
 

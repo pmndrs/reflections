@@ -173,6 +173,13 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'W80 (D5180): hits tried per ray. 1 = FFX (the first hit is validated once, a reject is a miss). More restarts the march past a rejected leaf cell (a thin foreground object, a back face) and keeps going, sharing the march-step budget; every leaf cell behind an object is another candidate, so it only gets through overlaps a few px wide, and it cannot find a surface the camera does not see. A 6 cm post in front of a wall (examples/ssr scene thinPost, 960x540): nothing changes up to 4, at 8 the wall class 0.944 -> 0.988 confident and misses -27 % at 1080p; the other examples scenes and carConcept do not move (lip / band MAD vs PT unchanged).',
     cost: '1080p, intersect: mirrorWall 0.93 -> 1.06 / 1.16 / 1.21 ms at 2 / 4 / 8, thinPost 0.96 -> 1.25 at 8 (about +0.25 ms at 8); carConcept w50 within noise (W80)',
   }),
+  bool('s.backFaceDepth', 'sssr', 'Back-face depth layer', false, {
+    appliesTo: OURS_SSR, api: 'settings.backFaceDepth (three DEFAULT_BACK_FACE_DEPTH)',
+    rtDefault: false, defaultNote: 'unset: DEFAULT_BACK_FACE_DEPTH without RT, off with RT (W121)',
+    rtWhy: 'W121 (T11, D5940): with ray tracing the rays the layer would answer go to the traced pass, which finds the hidden surface; the extra scene draw buys nothing there.',
+    tradeoff: 'W121 (T11, D5940): the G-buffer also renders the scene\'s back faces\' depth (one more depth-only draw of the scene) and the march uses it: a ray inside an object is a hit, a ray behind it marches on, where the thickness test guesses. TBD.',
+    cost: 'TBD',
+  }),
   sel('s.reflectionResolution', 'sssr', 'Reflection resolution', [['full', 'full'], ['half', 'half (trace + denoise at half res, joint bilateral upsample)']], 'full', {
     apply: 'rebuild', appliesTo: OURS_SSR, api: 'settings.reflectionResolution',
     tradeoff: 'W75 (X5, D5080): \'half\' point-samples the G-buffer at one pixel per 2x2 quad, traces (SSR + RT) and denoises there, and upsamples the residual (denoised - probe) with a joint bilateral filter (plane distance, normal, roughness). Fewer rays and a quarter of the denoiser\'s pixels; mirrors and thin edges lose resolution (step 1: everything at half res). carConcept w50 MAD vs PT denoised: band 30.6 -> 58.3, lip 41.5 -> 50.5 (raw +0.4..+2.4).',
