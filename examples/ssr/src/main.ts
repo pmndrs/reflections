@@ -49,6 +49,7 @@ import {
 } from '../../shared';
 import { HEAT_LEGEND, ProbeVolumesOverlay, gbufferWorldPosition, heatColor, probeColor, probeWeights } from '../../shared/probeDebug';
 import { SHOWCASE } from '../../showcase/src/scenes';
+import { SHOWCASE_TONE_MAPPING, applyShowcaseMaterials, showcaseHitMaterial } from '../../showcase/src/view';
 import { brdfFromQuery, createReflectionDenoiser, denoiserAvailable, denoiserSource, hitSourceDenoiserOptions, hitSourceFromQuery, syncDenoiserBrdf, type DenoiserBrdf } from '../../shared/denoiser';
 import { AA_MODES, DisplayAA, aaFromQuery, reflectionReactive, renderSize, type AAMode } from '../../shared/antialias';
 import { ScreenSpaceAO } from '../../shared/ao';
@@ -340,7 +341,9 @@ async function main() {
   let shownView: View = 'final';
   let probeViewsBuilt = false;
   const uGrid = uniform(0);
-  const tone = (c: N) => (renderOutput(c, THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace) as N).rgb;
+  // W128 (T56, D4803): ACES, or the showcase's tone mapping on its Sponza (load() sets it)
+  let toneMapping: THREE.ToneMapping = THREE.ACESFilmicToneMapping;
+  const tone = (c: N) => (renderOutput(c, toneMapping, THREE.SRGBColorSpace) as N).rgb;
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
   let composite: ReturnType<HybridReflections['composite']> | null = null;
@@ -484,7 +487,7 @@ async function main() {
   };
   async function buildProvider(meshes: THREE.Mesh[]) {
     const t0 = performance.now();
-    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures });
+    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures, ...((kit as N)?.view === 'showcase' ? { material: showcaseHitMaterial } : {}) });
     const i = built.provider.info;
     return { provider: built.provider as ExampleProvider, pmndrs: built, refit: built.refit, info: { kind: '@pmndrs/raytracer' as const, meshes: meshes.length, triangles: i.triangles, buildMs: performance.now() - t0, builder: i.builder, fallbackReason: i.fallbackReason, packing: i.packing } };
   }
@@ -604,7 +607,7 @@ async function main() {
   /** The showcase's Sponza (polished floor, seven probes) as a kit scene. */
   async function showcaseSponza(opts: { aspect?: number } = {}): Promise<KitScene> {
     const s = await SHOWCASE.find((e) => e.id === 'sponza')!.build(opts.aspect ?? 16 / 9);
-    return { id: 'showcaseSponza', title: 'Sponza (the showcase\'s: polished floor, 7 probes)', scene: s.scene, camera: s.camera, target: new THREE.Vector3(...s.views.courtyard.target), views: s.views, probes: s.probes, exposure: s.exposure } as KitScene;
+    return { id: 'showcaseSponza', title: 'Sponza (the showcase\'s: polished floor, 7 probes)', scene: s.scene, camera: s.camera, target: new THREE.Vector3(...s.views.courtyard.target), views: s.views, probes: s.probes, exposure: s.exposure, view: 'showcase' } as KitScene;
   }
 
   async function load(id: string) {
@@ -616,6 +619,12 @@ async function main() {
     if (overlay) { overlay.removeFromParent(); overlay.dispose(); overlay = null; }
     status.textContent = `loading ${id}...`;
     kit = await factory({ aspect: W / H });
+    // W128 (T56, D4803): the showcase's Sponza as the showcase shows it (../../showcase/src/view.ts): its tone mapping and
+    // roughness from normal variance (W46, D3570; `?specAA=0` off) on the lit materials, before the bake, and at traced hits
+    const showcaseView = (kit as N).view === 'showcase';
+    if (showcaseView) applyShowcaseMaterials(kit.scene, q.get('specAA') === '0' ? 0 : undefined);
+    const tm = showcaseView ? SHOWCASE_TONE_MAPPING : THREE.ACESFilmicToneMapping;
+    if (tm !== toneMapping) { toneMapping = tm; aa.setTone(tone); }
     // W105: ?specularAA=variance (&specularAAVariance=<sigma^2>): the package's variance-form geometric specular AA
     if (q.get('specularAA') === 'variance') applySpecularAA(kit.scene, { mode: 'variance', variance: Number(q.get('specularAAVariance') ?? SPECULAR_AA_VARIANCE), traceRoughness: q.get('specularAATrace') === 'material' ? 'material' : 'filtered' });
     controls.object = kit.camera;

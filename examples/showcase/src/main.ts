@@ -54,7 +54,8 @@ import { SHOWCASE, type FloorKind, type ShowcaseEntry, type ShowcaseScene } from
 import { carInteriorProbes, carProbesFromQuery } from './carProbes';
 import { probeLayout, type ProbeLayout, type ProbeLayoutName } from '../../shared/probeLayouts';
 import { geometryRoughnessFromQuery, setGeometryRoughness } from './geometryRoughness';
-import { SPEC_AA_DEFAULT, setSpecularAA, specAAFromQuery, specAAHitMaterial, specAAStrength } from './specAA';
+import { SPEC_AA_DEFAULT, setSpecularAA, specAAFromQuery, specAAStrength } from './specAA';
+import { SHOWCASE_TONE, applyShowcaseMaterials, showcaseHitMaterial } from './view';
 import { ssrSettingsFromQuery } from '../../shared/ssrQuery';
 import { adapterCopyTimes, stageTimes } from '../../shared/stageTimes';
 import { mountShell } from '../../shell';
@@ -152,7 +153,7 @@ async function main() {
     view: (q.has('off') ? 'off' : (q.get('view') as View) ?? 'final') as View,
     hit: ((q.get('hit') as HitMode) ?? 'final') as HitMode,
     reshade: ((q.get('reshade') as HitShadingMode) ?? 'reshade') as HitShadingMode,
-    tone: ((q.get('tone') as Tone) ?? 'agx') as Tone,
+    tone: ((q.get('tone') as Tone) ?? SHOWCASE_TONE) as Tone, // W128 (D4803): ./view.ts, shared with examples/ssr's showcaseSponza
     exposure: 1,
     helpers: false,
     /** W39: Lagarde's specular occlusion from GTAO on the composite's probe part (D66, D4510). */
@@ -276,9 +277,9 @@ async function main() {
     // W110 (T18): ?rtAlpha=0 / ?rtRoughMetal=0 read those textures' means at traced hits instead; ?rtEmissiveMap=1 reads emissive maps (default off: flicker)
     // W113: ?rtDataMax=1024 stores the roughness-metalness maps at up to 1024 (default 512)
     const textures = { alphaTest: q.get('rtAlpha') !== '0', roughnessMetalness: q.get('rtRoughMetal') !== '0', emissive: q.get('rtEmissiveMap') === '1', ...(q.get('rtDataMax') ? { dataMaxSize: Number(q.get('rtDataMax')) } : {}) };
-    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { material: specAAHitMaterial, textures });
+    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { material: showcaseHitMaterial, textures });
     const p = built.provider, triangles = built.provider.info.triangles;
-    const update = () => { const s = bvhTraceSceneFromObjects(meshes, { material: specAAHitMaterial }); if (s.scene.materials) built.provider.setMaterials(s.scene.materials); };
+    const update = () => { const s = bvhTraceSceneFromObjects(meshes, { material: showcaseHitMaterial }); if (s.scene.materials) built.provider.setMaterials(s.scene.materials); };
     building = false;
     if (kit !== forKit) { p.destroy(); return; }
     provider = p;
@@ -390,7 +391,7 @@ async function main() {
     controls.object = kit.camera;
     setPose(Object.keys(kit.views)[0]);
     state.exposure = kit.exposure;
-    if (state.specAA > 0) { specAAStrength.value = state.specAA; setSpecularAA(kit.scene, true); }
+    if (state.specAA > 0) applyShowcaseMaterials(kit.scene, state.specAA); // W128 (D4803): ./view.ts
     setGeometryRoughness(kit.scene, geometryRoughnessFromQuery(q)); // W56: ?geometryRoughness=three|off|<scale> (URL only)
     if (q.get('specularAA') === 'variance') applySpecularAA(kit.scene, { mode: 'variance', variance: Number(q.get('specularAAVariance') ?? SPECULAR_AA_VARIANCE), traceRoughness: q.get('specularAATrace') === 'material' ? 'material' : 'filtered' }); // W105 (URL only)
     delete ssr.settings.depthBufferThickness; delete ssr.settings.thicknessRoughnessFactor;
