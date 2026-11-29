@@ -109,6 +109,7 @@ export const SETTINGS: Setting[] = [
   }),
   sel('reflMotion', 'aa', 'Reflection motion', [['off', 'Off (surface motion)'], ['velocity', 'Motion vectors (virtual image)'], ['reactive', 'Reactive where the motions disagree']], null, {
     pageDefault: 'off', appliesTo: OURS, api: 'examples DisplayAA.setReflectionMotion (W131, T7, D6140)',
+    cost: 'velocity: +0.07 ms at 1080p, +0.01 ms at 960x540 (W133, quiet machine, mirrorWall; the motion pass 0.03 -> 0.11 ms); reactive: its own pass, not timed',
     tradeoff: 'A reflection moves with its virtual image (the point at the hit distance behind the surface), not with the surface. velocity: the upscaler reprojects the reflection\'s share of each pixel with that image\'s motion (less smear, history kept); reactive: it favours the current frame where the two motions disagree (less smear, more of the reflection\'s noise). W131 at 0.5 deg/frame: velocity takes the double image off reflected detail on planar mirrors (mirrorWall smear 5.04 -> 4.72 / 255, ghost px -9 %, one-frame lag 0.195 -> 0.075) but raises orbit flicker std 26-37 % there (the sharper reflection shimmers with the jitter like direct detail); reactive raises d2 x2.5-4. Both off by default (docs/research/w131).',
   }),
   num('reflMotionK', 'aa', 'Reflection motion: reactive scale', 0, 1, 0.05, null, {
