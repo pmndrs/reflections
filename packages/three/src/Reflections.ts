@@ -21,6 +21,16 @@ import type { FrameGBufferOptions } from './frame/FrameGBuffer';
 import { HybridReflections } from './sssr/HybridReflections';
 import { createRaytracerTraceProviderFromObjects } from './trace/RaytracerTraceProvider';
 import { applySpecularAA, type SpecularAAMode, type SpecularAAOptions } from './frame/specularAA';
+import { ReflectionsUpscaler, upscalerRenderSize, type ReflectionsUpscalerOptions } from './aa/ReflectionsUpscaler';
+
+/**
+ * `ReflectionsOptions.antialias`: 'upscaler' (temporal AA through @pmndrs/upscaler, an optional peer; one console
+ * warning and no AA when it is not installed), 'auto' (the same, silently off without the peer), 'off', or the
+ * upscaler's options (`ratio` above 1 renders below the display size and upscales).
+ */
+export type ReflectionsAntialias = 'auto' | 'upscaler' | 'off' | ReflectionsUpscalerOptions;
+
+let upscalerWarned = false;
 
 /** The perceptual roughness above which a pixel skips the trace (the denoiser gates at the same value). */
 export interface ReflectionsDenoiserInfo { roughnessThreshold: number }
@@ -70,6 +80,15 @@ export interface ReflectionsOptions {
    * meshes present then; call `reflections.setSpecularAA()` again after adding meshes.
    */
   specularAA?: SpecularAAMode | SpecularAAOptions;
+  /**
+   * W123 (T72): temporal anti-aliasing after the composite, through `@pmndrs/upscaler` (optional peer, `^0.5.0`, loaded
+   * on demand): the camera is jittered by a sub-pixel each frame (the G-buffer's motion and the tracer stay unjittered)
+   * and the upscaler accumulates the frames, which also settles the reflections' last shimmer. `'upscaler'` warns once and
+   * runs without it when the package is missing; `'auto'` is silent; `{ ratio: 1.5 }` also renders below the display
+   * size (the G-buffer, trace and denoiser at 1 / ratio per axis). Tone mapping moves after the upscaler (still the
+   * renderer's). Default `'off'`.
+   */
+  antialias?: ReflectionsAntialias;
 }
 
 /**
@@ -103,6 +122,8 @@ export class Reflections {
   readonly probes: ReflectionProbes | null;
   /** The ray-traced fallback's provider and `refit()` (null without `rayTracing`). */
   readonly trace: { provider: { destroy(): void }; refit(): void } | null;
+  /** W123: the temporal anti-aliasing after the composite (null with `antialias: 'off'` or without @pmndrs/upscaler). */
+  readonly antialias: ReflectionsUpscaler | null;
   private readonly ownsProbes: boolean;
   private readonly probeResolution: number;
   private readonly bounds: THREE.Box3 | null;
@@ -110,10 +131,11 @@ export class Reflections {
   private constructor(
     renderer: THREE.WebGPURenderer, scene: THREE.Scene, ssr: ScreenSpaceReflectionsPass, hybrid: HybridReflections,
     pipeline: THREE.RenderPipeline, probes: ReflectionProbes | null, ownsProbes: boolean, probeResolution: number,
-    bounds: THREE.Box3 | null, trace: Reflections['trace'],
+    bounds: THREE.Box3 | null, trace: Reflections['trace'], antialias: ReflectionsUpscaler | null,
   ) {
     this.renderer = renderer; this.scene = scene; this.ssr = ssr; this.hybrid = hybrid; this.pipeline = pipeline;
     this.probes = probes; this.ownsProbes = ownsProbes; this.probeResolution = probeResolution; this.bounds = bounds; this.trace = trace;
+    this.antialias = antialias;
   }
 
   /**
@@ -127,7 +149,21 @@ export class Reflections {
     const wantProbes = options.probes ?? true;
     if (wantProbes && options.cubeArrays !== false) await installCubeArraySupport(renderer);
 
-    const ssr = new ScreenSpaceReflectionsPass(renderer, { preset, settings: options.settings, gbufferOptions: options.gbufferOptions, timestamps: options.timestamps });
+    // W123 (T72): the upscaler first: above ratio 1 the G-buffer is built at the render size (a fixed size it then follows)
+    const aaOption = options.antialias ?? 'off';
+    const aaOptions: ReflectionsUpscalerOptions | null = aaOption === 'off' ? null : typeof aaOption === 'object' ? aaOption : {};
+    const aaModule = aaOptions ? await ReflectionsUpscaler.available(renderer) : null;
+    if (aaOptions && !aaModule && aaOption !== 'auto' && !upscalerWarned) {
+      upscalerWarned = true;
+      console.warn("Reflections: antialias is off (@pmndrs/upscaler could not be loaded or can't run on this device; install it for antialias: 'upscaler'). Reflections continue without it.");
+    }
+    let gbufferOptions = options.gbufferOptions;
+    if (aaModule && (aaOptions!.ratio ?? 1) > 1) {
+      const display = renderer.getDrawingBufferSize(new THREE.Vector2());
+      gbufferOptions = { ...gbufferOptions, ...upscalerRenderSize(display.x, display.y, aaOptions!.ratio!) };
+    }
+
+    const ssr = new ScreenSpaceReflectionsPass(renderer, { preset, settings: options.settings, gbufferOptions, timestamps: options.timestamps });
     const device = ssr.device;
     const threshold = ssr.settings.roughnessThreshold ?? 0.447;
     const denoiser = typeof options.denoiser === 'function' ? options.denoiser(device, { roughnessThreshold: threshold }) : (options.denoiser ?? null);
@@ -163,7 +199,8 @@ export class Reflections {
     }
 
     const hybrid = new HybridReflections(ssr, { denoiser, preset });
-    const self = new Reflections(renderer, scene, ssr, hybrid, new THREE.RenderPipeline(renderer), probes, ownsProbes, probeResolution, bounds, trace);
+    const antialias = aaModule ? await ReflectionsUpscaler.create(renderer, ssr.gbuffer, aaModule, aaOptions!) : null;
+    const self = new Reflections(renderer, scene, ssr, hybrid, new THREE.RenderPipeline(renderer), probes, ownsProbes, probeResolution, bounds, trace, antialias);
     if (ownsProbes) self.bake();
     else if (probes) scene.environmentNode = reflectionProbes(probes) as never;
     self.rebuild();
@@ -211,20 +248,43 @@ export class Reflections {
     });
     this.hybrid.rebuild();
     this.pipeline.outputNode = this.hybrid.composite().final;
+    // with the upscaler the composite stays linear (its input); the present after it tone-maps
+    this.pipeline.outputColorTransform = !this.antialias;
     this.pipeline.needsUpdate = true;
+    this.resetHistory();
+  }
+
+  /** Drop every temporal history (reflections, denoiser, anti-aliasing): a camera cut, a teleport, a scene swap. */
+  resetHistory() {
     this.hybrid.resetHistory();
     this.ssr.resetHistory();
+    this.antialias?.reset();
   }
 
   /**
    * Draw one frame to the canvas (or the renderer's current target): G-buffer, trace, denoise,
-   * composite. Replaces `renderer.render(scene, camera)`. With TAA, pass its `jitter` / `projection`
-   * (`ScreenSpaceReflectionsPass.render`).
+   * composite (and the anti-aliasing). Replaces `renderer.render(scene, camera)`. With your own TAA
+   * (`antialias: 'off'`), pass its `jitter` / `projection` (`ScreenSpaceReflectionsPass.render`);
+   * with `antialias` on, the upscaler's jitter is used and these are ignored.
    */
   render(camera: THREE.Camera, options: { jitter?: readonly [number, number]; projection?: ArrayLike<number> } = {}) {
-    this.ssr.render(this.scene, camera, options);
+    const aa = this.antialias;
+    if (!aa) {
+      this.ssr.render(this.scene, camera, options);
+      this.hybrid.update();
+      this.pipeline.render();
+      return;
+    }
+    // the canvas (or target) size moved: the upscaler's targets follow (and the G-buffer above ratio 1)
+    if (aa.fit() && aa.ratio > 1) { this.ssr.resetHistory(); this.hybrid.resetHistory(); }
+    const jitter = aa.begin(camera);
+    try { this.ssr.render(this.scene, camera, jitter); } finally { aa.end(camera); }
     this.hybrid.update();
+    const output = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(aa.target);
     this.pipeline.render();
+    aa.resolve(camera, output);
+    this.renderer.setRenderTarget(output);
   }
 
   dispose() {
@@ -232,6 +292,7 @@ export class Reflections {
     this.hybrid.dispose();
     this.ssr.dispose();
     this.trace?.provider.destroy();
+    this.antialias?.dispose();
     if (this.probes) {
       this.scene.environmentNode = null;
       if (this.ownsProbes) { this.scene.remove(this.probes); this.probes.dispose(); }

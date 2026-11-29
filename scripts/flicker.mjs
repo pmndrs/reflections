@@ -7,7 +7,8 @@
 //   FLICKER_CONFIGS='[{"label":"cone off","q":"s.hitColorFilter=off","ssr":{"hitColorFilter":"off"}}]'
 //   FLICKER_REPEAT=2                                      # drift + orbit run this many times per page (the noise floor)
 //
-// A scene is `ssr:<scene>` (examples/ssr, today's page defaults) or `bench:<scene>[@pose][/method]` (the tuning bench,
+// A scene is `ssr:<scene>` (examples/ssr, today's page defaults), `quick:<query>` (W123: examples/quickstart, the drop-in
+// `Reflections` at its defaults; `quick:base` = no query, `quick:rt=1+aa=off` = `?rt=1&aa=off`) or `bench:<scene>[@pose][/method]` (the tuning bench,
 // default method ours-denoised, pose hero). A config is { label, q (bench URL query, `s.<field>=...&hitSource=hits`),
 // ssr (an object assigned to __p.ssr.settings on the ssr page), ssrEval (JS run on the ssr page before the metrics),
 // benchEval (JS run on the bench page), url (extra ssr page query) }. No config = one config named 'defaults'.
@@ -61,6 +62,8 @@ export async function flicker(ctx, pages) {
       let url, method = 'ours-denoised', name = rest;
       if (kind === 'ssr') {
         url = `http://127.0.0.1:${PORT}/ssr/?scene=${rest}${cfg.url ? '&' + cfg.url : ''}`;
+      } else if (kind === 'quick') {
+        url = `http://127.0.0.1:${PORT}/quickstart/?manual${rest !== 'base' ? '&' + rest.replaceAll('+', '&') : ''}${cfg.url ? '&' + cfg.url : ''}`;
       } else {
         const m = /^([^@/]+)(?:@([^/]+))?(?:\/(.+))?$/.exec(rest);
         const pose = m[2] ?? 'hero';
@@ -72,7 +75,11 @@ export async function flicker(ctx, pages) {
       pages.push(p);
       let res = null;
       try {
-        if (kind === 'ssr') {
+        if (kind === 'quick') {
+          await p.T('window.__p.stop()');
+          if (cfg.ssr) await p.T(`Object.assign(window.__p.reflections.ssr.settings, ${JSON.stringify(cfg.ssr)})`);
+          if (cfg.ssrEval) await p.T(cfg.ssrEval);
+        } else if (kind === 'ssr') {
           await p.T('window.__p.stop()');
           if (cfg.ssr) await p.T(`Object.assign(window.__p.ssr.settings, ${JSON.stringify(cfg.ssr)})`);
           if (cfg.ssrEval) await p.T(cfg.ssrEval);
@@ -80,8 +87,9 @@ export async function flicker(ctx, pages) {
           if (!(await p.T('window.__p.entries()')).includes(name)) { console.log(`  (${name}: not available, skipped)`); continue; }
           if (cfg.benchEval) await p.T(cfg.benchEval);
         }
-        const o = kind === 'ssr' ? '' : `{ method: '${method}' }`;
-        const call = (k, opt) => p.T(`window.__p.metrics.${k}(${kind === 'ssr' ? opt ?? '' : opt ? opt.replace(/^\{/, `{ method: '${method}', `) : o})`);
+        const o = kind === 'ssr' || kind === 'quick' ? '' : `{ method: '${method}' }`;
+        const page = kind === 'ssr' || kind === 'quick';
+        const call = (k, opt) => p.T(`window.__p.metrics.${k}(${page ? opt ?? '' : opt ? opt.replace(/^\{/, `{ method: '${method}', `) : o})`);
         const m = {
           restDrift: await call('restDrift'),
           orbitFlicker: await call('orbitFlicker'),
@@ -92,7 +100,7 @@ export async function flicker(ctx, pages) {
         let rep = null;
         for (let i = 1; i < repeat; i++) rep = { restDrift: await call('restDrift'), orbitFlicker: await call('orbitFlicker') };
         res = row(m, rep);
-        errors.push(...(await p.T(kind === 'ssr' ? 'window.__p.gpuErrors' : 'window.__p.gpuErrors()')), ...ctx.results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
+        errors.push(...(await p.T(page ? 'window.__p.gpuErrors' : 'window.__p.gpuErrors()')), ...ctx.results.logs.slice(before).filter((l) => /invalid|validation|uncaptured|exception/i.test(l)));
       } finally {
         p.close(); const k = pages.indexOf(p); if (k >= 0) pages.splice(k, 1);
       }

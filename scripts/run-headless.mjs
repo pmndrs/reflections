@@ -4148,6 +4148,26 @@ async function engineChecks() {
   } finally { p.close(); }
 }
 
+/**
+ * W123 (T72): `Reflections` `antialias` (@pmndrs/upscaler after the composite). 'upscaler' at ratio 1 and 1.5: renders, the
+ * reflections are there, the rest flicker bound holds; the upscaler is really in the frame (info.aa, the G-buffer at the render
+ * size at 1.5); 'off' has none. A missing peer can't be staged here (it is installed): the warning path is the raytracer's.
+ */
+async function quickstartAAChecks(pages) {
+  const a = await dropInChecks(pages, 'examples/quickstart antialias upscaler', '/quickstart/?manual&aa=upscaler');
+  const i = await a.p.T('window.__p.info()');
+  check('examples/quickstart antialias upscaler: the upscaler runs at the display size (ratio 1, G-buffer = display)',
+    !!i.aa && i.aa.ratio === 1 && i.aa.render[0] === i.aa.display[0] && i.aa.gbuffer[0] === i.aa.display[0], JSON.stringify(i.aa));
+  const b = await dropInChecks(pages, 'examples/quickstart antialias upscaler ratio 1.5', '/quickstart/?manual&ratio=1.5');
+  const j = await b.p.T('window.__p.info()');
+  check('examples/quickstart antialias ratio 1.5: G-buffer at the render size (display / 1.5, floored), upscaled to the display',
+    !!j.aa && j.aa.gbuffer[0] === Math.floor(j.aa.display[0] / 1.5) && j.aa.gbuffer[1] === Math.floor(j.aa.display[1] / 1.5) && j.aa.render[0] === j.aa.gbuffer[0],
+    JSON.stringify(j.aa));
+  const c = await dropInChecks(pages, 'examples/quickstart antialias off', '/quickstart/?manual&aa=off');
+  const k = await c.p.T('window.__p.info()');
+  check('examples/quickstart antialias off: no upscaler', k.aa === null, JSON.stringify(k.aa));
+}
+
 async function dropInChecks(pages, name, url, { frames = 30, maxFlicker = 0.5 } = {}) {
   console.log(`${name}:`);
   const slug = name.replace(/[^a-z0-9]+/gi, '-');
@@ -4585,6 +4605,7 @@ async function main() {
       await dropInChecks(pages, 'examples/quickstart', '/quickstart/?manual');
       await dropInChecks(pages, 'examples/quickstart probes only', '/quickstart/probes.html?manual');
       await dropInChecks(pages, 'examples/quickstart rt + preset performance', '/quickstart/?manual&rt=1&preset=performance', { maxFlicker: 1.5 }); // half-res: noisier, no anti-aliasing in the quick start (backlog)
+      await quickstartAAChecks(pages); // W123 (T72): the drop-in's antialias option
       // W89 (D5450 / D5451): ray tracing on a renderer built without reflectionsRequiredLimits (WebGPU's default 8 storage buffers per
       // stage). The default provider (packed scene copy) fits: RT runs. A provider that binds one more (split) does not: RT turns
       // itself off with one console warning, SSR + probes go on (no validation error, no black frame).
