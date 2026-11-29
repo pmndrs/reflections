@@ -37,7 +37,7 @@ export {
 
 // Screen-space reflections: G-buffer + core tracer on the renderer's device, outputs as three
 // textures; first-cut hybrid composite (SSR -> probes by coverage -> environment) in TSL.
-export { ScreenSpaceReflectionsPass, type ScreenSpaceReflectionsPassOptions, type ScreenSpaceReflectionsPassSettings } from './sssr/ScreenSpaceReflectionsPass';
+export { ScreenSpaceReflectionsPass, DEFAULT_BACK_FACE_DEPTH, type ScreenSpaceReflectionsPassOptions, type ScreenSpaceReflectionsPassSettings } from './sssr/ScreenSpaceReflectionsPass';
 export { screenSpaceComposite, type ScreenSpaceComposite, type ScreenSpaceCompositeOptions } from './sssr/composite';
 
 // Ray-traced fallback: core's @pmndrs/raytracer provider (optional peer, imported on demand) built from a three scene.

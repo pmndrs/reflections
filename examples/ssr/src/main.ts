@@ -274,6 +274,8 @@ async function main() {
   };
   if (q.has('mirrorBias')) ssr.settings.mirrorBias = Number(q.get('mirrorBias'));
   Object.assign(ssr.settings, ssrSettingsFromQuery(q)); // W76: ?s.<field>=<value> from the first frame
+  // W121 (T11, D5940): ?backFace=1|0, the back-face depth layer (unset: the package default, DEFAULT_BACK_FACE_DEPTH without RT, off with it)
+  if (q.has('backFace')) ssr.settings.backFaceDepth = q.get('backFace') !== '0';
   if (q.get('res') === 'mixed' || q.has('halfResMin')) console.warn("?res=mixed / ?halfResMin= were removed (W76, D5084: halfResMinRoughness and the full-res mirror path); running ?res=half");
   const gpuErrors: string[] = [];
   device.addEventListener('uncapturederror', (e) => { const m = (e as GPUUncapturedErrorEvent).error.message; gpuErrors.push(m); console.error('[webgpu uncapturederror]', m); });

@@ -55,7 +55,18 @@ export interface ScreenSpaceReflectionsPassSettings extends ScreenSpaceReflectio
    * half-res path doesn't hand it on). Default false.
    */
   sampleDirection?: boolean;
+  /**
+   * W121 (T11, D5940): the back-face depth layer. The G-buffer also renders the scene's back faces' depth (one
+   * more depth-only draw of the scene, `FrameGBuffer.backFaceDepth`) and the march uses it (core
+   * `backFaceDepth`): a ray inside an object is a hit, a ray behind it marches on, where today's thickness test
+   * takes a guess. Unset: {@link DEFAULT_BACK_FACE_DEPTH} without ray tracing, off with it (the traced pass
+   * answers those rays). Taken at the tracer's creation: a flip rebuilds the tracer (history drops).
+   */
+  backFaceDepth?: boolean;
 }
+
+/** W121 (T11, D5940): `settings.backFaceDepth` when unset and ray tracing is off (with ray tracing: off). */
+export const DEFAULT_BACK_FACE_DEPTH = false;
 
 export interface ScreenSpaceReflectionsPassOptions {
   /** Share an existing G-buffer (it must be rendered by this pass's `render()`, or by you before `trace()`). Default: a new one. */
@@ -219,6 +230,7 @@ export class ScreenSpaceReflectionsPass {
   /** The core tracer binds last frame's hit source (W52, D3641): only while `settings.hitLobeFilterMixed` < 1 with `trace`. */
   private coreHitSource = false;
   private coreSample = false;
+  private coreBackFace = false;
   private traceOptions: ScreenSpaceTraceOptions | null;
   /** W75: the half-res frame (made on the first 'half' frame) and the frame the last trace ran on. */
   private half: HalfResolutionFrame | null = null;
@@ -314,6 +326,7 @@ export class ScreenSpaceReflectionsPass {
     this.sceneEnvironmentIntensity = scene.environmentIntensity ?? 1;
     this.sceneProbes = sceneLightingProbes(scene);
     if (this.traceOptions && this.traceOptions.lights !== false) this.sceneLights = ScreenSpaceReflectionsPass.gatherLights(scene);
+    this.gbuffer.backFaceDepth = this.backFaceDepthActive(); // W121 (T11, D5940): one more depth-only draw when on
     const frame = this.gbuffer.render(scene, camera, opts);
     this.trace(frame, camera);
     return frame;
@@ -373,6 +386,7 @@ export class ScreenSpaceReflectionsPass {
     const halfRateMin = this.traceSettings.tracedHalfRateMinRoughness ?? this.settings.tracedHalfRateMinRoughness;
     const out = core.dispatch(cmd, inputs, {
       frameIndex: frame.frameIndex, ...this.settings, hitColor: useHistory ? 'history' : 'current', fallbackColor: [0, 0, 0],
+      backFaceDepth: this.coreBackFace && this.backFaceDepthActive(), // W121: needs frame.textures.backDepth too
       // W73 (D5043): rayReuse 'ratio' leaves the traced pass's pixels to it; W76: also the ray-tracing defaults (an unset thickness 'relative' 0.02)
       missesTraced: tracing,
       tracedMissRate: halfRate ? 'half' : 'full', tracedHalfRateMinRoughness: halfRateMin,
@@ -411,6 +425,15 @@ export class ScreenSpaceReflectionsPass {
 
   /** Forget last frame's colour (camera cut, scene switch); the next frame's hits use this frame's scene colour. */
   resetHistory() { this.historyValid = false; }
+
+  /**
+   * W121 (T11, D5940): the back-face layer runs this frame: `settings.backFaceDepth`, or unset
+   * {@link DEFAULT_BACK_FACE_DEPTH} while no traced pass runs (off while one does or is about to).
+   */
+  backFaceDepthActive(): boolean {
+    const tracing = this.rayTracing && !!this.traceOptions && this.traceFailed === null;
+    return this.settings.backFaceDepth ?? (!tracing && DEFAULT_BACK_FACE_DEPTH);
+  }
 
   private historyTexture(format: GPUTextureFormat, w: number, h: number): GPUTexture {
     const t = this.history;
@@ -533,6 +556,9 @@ export class ScreenSpaceReflectionsPass {
     // W78 (D5140): the sample-direction output is one more storage texture in intersect: rebuild on a flip
     const wantSample = !!this.settings.sampleDirection;
     if (this.core && wantSample !== this.coreSample) { this.rt?.destroy(); this.rt = null; this.core.destroy(); this.core = null; }
+    // W121 (D5940): the back-face layer is one more sampled texture in intersect: rebuild on a flip
+    const wantBackFace = this.backFaceDepthActive();
+    if (this.core && wantBackFace !== this.coreBackFace) { this.rt?.destroy(); this.rt = null; this.core.destroy(); this.core = null; }
     // W82: toggling raytracerHitShading (or its sample count) recompiles the traced pass only
     if (this.rt && this.rtShadeKey !== this.rtShadeWanted()) { this.rt.destroy(); this.rt = null; }
     const c = this.core;
@@ -547,10 +573,11 @@ export class ScreenSpaceReflectionsPass {
     this.core = createScreenSpaceReflections(device, {
       width: w, height: h, depthInverted: inverted, variant: sub ? 'subgroups' : 'workgroup',
       missList: (this.options.missList ?? false) || !!this.options.trace || !!trace, timestamps: this.options.timestamps ?? false,
-      hitSpecularShading: this.hitShading.shading, hitSource: wantHitSource, sampleDirection: wantSample,
+      hitSpecularShading: this.hitShading.shading, hitSource: wantHitSource, sampleDirection: wantSample, backFaceDepth: wantBackFace,
     });
     this.coreHitSource = wantHitSource;
     this.coreSample = wantSample;
+    this.coreBackFace = wantBackFace;
     if (trace) this.createTraced(w, h);
     for (const t of [this.radiance, this.hitDistance, this.confidence, this.source]) (t as unknown as { setSize(w: number, h: number): void }).setSize(w, h);
   }

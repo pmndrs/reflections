@@ -45,6 +45,12 @@ export interface FrameTextures {
    * g = perceptual roughness; 0 where there is none. Screen-space hits re-shade it along the ray (W44).
    */
   clearcoat?: GPUTexture;
+  /**
+   * Optional (W121, T11, D5940): depth of the scene's back faces, the nearest at or behind `depth` per pixel
+   * (the far plane where there is none), same format and convention as `depth`. With it a screen-space ray
+   * tells "inside the object" (a hit) from "passed behind it" (march on); see the tracer's `backFaceDepth`.
+   */
+  backDepth?: GPUTexture;
 }
 
 export interface FrameConventions {

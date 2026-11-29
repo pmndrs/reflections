@@ -126,7 +126,7 @@ struct Params {
   tracedHalfRate: u32,            // 154 (W74, X4): glossy misses of every other quad go to the fill list
   tracedHalfRateMinAlpha: f32,    // 155: ... from this alpha up (mirrors and near-mirrors stay full rate)
   missFillCapacity: u32,          // 156: fill entries at most (they follow the miss list's missListCapacity entries)
-  _pad157: f32,                   // 157: was W75's minRoughnessAlpha (X5 step 2's full-res mirror path; removed by W76, D5084)
+  backFace: u32,                  // 157 (W121, T11, D5940): 1 = the back-face depth layer (binding 23) is bound and used; was W75's minRoughnessAlpha (removed by W76, D5084)
   maxCandidates: u32,             // 158 (W80, D5180): hits tried per ray (1 = FFX)
   hitSourceReproject: u32,        // 159 (W115, D5820): bit 0 reproject the hit source through motion, bit 1 its g = camera distance
 };
@@ -470,6 +470,45 @@ fn main() {
 }
 `;
 
+// W121 (T11, D5940): the back-face depth layer (McGuire and Mara 2014's two-layer idea, one extra layer). The
+// adapter renders the scene's back faces into a second depth target, keeping only fragments at or behind the
+// front depth (so a culled near wall does not shadow the rest), nearest first: the far side of the object the
+// camera sees at each pixel. Where it lies measurably behind the front (a closed object seen from outside), the
+// pixel's object spans [front, back]: a ray whose depth range over the leaf cell reaches into it is a hit, and
+// a ray behind all of it passed behind the object and marches on. Where the two are one surface (a back face the
+// camera sees: double-sided or BackSide materials) or there is none (a floor plane, the background), the
+// thickness test stands. Device depth throughout; the margin is relative view distance.
+const BACK_FACE_MARGIN = 1e-3;
+function backFaceWgsl(inverted: boolean): string {
+  return /* wgsl */ `
+fn backDepthAt(p: vec2i) -> f32 {
+  if (any(p < vec2i(0)) || any(p >= vec2i(textureDimensions(t_back_depth)))) { return FAR_PLANE; }
+  return textureLoad(t_back_depth, p, 0).x;
+}
+fn viewDistanceAtDepth(p: vec2i, z: f32) -> f32 {
+  return -screenSpaceToViewSpace(vec3f((vec2f(p) + 0.5) * P.inverseRenderSize, z)).z;
+}
+// The back depth at p when it bounds a slab behind front_z there, else FAR_PLANE (no slab: the thickness test).
+fn backFaceAt(p: vec2i, front_z: f32) -> f32 {
+  let back_z = backDepthAt(p);
+  if (back_z == FAR_PLANE || ${inverted ? 'back_z >= front_z' : 'back_z <= front_z'}) { return FAR_PLANE; }
+  let front_d = viewDistanceAtDepth(p, front_z);
+  if (viewDistanceAtDepth(p, back_z) - front_d <= ${BACK_FACE_MARGIN} * abs(front_d)) { return FAR_PLANE; }
+  return back_z;
+}
+fn backFaceSlab(p: vec2i, front_z: f32) -> bool { return backFaceAt(p, front_z) != FAR_PLANE; }
+// The ray (stopped behind front_z in leaf cell p, entering at position, leaving at t_exit) stays behind the back
+// face there: that back depth, else FAR_PLANE.
+fn passBehindDepth(m: ptr<function, March>, p: vec2i, front_z: f32, t_exit: f32) -> f32 {
+  let back_z = backFaceAt(p, front_z);
+  if (back_z == FAR_PLANE) { return FAR_PLANE; }
+  let z_exit = (*m).origin.z + max(t_exit, (*m).current_t) * (*m).direction.z;
+  let z_near = ${inverted ? 'max' : 'min'}((*m).position.z, z_exit);
+  return select(FAR_PLANE, back_z, ${inverted ? 'z_near < back_z' : 'z_near > back_z'});
+}
+`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Intersection (ffx_sssr_intersect.h + ffx_sssr_intersect_pass.hlsl).
 
@@ -478,8 +517,11 @@ fn main() {
  * re-shade (W44, D3540); see `screenSpaceHitShadingWgsl` in ./sssr.ts. `hitSource`: bind last
  * frame's per-pixel hit source at binding 18 (W52, D3641).
  */
-export function intersectWgsl(variant: Variant, inverted: boolean, fallbackWgsl: string, missList: boolean, hitShadingWgsl: string, hitSource = false, rayReuse = false, hitColorPyramid = false, sampleDirection = false): string {
+export function intersectWgsl(variant: Variant, inverted: boolean, fallbackWgsl: string, missList: boolean, hitShadingWgsl: string, hitSource = false, rayReuse = false, hitColorPyramid = false, sampleDirection = false, backFace = false): string {
   const sg = variant === 'subgroups';
+  // W121 (T11, D5940): the variant that also reads the scene's back-face depth (binding 23). With backFace false
+  // the generated WGSL is today's, character for character; with it and P.backFace 0 the results are.
+  const bf = backFace;
   // W78 (X3 phase B, D5140): the variant that also writes each pixel's sample direction and pdf for the
   // denoiser (binding 22). With sampleDirection false the generated WGSL is today's, character for character.
   const sampleDecl = sampleDirection ? `\n@group(0) @binding(22) var o_sample: texture_storage_2d<rgba32float, write>;\n${SAMPLE_DIRECTION_WGSL}` : '';
@@ -520,7 +562,7 @@ ${missList ? `@group(0) @binding(11) var<storage, read_write> missList: array<ve
 @group(0) @binding(15) var t_albedo: texture_2d<f32>;
 @group(0) @binding(16) var t_metalness: texture_2d<f32>;
 @group(0) @binding(17) var t_clearcoat: texture_2d<f32>;
-${hitSource ? '@group(0) @binding(18) var t_hit_source: texture_2d<f32>;' : ''}${reuseDecl}${sampleDecl}
+${hitSource ? '@group(0) @binding(18) var t_hit_source: texture_2d<f32>;' : ''}${reuseDecl}${sampleDecl}${bf ? `\n@group(0) @binding(23) var t_back_depth: texture_2d<f32>;\n${backFaceWgsl(inverted)}` : ''}
 ${pyr ? '@group(0) @binding(20) var t_hit_color_pyramid: texture_2d<f32>;\n@group(0) @binding(21) var s_hit_color: sampler;' : ''}
 ${fallbackWgsl}
 ${hitShadingWgsl}
@@ -763,7 +805,8 @@ struct March {
   uv_offset: vec2f,
   is_mirror: bool,
   exit_due_to_low_occupancy: bool,
-  i: u32,
+  i: u32,${bf ? `
+  pass_back_z: f32, // W121: the back depth of the last leaf cell the ray passed behind (FAR_PLANE: none since it was last in front)` : ''}
 };
 
 fn marchInit(origin: vec3f, direction: vec3f, is_mirror: bool, screen_size: vec2f, most_detailed_mip: i32) -> March {
@@ -782,7 +825,8 @@ fn marchInit(origin: vec3f, direction: vec3f, is_mirror: bool, screen_size: vec2
   m.floor_offset = vec2f(select(1.0, 0.0, direction.x < 0.0), select(1.0, 0.0, direction.y < 0.0));
   m.is_mirror = is_mirror;
   m.exit_due_to_low_occupancy = false;
-  m.i = 0u;
+  m.i = 0u;${bf ? `
+  m.pass_back_z = FAR_PLANE;` : ''}
   // FFX_SSSR_InitialAdvanceRay
   let current_mip_position = m.current_mip_resolution * origin.xy;
   var xy_plane = floor(current_mip_position) + m.floor_offset;
@@ -817,7 +861,22 @@ fn marchStep(m: ptr<function, March>, occupancy: u32) {
   var t = boundary_planes * (*m).inv_direction - (*m).origin * (*m).inv_direction;
   ${inverted ? 't.z = select(FLOAT_MAX, t.z, (*m).direction.z < 0.0);' : 't.z = select(FLOAT_MAX, t.z, (*m).direction.z > 0.0);'}
   let t_min = min(min(t.x, t.y), t.z);
-  let above_surface = ${inverted ? 'surface_z < (*m).position.z' : 'surface_z > (*m).position.z'};
+  let above_surface = ${inverted ? 'surface_z < (*m).position.z' : 'surface_z > (*m).position.z'};${bf ? `
+  // W121 (T11, D5940): at the leaf level, a ray behind the front surface but also behind the back face there
+  // passed behind the object: step to the cell's exit and keep marching at this mip (no descent, no hit).
+  if (P.backFace != 0u) {
+    if (above_surface) { (*m).pass_back_z = FAR_PLANE; }
+    else if ((*m).current_mip == 0) {
+      let passed = passBehindDepth(m, depth_texel, surface_z, min(t.x, t.y));
+      if (passed != FAR_PLANE) {
+        (*m).pass_back_z = passed;
+        (*m).current_t = max((*m).current_t, min(t.x, t.y));
+        (*m).position = (*m).origin + (*m).current_t * (*m).direction;
+        (*m).i += 1u;
+        return;
+      }
+    }
+  }` : ''}
   let skipped_tile = bitcast<u32>(t_min) != bitcast<u32>(t.z) && above_surface;
   (*m).current_t = select((*m).current_t, t_min, above_surface);
   (*m).position = (*m).origin + (*m).current_t * (*m).direction;
@@ -837,7 +896,7 @@ fn marchStep(m: ptr<function, March>, occupancy: u32) {
 // sloped and curved objects). The distance is measured at the mip the march ended on
 // (hit_mip, the ray's most detailed mip: 0 for mirrors), where the hit lies on the surface by
 // construction. The background test keeps FFX's mip-1 lookup.
-fn validateHit(hit: vec3f, uv: vec2f, world_space_ray_direction: vec3f, screen_size: vec2f, depth_buffer_thickness: f32, hit_mip: i32) -> f32 {
+fn validateHit(hit: vec3f, uv: vec2f, world_space_ray_direction: vec3f, screen_size: vec2f, depth_buffer_thickness: f32, hit_mip: i32${bf ? ', stopped: bool, pass_back_z: f32' : ''}) -> f32 {
   if (hit.x < 0.0 || hit.y < 0.0 || hit.x > 1.0 || hit.y > 1.0) { return 0.0; }
   let manhattan_dist = abs(hit.xy - uv);
   if (manhattan_dist.x < (2.0 / screen_size.x) && manhattan_dist.y < (2.0 / screen_size.y)) { return 0.0; }
@@ -853,7 +912,14 @@ fn validateHit(hit: vec3f, uv: vec2f, world_space_ray_direction: vec3f, screen_s
   let border = smoothstep(vec2f(0.0), fov, hit.xy) * (1.0 - smoothstep(vec2f(1.0) - fov, vec2f(1.0), hit.xy));
   let vignette = border.x * border.y;
   var confidence = 1.0 - smoothstep(0.0, depth_buffer_thickness, distance);
-  confidence *= confidence;
+  confidence *= confidence;${bf ? `
+  // W121 (T11, D5940): where the back-face layer gives the object's extent, the march stopped inside it (a ray
+  // behind it would have passed): a hit, whatever the thickness says, unless the ray came straight from passing
+  // behind another object and this one starts behind that one's back face (it entered this slab out of sight,
+  // e.g. a wall hidden behind a sphere: the screen has the wrong texel), or the march did not stop at all (the
+  // budget ran out while passing behind: FFX validates that position too). Elsewhere the thickness test stands.
+  if (P.backFace != 0u && stopped && hit_mip == 0 && backFaceSlab(vec2i(getMipResolution(screen_size, 0) * hit.xy), surface_z)
+      && (pass_back_z == FAR_PLANE || ${inverted ? 'surface_z >= pass_back_z' : 'surface_z <= pass_back_z'})) { confidence = 1.0; }` : ''}
   return vignette * confidence;
 }
 
@@ -963,7 +1029,7 @@ fn rayConfidence(r: ptr<function, Ray>) -> f32 {
     thickness = select(thickness + depth_term, max(depth_term, 1e-6), depth_relative);
   }
   var confidence = 0.0;
-  if (valid_hit) { confidence = validateHit(hit, (*r).uv, world_space_ray, screen_size, thickness, (*r).march.most_detailed_mip); }
+  if (valid_hit) { confidence = validateHit(hit, (*r).uv, world_space_ray, screen_size, thickness, (*r).march.most_detailed_mip${bf ? ', (*r).march.current_mip < (*r).march.most_detailed_mip, (*r).march.pass_back_z' : ''}); }
   return confidence;
 }
 

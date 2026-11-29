@@ -126,6 +126,12 @@ export interface ScreenSpaceReflectionsOptions {
    * for. Not meaningful with `rayReuse: 'ratio'` (its resolve already mixed the samples). Default false.
    */
   sampleDirection?: boolean;
+  /**
+   * W121 (T11, D5940): bind `inputs.backDepth` (the scene's back-face depth) in intersect, for
+   * `settings.backFaceDepth`. One more sampled texture in the intersect stage, so off unless asked for.
+   * Default false.
+   */
+  backFaceDepth?: boolean;
 }
 
 /**
@@ -506,6 +512,16 @@ export interface ScreenSpaceReflectionsSettings {
    * only gets through overlaps a few pixels wide. Cannot find surfaces hidden from the camera.
    */
   maxCandidates?: number;
+  /**
+   * W121 (T11, D5940): use `inputs.backDepth`, the depth of the scene's back faces at or behind the front
+   * depth (nearest first), in the march (needs the option `backFaceDepth`). Where the back face lies
+   * measurably behind the front, the pixel's object spans [front, back]: a ray that reaches into it there is
+   * a hit (confidence 1, whatever the thickness), and a ray behind all of it passed behind the object and
+   * marches on (the leaf cell's exit, same mip, one step of the `maxTraversalIntersections` budget) instead
+   * of being a miss or, within the thickness, a false hit on the object's colour. Elsewhere (no back face, or
+   * one the camera sees: a floor plane, a double-sided sheet) the thickness test stands. Default false.
+   */
+  backFaceDepth?: boolean;
 }
 
 /**
@@ -571,6 +587,12 @@ export interface ScreenSpaceReflectionsInputs {
    * for `settings.hitLobeFilterMixed`.
    */
   hitSource?: GPUTexture;
+  /**
+   * W121 (T11, D5940): device depth of the scene's back faces, the nearest at or behind `depth` per pixel
+   * (FAR where there is none), same size and convention as `depth` (a depth texture or r32float). Read
+   * with the option and the setting `backFaceDepth`.
+   */
+  backDepth?: GPUTexture;
   camera: ScreenSpaceCamera;
   /** Bind group for the radiance fallback's `@group(1)`, if it has one. */
   fallbackBindGroup?: GPUBindGroup;
@@ -664,7 +686,7 @@ export interface ScreenSpaceReflections {
  */
 export function screenSpaceInputsFromFrame(
   frame: FrameInputs, tracer: Pick<ScreenSpaceReflections, 'depthInverted'>,
-  extra: Pick<ScreenSpaceReflectionsInputs, 'variance' | 'fallbackBindGroup' | 'history' | 'hitShadingBindGroup' | 'hitSource'> = {},
+  extra: Pick<ScreenSpaceReflectionsInputs, 'variance' | 'fallbackBindGroup' | 'history' | 'hitShadingBindGroup' | 'hitSource' | 'backDepth'> = {},
 ): ScreenSpaceReflectionsInputs {
   const { textures: t, conventions: c } = frame;
   if (c.depthLinear) throw new Error('ssr: linear depth is not supported; pass hardware (device) depth');
@@ -684,6 +706,7 @@ export function screenSpaceInputsFromFrame(
     motion: t.motion,
     motionVectorScale: c.motionVectorScale,
     camera: frame.camera,
+    ...(t.backDepth ? { backDepth: t.backDepth } : {}),
     ...extra,
   };
 }
@@ -725,6 +748,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
   const useMissList = options.missList ?? false;
   const useHitSource = options.hitSource ?? false;
   const useSample = options.sampleDirection ?? false;
+  const useBackFace = options.backFaceDepth ?? false; // W121 (D5940): binding 23
   const timer = options.timestamps && PassTimer.supported(device) ? new PassTimer(device) : undefined;
   // FFX: min(7, ceil(log2(max(w, h)))) -- a copy at mip 0 plus six reduced mips.
   const mipCount = depthPyramidMipCount(W, H);
@@ -768,6 +792,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
   const dummyVariance = device.createTexture({ label: 'ssr no variance', size: [1, 1], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING });
   const dummyHistory = device.createTexture({ label: 'ssr no history', size: [1, 1], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING });
   const dummyMaterial = device.createTexture({ label: 'ssr no hit material', size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING });
+  // W121: binding 23 without a back-face layer this frame (P.backFace 0, never read)
+  const dummyBackDepth = useBackFace ? device.createTexture({ label: 'ssr no back-face depth', size: [1, 1], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING }) : undefined;
   const hierarchyView = depthHierarchy.createView();
   // W72 (D5020): the hit-colour pyramid (allocated on the first 'cone' frame) and its trilinear sampler
   const hitColorLevels = Math.min(HIT_COLOR_PYRAMID_LEVELS, Math.floor(Math.log2(Math.max(W, H))) + 1);
@@ -812,7 +838,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     bufEntry(6, 'read-only-storage'), bufEntry(7, 'read-only-storage'),
     storageTexEntry(8, 'rgba16float'), storageTexEntry(9, 'r32float'), storageTexEntry(10, 'r32float'),
     ...(useMissList ? [bufEntry(11), bufEntry(12)] : []), texEntry(13), texEntry(14), texEntry(15), texEntry(16), texEntry(17),
-    ...(useHitSource ? [texEntry(18)] : []), ...(useSample ? [storageTexEntry(22, 'rgba32float')] : [])];
+    ...(useHitSource ? [texEntry(18)] : []), ...(useSample ? [storageTexEntry(22, 'rgba32float')] : []), ...(useBackFace ? [texEntry(23)] : [])];
   const intersectBgl = device.createBindGroupLayout({ label: 'ssr intersect', entries: intersectEntries });
   // the re-shade's radiance (W44): the hit shading's @group(3), groups 1-2 empty where unused
   const hitShading = options.hitSpecularShading;
@@ -823,12 +849,12 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
   const fallbackCounts = { storageBuffers: fallback.storageBufferCount, storageTextures: fallback.storageTextureCount, sampledTextures: fallback.sampledTextureCount };
   const hitShadingCounts = hitShading?.layout ? { storageBuffers: hitShading.storageBufferCount, storageTextures: hitShading.storageTextureCount, sampledTextures: hitShading.sampledTextureCount } : {};
   checkStageLimits(device, 'ssr: the intersect pipeline', [
-    ['pass', { storageBuffers: useMissList ? 4 : 2, storageTextures: useSample ? 4 : 3, sampledTextures: useHitSource ? 11 : 10 }],
+    ['pass', { storageBuffers: useMissList ? 4 : 2, storageTextures: useSample ? 4 : 3, sampledTextures: (useHitSource ? 11 : 10) + (useBackFace ? 1 : 0) }],
     ['radiance fallback', fallbackCounts],
     ['hit shading', hitShadingCounts],
   ]);
   const layoutsWith = (bgl: GPUBindGroupLayout) => (hitShading?.layout ? [bgl, fallback.layout ?? emptyBgl, emptyBgl, hitShading.layout] : withFallback(bgl));
-  const intersectPipe = pipe(`intersect (${variant})`, intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, false, false, useSample), layoutsWith(intersectBgl));
+  const intersectPipe = pipe(`intersect (${variant})`, intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, false, false, useSample, useBackFace), layoutsWith(intersectBgl));
 
   // W73 (rayReuse 'ratio', D5040): intersect's storing variant and the resolve are built with
   // createComputePipelineAsync on the first 'ratio' frame; the tracer keeps copying until both resolve, so
@@ -851,7 +877,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
       if (W * H * 16 > maxBinding) throw new Error(`ssr: rayReuse 'ratio' at ${W}x${H} needs a ${W * H * 16} B record buffer; the device's maxStorageBufferBindingSize is ${maxBinding}`);
       // intersect's group 0 plus the record buffer (binding 19), and the resolve's own group (D4900)
       checkStageLimits(device, "ssr: the intersect pipeline with rayReuse 'ratio'", [
-        ['pass', { storageBuffers: (useMissList ? 4 : 2) + 1, storageTextures: useSample ? 4 : 3, sampledTextures: useHitSource ? 11 : 10 }],
+        ['pass', { storageBuffers: (useMissList ? 4 : 2) + 1, storageTextures: useSample ? 4 : 3, sampledTextures: (useHitSource ? 11 : 10) + (useBackFace ? 1 : 0) }],
         ['radiance fallback', fallbackCounts],
         ['hit shading', hitShadingCounts],
       ]);
@@ -869,7 +895,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     });
     Promise.all([
       device.createComputePipelineAsync(pipeDescriptor(`intersect (${variant}, ray reuse)`,
-        intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, true, false, useSample), layoutsWith(intersectBgl))),
+        intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, true, false, useSample, useBackFace), layoutsWith(intersectBgl))),
       device.createComputePipelineAsync(pipeDescriptor('ray reuse', rayReuseResolveWgsl(inverted, fallback.wgsl), withFallback(resolveBgl))),
     ]).then(([intersectPipe, resolvePipe]) => {
       if (destroyed) return;
@@ -903,7 +929,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
   };
   function startConeBuild(which: 'plain' | 'reuse', source: GPUTexture, oddSizes: 'box' | 'exact') {
     const reuse = which === 'reuse';
-    const code = intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, reuse, true, useSample);
+    const code = intersectWgsl(variant, inverted, fallback.wgsl, useMissList, screenSpaceHitShadingWgsl(hitShading), useHitSource, reuse, true, useSample, useBackFace);
     const entries = [...intersectEntries, ...(reuse ? [bufEntry(19)] : []), ...coneEntries];
     // W76 review: one compile per device and pipeline (conePipeCache); a hit already built is used this frame
     const key = `${code}\n${JSON.stringify(entries)}\n${fallback.layout ? 'F' : '-'}${hitShading?.layout ? 'H' : '-'}`;
@@ -918,7 +944,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     }
     try {
       checkStageLimits(device, `ssr: the intersect pipeline with hitColorFilter 'cone'${reuse ? " and rayReuse 'ratio'" : ''}`, [
-        ['pass', { storageBuffers: (useMissList ? 4 : 2) + (reuse ? 1 : 0), storageTextures: useSample ? 4 : 3, sampledTextures: (useHitSource ? 11 : 10) + 1 }],
+        ['pass', { storageBuffers: (useMissList ? 4 : 2) + (reuse ? 1 : 0), storageTextures: useSample ? 4 : 3, sampledTextures: (useHitSource ? 11 : 10) + (useBackFace ? 1 : 0) + 1 }],
         ['radiance fallback', fallbackCounts],
         ['hit shading', hitShadingCounts],
       ]);
@@ -1047,9 +1073,15 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     f[148] = split.sample;
     f[149] = split.filter;
     u[158] = Math.min(8, Math.max(1, Math.round(s.maxCandidates ?? 1))); // W80 (D5180)
+    u[157] = backFaceOn(inputs, s) ? 1 : 0; // W121 (T11, D5940)
     // W115 (T13, D5820): bit 0 reproject the hit source through motion, bit 1 its g is the camera distance
     u[159] = hitSourceReprojectFlags(s, useHitSource ? inputs.hitSource : undefined, inputs.motion);
     device.queue.writeBuffer(params, 0, data);
+  }
+
+  /** W121: the back-face layer runs this frame (option, setting and a texture of the tracer's size). */
+  function backFaceOn(inputs: ScreenSpaceReflectionsInputs, s: ScreenSpaceReflectionsSettings): boolean {
+    return useBackFace && !!s.backFaceDepth && !!inputs.backDepth;
   }
 
   function dispatch(cmd: GPUCommandEncoder, inputs: ScreenSpaceReflectionsInputs, settings0: ScreenSpaceReflectionsSettings = {}) {
@@ -1059,7 +1091,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
     }
     if (fallback.layout && !inputs.fallbackBindGroup) throw new Error('ssr: the radiance fallback needs inputs.fallbackBindGroup');
     if (hitShading?.layout && !inputs.hitShadingBindGroup) throw new Error('ssr: hitSpecularShading needs inputs.hitShadingBindGroup');
-    for (const [k, t] of [['albedo', inputs.albedo], ['metalness', inputs.metalness?.texture], ['clearcoat', inputs.clearcoat], ['hitSource', useHitSource ? inputs.hitSource : undefined]] as const) {
+    for (const [k, t] of [['albedo', inputs.albedo], ['metalness', inputs.metalness?.texture], ['clearcoat', inputs.clearcoat], ['hitSource', useHitSource ? inputs.hitSource : undefined], ['backDepth', useBackFace ? inputs.backDepth : undefined]] as const) {
       if (t && (t.width !== W || t.height !== H)) throw new Error(`ssr: ${k} is ${t.width}x${t.height}, expected ${W}x${H}`);
     }
     const useHistory = (settings.hitColor ?? 'current') === 'history';
@@ -1123,7 +1155,8 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
         ...(useHitSource ? [{ binding: 18, resource: (inputs.hitSource ?? dummyVariance).createView() }] : []),
         ...(R ? [{ binding: 19, resource: { buffer: R.records } }] : []),
         ...(K ? [{ binding: 20, resource: hitColorPyramid!.createView() }, { binding: 21, resource: hitColorSampler! }] : []),
-        ...(sampleDirection ? [{ binding: 22, resource: sampleDirection.createView() }] : [])],
+        ...(sampleDirection ? [{ binding: 22, resource: sampleDirection.createView() }] : []),
+        ...(useBackFace ? [{ binding: 23, resource: backFaceOn(inputs, settings) ? inputs.backDepth!.createView() : dummyBackDepth!.createView() }] : [])],
     });
     const resolveGroup = R && device.createBindGroup({
       label: 'ssr ray reuse', layout: R.resolveBgl,
@@ -1196,7 +1229,7 @@ export function createScreenSpaceReflections(device: GPUDevice, options: ScreenS
       return timer.timings;
     },
     destroy() {
-      for (const t of [depthHierarchy, radiance, hitDistance, confidence, extractedRoughness, blueNoise, dummyVariance, dummyHistory, dummyMaterial, hitColorPyramid, sampleDirection]) t?.destroy();
+      for (const t of [depthHierarchy, radiance, hitDistance, confidence, extractedRoughness, blueNoise, dummyVariance, dummyHistory, dummyMaterial, dummyBackDepth, hitColorPyramid, sampleDirection]) t?.destroy();
       for (const b of [rayList, denoiserTileList, tileFlags, rayCounter, indirectArgs, missList, missCounter, missArgs, params, noiseTable, reuseRecords]) b?.destroy();
       destroyed = true;
       timer?.destroy();
