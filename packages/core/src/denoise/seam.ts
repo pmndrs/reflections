@@ -27,6 +27,11 @@
 //  - sample direction (W78, optional, D5140): denoiser-core's `SpecularInputs.direction` with each
 //    sample's pdf in .a, for denoisers that weight samples by BRDF / pdf (FFX: `brdfWeights`). The
 //    tracer writes it (core `options.sampleDirection`); the seam passes `signal.direction` as is.
+//  - signal scale (W116, T81, D5840, optional): FFX's constants are in absolute radiance (its temporal
+//    variance floored at 0.5, the prefilter's exp(-0.6 |avg - radiance|), the 8x8 average's
+//    exp(-0.3 luminance)), so a reflection a few units bright is filtered toward its dark
+//    neighbourhood (a 16x brighter strip reflected x1.2 brighter at r 0.05). With `signalScale` s != 1
+//    the seam hands the denoiser s x radiance and divides its output by s into its own target.
 import type { FrameInputs } from '../frame/contract';
 import { RT_SOURCE } from '../trace/shaders';
 
@@ -103,7 +108,20 @@ export interface ReflectionDenoiseSeamOptions {
   roughness?: 'perceptual' | 'alpha';
   /** Also time the guides pass (needs 'timestamp-query'); see `readTimings()`. Default false. */
   timestamps?: boolean;
+  /**
+   * W116 (T81, D5840): the denoiser filters the radiance times this and the seam divides its output
+   * by it. See {@link ReflectionDenoiseSeam.signalScale}. Default {@link DEFAULT_DENOISE_SIGNAL_SCALE}.
+   */
+  signalScale?: number;
 }
+
+/**
+ * W116 (T81, D5840): the seam's default `signalScale`, 1 (the signal as is, no extra passes). Below 1
+ * the FFX denoiser keeps bright reflections (line spread r 0.05, strip x16: denoiser loss 93 % at 1,
+ * 58 % at 0.25, 22 % at 1/16) but also the highlights that flicker (carConcept orbit +8 % at 0.25,
+ * +13 % at 1/16), so the default stays.
+ */
+export const DEFAULT_DENOISE_SIGNAL_SCALE = 1;
 
 /**
  * Maps one frame of the contract onto the denoiser's guides and runs it. Call `dispatch` after the
@@ -123,6 +141,14 @@ export interface ReflectionDenoiseSeam {
    * caller is passed as is.
    */
   dispatch(frame: FrameInputs, signal: SpecularInputs, sources?: DenoiseHitSources | null): GPUTexture;
+  /**
+   * W116 (D5840): the denoiser filters the radiance times this (> 0; 1 = as is) and the seam divides
+   * its output by it. FFX's constants are absolute (a 0.5 floor in its temporal variance, exp(-0.6 x
+   * radiance difference) in its prefilter), so this sets what radiance its tuning treats as bright:
+   * below 1, brighter reflections survive it (and so do the highlights that flicker). 1 runs no extra
+   * pass. Changing it resets the denoiser's history.
+   */
+  signalScale: number;
   resetHistory(): void;
   destroy(): void;
 }
@@ -171,6 +197,19 @@ const HIT_SOURCE_WGSL = /* wgsl */ `
   if (rt == ${RT_SOURCE.onScreenHit}u) { s = ${HIT_SOURCE.screen}.0; }
   if (rt == ${RT_SOURCE.tracedMiss}u) { s = ${HIT_SOURCE.miss}.0; }
   textureStore(oSource, id.xy, vec4f(s, 0.0, 0.0, 0.0));
+}
+`;
+
+// W116 (D5840): the signal scale around the denoiser: out = in x u.scale (s into the denoiser, 1 / s back).
+const SCALE_WGSL = /* wgsl */ `
+struct U { size: vec2u, scale: f32, _pad: f32 };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var tIn: texture_2d<f32>;
+@group(0) @binding(2) var oOut: texture_storage_2d<rgba16float, write>;
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= u.size)) { return; }
+  let c = textureLoad(tIn, id.xy, 0);
+  textureStore(oOut, id.xy, vec4f(c.rgb * u.scale, c.a));
 }
 `;
 
@@ -247,6 +286,54 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
   };
   const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
 
+  // W116 (D5840): the signal-scale passes, made on first use
+  let scale = options.signalScale ?? DEFAULT_DENOISE_SIGNAL_SCALE;
+  if (!(scale > 0 && Number.isFinite(scale))) scale = 1;
+  let scaling: { pipeline: GPUComputePipeline; layout: GPUBindGroupLayout; uniforms: [GPUBuffer, GPUBuffer]; out: [GPUTexture | null, GPUTexture | null] } | null = null;
+  /** `input` x `factor` into the seam's own rgba16float target (`i` 0: into the denoiser, 1: its output back). */
+  const scaled = (enc: GPUCommandEncoder, i: 0 | 1, input: GPUTexture, factor: number): GPUTexture => {
+    if (!scaling) {
+      const l = device.createBindGroupLayout({
+        label: 'denoise seam signal scale',
+        entries: [
+          { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+          { binding: 1, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+          { binding: 2, visibility: C, storageTexture: { access: 'write-only', format: 'rgba16float' } },
+        ],
+      });
+      const buf = () => device.createBuffer({ label: 'denoise seam signal scale', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      scaling = {
+        layout: l,
+        pipeline: device.createComputePipeline({
+          label: 'denoise seam signal scale', layout: device.createPipelineLayout({ bindGroupLayouts: [l] }),
+          compute: { module: device.createShaderModule({ label: 'denoise seam signal scale', code: SCALE_WGSL }), entryPoint: 'main' },
+        }),
+        uniforms: [buf(), buf()], out: [null, null],
+      };
+    }
+    let out = scaling.out[i];
+    if (!out || out.width !== width || out.height !== height) {
+      out?.destroy();
+      out = scaling.out[i] = device.createTexture({ label: i === 0 ? 'denoise seam scaled signal' : 'denoise seam denoised (unscaled)', size: [width, height], format: 'rgba16float', usage });
+    }
+    const ub = new ArrayBuffer(16);
+    new Uint32Array(ub, 0, 2).set([width, height]); new Float32Array(ub, 8, 1)[0] = factor;
+    device.queue.writeBuffer(scaling.uniforms[i], 0, ub);
+    const pass = enc.beginComputePass({ label: 'denoise seam signal scale' });
+    pass.setPipeline(scaling.pipeline);
+    pass.setBindGroup(0, device.createBindGroup({
+      layout: scaling.layout,
+      entries: [
+        { binding: 0, resource: { buffer: scaling.uniforms[i] } },
+        { binding: 1, resource: input.createView() },
+        { binding: 2, resource: out.createView() },
+      ],
+    }));
+    pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
+    pass.end();
+    return out;
+  };
+
   const ensure = (w: number, h: number) => {
     if (w === width && h === height && motion) return;
     for (const t of [motion, roughness, normal]) t?.destroy();
@@ -294,6 +381,7 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
       pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
       pass.end();
       lastSource = sources && !signal.hitSource ? buildHitSource(enc, sources) : null;
+      const radiance = scale !== 1 ? scaled(enc, 0, signal.radiance, scale) : signal.radiance;
       device.queue.submit([enc.finish()]);
       guides = {
         depth: frame.textures.depth,
@@ -302,7 +390,20 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
         roughness: roughness!,
         albedo: frame.textures.albedo,
       };
-      return denoiser.dispatch(lastSource ? { ...signal, hitSource: lastSource } : signal, guides, frame.camera);
+      const inputs = { ...signal, radiance, ...(lastSource ? { hitSource: lastSource } : {}) };
+      const out = denoiser.dispatch(inputs, guides, frame.camera);
+      if (scale === 1) return out;
+      const back = device.createCommandEncoder({ label: 'denoise seam unscale' });
+      const unscaled = scaled(back, 1, out, 1 / scale);
+      device.queue.submit([back.finish()]);
+      return unscaled;
+    },
+    get signalScale() { return scale; },
+    set signalScale(s: number) {
+      const v = s > 0 && Number.isFinite(s) ? s : 1;
+      if (v === scale) return;
+      scale = v;
+      denoiser.resetHistory();
     },
     resetHistory() { denoiser.resetHistory(); },
     destroy() {
@@ -310,6 +411,7 @@ export function createReflectionDenoiseSeam(device: GPUDevice, options: Reflecti
       motion = roughness = normal = null;
       uniforms.destroy();
       if (source) { source.out?.destroy(); source.none.destroy(); source.uniforms.destroy(); source = null; }
+      if (scaling) { for (const t of scaling.out) t?.destroy(); for (const b of scaling.uniforms) b.destroy(); scaling = null; }
       lastSource = null;
     },
   };

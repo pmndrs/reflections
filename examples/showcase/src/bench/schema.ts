@@ -133,7 +133,7 @@ export const SETTINGS: Setting[] = [
     tradeoff: 'What ours draws: the showcase\'s debug views plus depth / normals / roughness. Source: green SSR hit, blue traced hit, orange probe, magenta environment, grey rough (untraced). rtSource: blue traced hit, cyan traced hit coloured from the screen, magenta traced miss, orange over budget. denoiseDelta: red where the denoiser added light, blue where it took light away (x4). Measure reads whatever is shown.',
   }),
   num('exposure', 'scene', 'Exposure', 0.2, 3, 0.05, null, { defaultNote: 'per scene', appliesTo: ALL, api: 'renderer.toneMappingExposure', tradeoff: 'Display exposure, every method alike.' }),
-  sel('tone', 'scene', 'Tone mapping', [['agx', 'AgX'], ['neutral', 'Neutral (Khronos PBR)'], ['aces', 'ACES filmic']], null, {
+  sel('tone', 'scene', 'Tone mapping', [['agx', 'AgX'], ['neutral', 'Neutral (Khronos PBR)'], ['aces', 'ACES filmic'], ['linear', 'Linear (exposure x radiance, clipped at 1: radiance ratios, W116)']], null, {
     pageDefault: 'agx', apply: 'rebuild', appliesTo: ALL, api: 'renderOutput(..., toneMapping)', tradeoff: 'Display transform, every method alike. Measure\'s numbers are in this display space.',
   }),
   sel('size', 'scene', 'Render size', [['960x540', '960 x 540'], ['1280x720', '1280 x 720'], ['1920x1080', '1920 x 1080'], ['1280x1280', '1280 x 1280 (the showcase shots)']], null, {
@@ -145,6 +145,7 @@ export const SETTINGS: Setting[] = [
   num('bgBlur', 'scene', 'Background blur', 0, 1, 0.05, null, { pageDefault: 0, apply: 'rebuild', appliesTo: ALL, tradeoff: 'Backdrop blur (display only; lighting unchanged). The compare / bench show it sharp so every method shows the same backdrop (the PT blurs differently); the showcase uses 0.35.' }),
   num('envLight', 'scene', 'Environment light scale', 0, 3, 0.05, null, { pageDefault: 1, apply: 'rebuild', appliesTo: ALL, tradeoff: 'W58: scales the image-based light (scene.environmentIntensity): three\'s IBL, the probe bake and the path tracer\'s environment. 0 leaves the key light alone (with keyLight: what share of a look is the HDRI).' }),
   sel('background', 'scene', 'Background', [['hdri', 'HDRI'], ['black', 'black (camera rays only)']], null, { pageDefault: 'hdri', apply: 'rebuild', appliesTo: ALL, tradeoff: 'W58: black hides the backdrop the camera sees (backgroundIntensity 0); lighting and reflections keep the environment.' }),
+  num('emissiveScale', 'scene', 'Emissive scale', 0, 64, 0.5, null, { pageDefault: 1, apply: 'rebuild', appliesTo: ALL, tradeoff: 'W116 (T81): scales every emissive material (emissiveIntensity), every method alike: a k-times brighter emitter should reflect k times brighter. Pair with tone linear and exposure / k to read radiance ratios.' }),
   num('keyLight', 'scene', 'Key light scale', 0, 3, 0.05, null, { pageDefault: 1, apply: 'rebuild', appliesTo: ALL, tradeoff: 'Scales every directional / spot / point light (W45: what share of a reference is the key light).' }),
 
   // ---- screen-space ----------------------------------------------------------------------------------------
@@ -384,6 +385,7 @@ export const SETTINGS: Setting[] = [
 
   // ---- hybrid ----------------------------------------------------------------------------------------------
   num('h.depthAware', 'hybrid', 'Depth-aware blend', 0, 1, 0.05, 1, { appliesTo: OURS_SSR, api: 'hybrid.depthAware.value', tradeoff: 'D2400: keeps the probe off hits it lies behind (1); 0 = FFX\'s confidence blend (the wall pattern showed through the reflected sphere, W22).' }),
+  num('h.denoiserScale', 'hybrid', 'Denoiser signal scale', 0.01, 4, 0.01, 1, { appliesTo: OURS_SSR, api: 'hybrid.denoiserSignalScale (core seam signalScale, DEFAULT_DENOISE_SIGNAL_SCALE)', tradeoff: 'W116 (T81, D5840): the denoiser filters the radiance times this and the seam divides its output by it. FFX\'s constants are absolute, so at 1 a reflection a few units bright is filtered toward its dark neighbourhood (line spread r 0.05, strip x16, AA off: 7 % of the PT\'s energy; 46 % at 0.25, 93 % at 1/16). Below 1 the highlights that flicker survive too (carConcept orbit +8 % at 0.25, +13 % at 1/16), so 1 is the default. Two full-screen copies when not 1.' }),
   num('h.amount', 'hybrid', 'SSR / RT amount', 0, 1, 0.05, 1, { appliesTo: OURS_SSR, api: 'composite().amount.value', tradeoff: 'Share of the traced reflection in the composite: 0 = probes only, for an A/B on one instance.' }),
   bool('specOcc', 'hybrid', 'Specular occlusion (GTAO)', null, {
     pageDefault: false, apply: 'rebuild', appliesTo: OURS, api: 'HybridReflections({ ao }) (examples GTAO)',

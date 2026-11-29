@@ -177,6 +177,19 @@ export function applySceneParams(kit: ShowcaseScene, params: URLSearchParams) {
     const s = Number(params.get('keyLight'));
     kit.scene.traverse((o) => { if ((o as THREE.Light).isLight && !(o as THREE.Light & { isAmbientLight?: boolean }).isAmbientLight) (o as THREE.Light).intensity *= s; });
   }
+  // W116 (T81): ?emissiveScale=<k> scales every emissive material's emissiveIntensity, every method alike (the
+  // path tracer converts after this): is a k-times brighter emitter's reflection k times brighter?
+  if (params.has('emissiveScale')) {
+    const k = Number(params.get('emissiveScale'));
+    const done = new Set<THREE.Material>();
+    kit.scene.traverse((o) => {
+      for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? [])) {
+        const e = m as THREE.MeshStandardMaterial;
+        if (done.has(m) || e.emissiveIntensity === undefined) continue;
+        done.add(m); e.emissiveIntensity *= k;
+      }
+    });
+  }
   // W54: ?glass=noShadow|black|hidden isolates the transmissive glass (carConcept's cabin): noShadow lets the key
   // light through (three's shadow map blocks it, the path tracer doesn't); black = opaque black, its own
   // reflection only; hidden = no glass (the cabin as lit without it)

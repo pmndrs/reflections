@@ -20,7 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { float, uniform, uv, vec3, vec4 } from 'three/tsl';
 import {
-  createReflectionDenoiseSeam, createReflectionUpsample, denoiserHitSourceModeOf, denoiserHitSourceOptions, isReflectionsPresetName, mirrorBiasSplit, PassTimer, REFLECTION_PRESET_NAMES, REFLECTION_PRESETS,
+  createReflectionDenoiseSeam, createReflectionUpsample, DEFAULT_DENOISE_SIGNAL_SCALE, denoiserHitSourceModeOf, denoiserHitSourceOptions, isReflectionsPresetName, mirrorBiasSplit, PassTimer, REFLECTION_PRESET_NAMES, REFLECTION_PRESETS,
   type DenoiserHitSourceMode, type FrameInputs, type ReflectionsPresetName, type ReflectionDenoiseSeam, type ReflectionUpsample, type ReflectionUpsampleSettings, type SpecularInputs, type TemporalDenoiser,
 } from '@pmndrs/reflections-core';
 import { getGPUTexture } from '../frame/FrameGBuffer';
@@ -50,6 +50,8 @@ export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptio
    * option when it is attached; false keeps the denoiser's own (FFX's) black handling.
    */
   denoiserKeepHistoryOnBlack?: boolean;
+  /** W116 (T81, D5840): initial `HybridReflections.denoiserSignalScale` (core seam `signalScale`). Default 1. */
+  denoiserSignalScale?: number;
   /**
    * W77: the denoiser part of a named preset (core `REFLECTION_PRESETS`; none of today's presets has
    * one: 'performance' is half resolution only). Applied with {@link HybridReflections.setDenoiserHitSource}
@@ -255,6 +257,20 @@ export class HybridReflections {
     }
   }
 
+  private signalScale: number | undefined;
+  /**
+   * W116 (T81, D5840): the denoise seam's signal scale: the denoiser filters the radiance times this and
+   * the seam divides its output by it (FFX's weights are tuned in absolute radiance). Below 1 bright
+   * reflections survive the denoiser (a neon strip in a polished floor: 7 % of its energy left at 1, 78 %
+   * at 1/16) but so do flickering highlights (carConcept orbit +8 % at 0.25), so the default is 1 (no
+   * extra pass). Setting it resets the denoiser's history.
+   */
+  get denoiserSignalScale(): number { return this.seam?.signalScale ?? this.signalScale ?? DEFAULT_DENOISE_SIGNAL_SCALE; }
+  set denoiserSignalScale(s: number) {
+    this.signalScale = s;
+    if (this.seam) this.seam.signalScale = s;
+  }
+
   /** The attached denoiser (null: none). */
   get denoiser(): TemporalDenoiser<SpecularInputs> | null { return this.seam?.denoiser ?? null; }
   /** The seam (guides of the last frame, for debug). */
@@ -265,6 +281,7 @@ export class HybridReflections {
     this.seam?.destroy();
     this.seam = denoiser ? createReflectionDenoiseSeam(this.ssr.device, {
       denoiser, motion: this.options.denoiserMotion, roughness: this.options.denoiserRoughness,
+      signalScale: this.signalScale ?? this.options.denoiserSignalScale,
     }) : null;
     // W77: the denoiser's own hit-source options (FFX's public `options`) are the app's base; options the
     // app built it with win over a preset's

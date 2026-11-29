@@ -1,0 +1,2 @@
+result {"1":{"frameMs":3.5,"denoiserGpuMs":null,"n":300},"0.0625":{"frameMs":3.700000047683716,"denoiserGpuMs":null,"n":300}}
+result {"1":{"frameMs":3.5,"denoiserGpuMs":null,"n":1280},"0.0625":{"frameMs":3.600000023841858,"denoiserGpuMs":null,"n":640},"0.25":{"frameMs":3.600000023841858,"denoiserGpuMs":null,"n":640}}

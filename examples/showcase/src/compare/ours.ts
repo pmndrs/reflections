@@ -18,7 +18,7 @@ import {
   HybridReflections, ReflectionProbe, ReflectionProbes, ScreenSpaceReflectionsPass, bvhTraceSceneFromObjects,
   createRaytracerTraceProviderFromObjects, installCubeArraySupport, reflectionProbes,
 } from '@pmndrs/reflections/three';
-import { resolveScreenSpaceSettings } from '@pmndrs/reflections/core';
+import { DEFAULT_DENOISE_SIGNAL_SCALE, resolveScreenSpaceSettings } from '@pmndrs/reflections/core';
 import { FfxReflectionDenoiser } from 'denoiser/ffx';
 import { ScreenSpaceAO } from '../../../shared/ao';
 import { LINEAR_VIEWS, VIEW_IDS, buildDebugViews, type View } from '../debugViews';
@@ -37,7 +37,8 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 const GLOSSY = 0.447;
-export const TONES = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping } as const;
+// W116 (T81): 'linear' = exposure x radiance clipped at 1 (no curve), for radiance ratios read off the 8-bit display
+export const TONES = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping, linear: THREE.LinearToneMapping } as const;
 export type ToneName = keyof typeof TONES;
 export const toneOf = (params: URLSearchParams) => TONES[(params.get('tone') as ToneName) ?? 'agx'] ?? THREE.AgXToneMapping;
 
@@ -266,6 +267,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   hybrid.rebuild();
   let amount = id === 'probes' ? 0 : Number(params.get('h.amount') ?? 1);
   if (params.has('h.depthAware')) hybrid.depthAware.value = Number(params.get('h.depthAware'));
+  // W116 (T81, D5840): the denoise seam's signal scale (live)
+  if (params.has('h.denoiserScale')) hybrid.denoiserSignalScale = Number(params.get('h.denoiserScale'));
   const c = hybrid.composite();
   c.amount.value = amount;
   const tone = toneOf(params);
@@ -403,6 +406,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     variance: (v) => { params.set('variance', v ?? '0'); resetAll(); },
     brdfMin: (v) => { brdfMin = v === null ? undefined : Number(v); resetAll(); },
     'h.depthAware': (v) => { hybrid.depthAware.value = v === null ? 1 : Number(v); },
+    'h.denoiserScale': (v) => { hybrid.denoiserSignalScale = v === null ? DEFAULT_DENOISE_SIGNAL_SCALE : Number(v); },
     'h.amount': (v) => { if (id === 'probes') return; amount = v === null ? 1 : Number(v); c.amount.value = h.amount.value = amount; },
     aa: (v) => {
       aaMode = (v ?? (ctx.defaults?.aa as AAMode) ?? 'off') as AAMode;
@@ -443,7 +447,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   }
   /** Keys read only at creation (a Rebuild applies them). */
   const REBUILD = new Set(['bvhBuilder', 'rtShade', 'rtShadingNormals', 'rtAlpha', 'rtAlphaCone', 'rtCone', 'rtRoughMetal', 'rtDataMax', 'rtEmissiveMap', 'specAAHits', 'h.denoiserMotion', 'h.denoiserRoughness', 'probes', 'probeRes', 'bounces', 'probeStorage',
-    'probeLayout', 'probeBlend', 'carProbes', 'carProbeRes', 'carProbeOrient', 'carProbeCapture', 'specOcc', 'seam', 'pr.distanceRoughness', 'pr.roughnessLerp', 'pr.lodMapping', 'pr.boxProjection', 'upscale', 'tone', 'keyLight', 'paintRoughness', 'geometryRoughness', 'specularAA', 'specularAAVariance', 'specularAATrace', 'bgBlur', 'bgIntensity', 'envLight', 'background', 'timestamps', 'shim',
+    'probeLayout', 'probeBlend', 'carProbes', 'carProbeRes', 'carProbeOrient', 'carProbeCapture', 'specOcc', 'seam', 'pr.distanceRoughness', 'pr.roughnessLerp', 'pr.lodMapping', 'pr.boxProjection', 'upscale', 'tone', 'keyLight', 'emissiveScale', 'paintRoughness', 'geometryRoughness', 'specularAA', 'specularAAVariance', 'specularAATrace', 'bgBlur', 'bgIntensity', 'envLight', 'background', 'timestamps', 'shim',
     's.reflectionResolution', 'preset']);
 
   return {

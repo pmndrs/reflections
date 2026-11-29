@@ -1,0 +1,4 @@
+{"scale":1,"regions":{"whole":{"px":518400,"raw":0.0618,"denoised":0.0041,"loss":0.9336},"reflection":{"px":310080,"raw":0.1033,"denoised":0.0069,"loss":0.9336}}}
+{"scale":0.25,"regions":{"whole":{"px":518400,"raw":0.0619,"denoised":0.0257,"loss":0.5849},"reflection":{"px":310080,"raw":0.1035,"denoised":0.043,"loss":0.5849}}}
+{"scale":0.0625,"regions":{"whole":{"px":518400,"raw":0.0619,"denoised":0.048,"loss":0.2248},"reflection":{"px":310080,"raw":0.1035,"denoised":0.0803,"loss":0.2248}}}
+{"scale":1,"regions":{"whole":{"px":518400,"raw":0.0619,"denoised":0.0044,"loss":0.9295},"reflection":{"px":310080,"raw":0.1035,"denoised":0.0073,"loss":0.9295}}}
