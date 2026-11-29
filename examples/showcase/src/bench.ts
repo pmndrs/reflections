@@ -1095,6 +1095,8 @@ async function main() {
       resetAll, applyQuery, copyAsCode, settingsQuery,
       addRegion, regions: () => allRegions().map((r) => ({ ...r })), regionPixels: (name: string) => { const r = allRegions().find((x) => x.name === name); return r ? regionPixels(r, W, H, null).length : 0; },
       measure, get lastMeasure() { return lastMeasure; },
+      /** W114: the last Measure's images (PT `ref` RGBA, each method's frame mean `means`), for profile scripts. */
+      lastImages: () => (lastImages ? { ...lastImages, width: W, height: H } : null),
       metrics: benchMetrics, // X0 (W70): ../../shared/metrics/README.md
       get lastDiff() { return lastDiff; },
       timings: () => Object.fromEntries(sides.map((id) => [id, Object.fromEntries(live.get(id)?.timings?.() ?? [])])),

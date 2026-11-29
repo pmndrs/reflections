@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+// W114 scratch (not committed): does the 'average' pyramid keep a thin row's energy at every level?
+import { downsamplerFor } from '../packages/core/src/downsample.ts';
+const adapter = await navigator.gpu.requestAdapter();
+const { Downsampler } = await import('@pmndrs/downsampler/webgpu');
+const device = await adapter.requestDevice({ requiredLimits: Downsampler.requiredLimits(adapter) });
+const W = 960, H = 540, L = 8;
+const src = device.createTexture({ size: [W, H], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+// half floats: 1.0 = 0x3c00; rows 161..163 = 1, rest 0
+const data = new Uint16Array(W * H * 4);
+const q = new URLSearchParams(location.search), y0 = Number(q.get('y0') ?? 161), y1 = Number(q.get('y1') ?? 164), x0 = Number(q.get('x0') ?? 0), x1 = Number(q.get('x1') ?? W);
+for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (let c = 0; c < 4; c++) data[(y * W + x) * 4 + c] = 0x3c00;
+device.queue.writeTexture({ texture: src }, data, { bytesPerRow: W * 8 }, [W, H]);
+const pyr = device.createTexture({ size: [W, H], format: 'rgba16float', mipLevelCount: L, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC });
+const cmd = device.createCommandEncoder();
+const p = cmd.beginComputePass();
+downsamplerFor(device).encodePass(p, pyr, { source: { texture: src }, reduction: 'average', ...(q.get('odd') ? { oddSizes: q.get('odd') } : {}) });
+p.end();
+const out = [];
+const bufs = [];
+for (let m = 0; m < L; m++) {
+  const w = Math.max(1, W >> m), h = Math.max(1, H >> m), bpr = Math.ceil(w * 8 / 256) * 256;
+  const b = device.createBuffer({ size: bpr * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  cmd.copyTextureToBuffer({ texture: pyr, mipLevel: m }, { buffer: b, bytesPerRow: bpr }, [w, h]);
+  bufs.push({ b, w, h, bpr });
+}
+device.queue.submit([cmd.finish()]);
+const f16 = (u) => { const s = u >> 15, e = (u >> 10) & 31, f = u & 1023; return (s ? -1 : 1) * (e === 0 ? f / 1024 * 2 ** -14 : 2 ** (e - 15) * (1 + f / 1024)); };
+for (const [m, { b, w, h, bpr }] of bufs.entries()) {
+  await b.mapAsync(GPUMapMode.READ);
+  const a = new Uint16Array(b.getMappedRange());
+  let sum = 0; const rows = [];
+  for (let y = 0; y < h; y++) { let r = 0; for (let x = 0; x < w; x++) r += f16(a[(y * bpr) / 2 + x * 4]); sum += r; if (r > 0) rows.push([y, +(r / w).toFixed(4)]); }
+  out.push({ m, w, h, meanTimesArea: +(sum * 4 ** m / ((y1 - y0) * (x1 - x0))).toFixed(4), rows: rows.slice(0, 6) });
+}
+window.__p = { ready: true, out };
+</script>
