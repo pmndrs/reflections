@@ -15,7 +15,7 @@
 import * as THREE from 'three/webgpu';
 import { float, renderOutput, uniform, vec3, vec4 } from 'three/tsl';
 import {
-  HybridReflections, ReflectionProbe, ReflectionProbes, ScreenSpaceReflectionsPass, bvhTraceSceneFromObjects,
+  DEFAULT_CLEARCOAT_REFLECTION, HybridReflections, ReflectionProbe, ReflectionProbes, ScreenSpaceReflectionsPass, bvhTraceSceneFromObjects,
   createRaytracerTraceProviderFromObjects, installCubeArraySupport, reflectionProbes,
 } from '@pmndrs/reflections/three';
 import { DEFAULT_DENOISE_SIGNAL_SCALE, resolveScreenSpaceSettings } from '@pmndrs/reflections/core';
@@ -282,6 +282,9 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   if (params.has('h.denoiserScale')) hybrid.denoiserSignalScale = Number(params.get('h.denoiserScale'));
   // W118 (T32, D5880): specular occlusion fades toward 1 below this roughness on untraced pixels (live; specOcc only)
   if (params.has('h.specOccFade')) hybrid.specularOcclusionFade.value = Number(params.get('h.specOccFade'));
+  // W132 (T31, D6160): the clear coat's environment term (live)
+  const coatMode = (v: string | null) => (v === null ? DEFAULT_CLEARCOAT_REFLECTION : Math.max(0, ['three', 'delta', 'base'].indexOf(v)));
+  if (params.has('h.clearcoat')) hybrid.clearcoatReflection.value = coatMode(params.get('h.clearcoat'));
   const c = hybrid.composite();
   c.amount.value = amount;
   const tone = toneOf(params);
@@ -426,6 +429,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     'h.hitMaterialScale': (v) => { hybrid.hitMaterialScale.value = v === null ? 0 : Number(v); },
     'h.denoiserScale': (v) => { hybrid.denoiserSignalScale = v === null ? DEFAULT_DENOISE_SIGNAL_SCALE : Number(v); },
     'h.specOccFade': (v) => { hybrid.specularOcclusionFade.value = v === null ? 0 : Number(v); resetAll(); },
+    'h.clearcoat': (v) => { hybrid.clearcoatReflection.value = coatMode(v); resetAll(); },
     'h.amount': (v) => { if (id === 'probes') return; amount = v === null ? 1 : Number(v); c.amount.value = h.amount.value = amount; },
     aa: (v) => {
       aaMode = (v ?? (ctx.defaults?.aa as AAMode) ?? 'off') as AAMode;

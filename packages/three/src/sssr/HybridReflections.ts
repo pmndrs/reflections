@@ -30,7 +30,9 @@ import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale' | 'missEnvironmentRoughness'> {
+export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale' | 'missEnvironmentRoughness' | 'clearcoatReflection'> {
+  /** W132 (T31, D6160): initial `HybridReflections.clearcoatReflection.value` (0 three's coat term, 1 'delta', 2 'base'). Default {@link DEFAULT_CLEARCOAT_REFLECTION}. */
+  clearcoatReflection?: number;
   /** W118 (T32, D5880): initial `HybridReflections.specularOcclusionFade.value`. Default 0 (off). */
   specularOcclusionFade?: number;
   /** W122 (T25, D5961): initial `HybridReflections.missEnvironmentRoughness.value`. Default 0 (off). */
@@ -65,6 +67,9 @@ export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptio
    */
   preset?: ReflectionsPresetName;
 }
+
+/** W132 (T31, D6160): the default `HybridReflections.clearcoatReflection` (0 = three's coat term, 1 'delta', 2 'base'). */
+export const DEFAULT_CLEARCOAT_REFLECTION = 0;
 
 /** A three StorageTexture for the upsample's full-res outputs (W75). */
 const storage = (name: string, w: number, h: number, type: THREE.TextureDataType, format: THREE.AnyPixelFormat) => {
@@ -122,6 +127,13 @@ export class HybridReflections {
    * scales its environment term (at most 1); 0 (default) keeps hits at the full Fresnel weight. Live.
    */
   readonly hitMaterialScale = uniform(0);
+  /**
+   * W132 (T31, D6160; the composite's `clearcoatReflection`), shared by every composite: what a clear coat's own
+   * environment term (three's, left in `lit` by the base swap) becomes: 0 = three's (probes / environment along the
+   * coat normal), 1 = 'delta' (that plus the base layer's correction: its hits and occlusion), 2 = 'base' (the base
+   * layer's composited radiance). Needs the G-buffer's `clearcoat` target. Live.
+   */
+  readonly clearcoatReflection = uniform(DEFAULT_CLEARCOAT_REFLECTION);
   /** The tracer's perceptual roughness threshold, for the source view. */
   readonly roughnessThreshold = uniform(0.447);
   /** Denoise when a denoiser is attached. Default true. */
@@ -243,6 +255,7 @@ export class HybridReflections {
     this.denoiserSampleDirection = options.denoiserSampleDirection ?? false;
     this.specularOcclusionFade.value = options.specularOcclusionFade ?? 0;
     this.missEnvironmentRoughness.value = options.missEnvironmentRoughness ?? 0;
+    this.clearcoatReflection.value = options.clearcoatReflection ?? DEFAULT_CLEARCOAT_REFLECTION;
     this.keepBlack = options.denoiserKeepHistoryOnBlack ?? true;
     this.keepBlackExplicit = options.denoiserKeepHistoryOnBlack !== undefined;
     this.setDenoiser(options.denoiser ?? null);
@@ -371,13 +384,13 @@ export class HybridReflections {
   }
 
   private compositeAt(opts: { uv?: N; signalOnly?: boolean; upsampled?: ScreenSpaceCompositeOptions['upsampled'] }): ScreenSpaceComposite {
-    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, missEnvironmentRoughness: _me, ...rest } = this.options;
+    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, missEnvironmentRoughness: _me, clearcoatReflection: _cr, ...rest } = this.options;
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
       // W128 (T44, D1401): denoised (denoiseActive 1: the signal pass ran this frame), `final` reads its probe term
       denoisedProbeSpecular: opts.signalOnly || opts.upsampled ? null : this.signalTarget.textures[1],
-      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale, missEnvironmentRoughness: this.missEnvironmentRoughness,
+      specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale, missEnvironmentRoughness: this.missEnvironmentRoughness, clearcoatReflection: this.clearcoatReflection,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });
   }

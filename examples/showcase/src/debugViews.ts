@@ -10,6 +10,9 @@ export const VIEWS = {
   final: 'Final (hybrid)',
   split: 'Raw | denoised',
   off: 'Reflections off',
+  offCoat: 'Reflections off, clear coat too (W132)',
+  coat: "three's clear coat env term (W132)",
+  coatDelta: 'Clear coat swap |change| (x4, W132)',
   ibl: 'Probes / environment only',
   reflections: 'Reflection term only',
   source: 'Source per pixel',
@@ -34,7 +37,7 @@ export const VIEWS = {
 export type View = keyof typeof VIEWS;
 export const VIEW_IDS = Object.keys(VIEWS) as View[];
 /** Views that are a tone-mapped image: the upscaler takes them linear and tone-maps after itself. */
-export const LINEAR_VIEWS: View[] = ['final', 'split', 'off', 'ibl', 'reflections'];
+export const LINEAR_VIEWS: View[] = ['final', 'split', 'off', 'offCoat', 'ibl', 'reflections'];
 
 export const VIEW_LEGENDS: Partial<Record<View, [string, string][]>> = {
   source: [['#26d940', 'screen-space hit'], ['#3373ff', 'ray-traced hit'], ['#ff8c1a', 'probe'], ['#d933d9', 'environment'], ['#595959', 'rough: probe / environment only']],
@@ -72,6 +75,14 @@ export function buildDebugViews({ c, ssr, tone, T, roughnessThreshold, probesOn,
     final: T(c.final.rgb),
     split: at.x.sub(0.5).abs().lessThan(0.0008).select(vec3(1), at.x.lessThan(0.5).select(T(raw), T(c.final.rgb))),
     off: T(off),
+    // W132 (T31): both of three's environment terms out: the base layer's and the clear coat's own
+    offCoat: T(c.geometry.select(c.lit.sub(c.weight.mul(c.probeSpecular)).sub(c.coatWeight.mul(c.coatProbe)).max(0), c.lit)),
+    coat: onGeo(tone(c.coatWeight.mul(c.coatProbe))),
+    coatDelta: (() => {
+      const lum = (x: N): N => x.dot(vec3(0.2126, 0.7152, 0.0722));
+      const d: N = lum(c.coatDelta), m: N = abs(d).mul(4);
+      return onGeo(d.greaterThan(0).select(vec3(1, 0.25, 0.1), vec3(0.15, 0.45, 1)).mul(m.div(m.add(0.25))));
+    })(),
     ibl: T(c.lit),
     reflections: T(c.specular.mul(c.weight).mul(c.amount)),
     // SSR green, traced blue, probe orange, environment magenta, rough (probe/env, untraced) grey

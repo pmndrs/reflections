@@ -24,7 +24,7 @@ export function warmDownsampler(device: GPUDevice, texture: GPUTexture, source: 
   return downsamplerFor(device).warmup(texture, { source: { texture: source }, reduction: 'average', oddSizes });
 }
 
-/** Color-attachment bytes per sample the reflections G-buffer can use (three's base 28 + lit 8 + specular 10 + clear coat 4 = 50, rounded up to the next common limit). */
+/** Color-attachment bytes per sample the reflections G-buffer can use (three's base 28 + lit 8 + specular 10 + clear coat 10 = 56 (W132), rounded up to the next common limit). */
 export const REFLECTIONS_COLOR_BYTES_PER_SAMPLE = 64;
 
 /** Sampled textures per shader stage {@link reflectionsRequiredLimits} asks for, when the adapter has them (D4900). */
@@ -44,7 +44,7 @@ export const REFLECTIONS_STORAGE_BUFFERS_PER_STAGE = 10;
  * - six storage textures per stage, so mip chains run six levels per dispatch (default 4 still
  *   works, with more dispatches);
  * - up to 64 color-attachment bytes per sample (WebGPU's default is 32), so a G-buffer can add the
- *   lit image, three's exact specular weights (46 B, D603) and the clear coat target (50 B, D3541). On an adapter that can't, the
+ *   lit image, three's exact specular weights (46 B, D603) and the clear coat target (56 B, D3541 / D6160). On an adapter that can't, the
  *   G-buffer's `'auto'` targets stay off and the composite falls back to its estimate (D4600);
  * - up to 32 sampled textures per stage (WebGPU's default is 16), so probe sets of several sizes
  *   (one atlas binding per size, D4700) leave room for the material's own maps and the passes'
