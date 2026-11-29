@@ -37,7 +37,8 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 const GLOSSY = 0.447;
-export const TONES = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping } as const;
+// W116 (T81): 'linear' = exposure x radiance clipped at 1 (no curve), for radiance ratios read off the 8-bit display
+export const TONES = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping, linear: THREE.LinearToneMapping } as const;
 export type ToneName = keyof typeof TONES;
 export const toneOf = (params: URLSearchParams) => TONES[(params.get('tone') as ToneName) ?? 'agx'] ?? THREE.AgXToneMapping;
 
@@ -443,7 +444,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   }
   /** Keys read only at creation (a Rebuild applies them). */
   const REBUILD = new Set(['bvhBuilder', 'rtShade', 'rtShadingNormals', 'rtAlpha', 'rtAlphaCone', 'rtCone', 'rtRoughMetal', 'rtDataMax', 'rtEmissiveMap', 'specAAHits', 'h.denoiserMotion', 'h.denoiserRoughness', 'probes', 'probeRes', 'bounces', 'probeStorage',
-    'probeLayout', 'probeBlend', 'carProbes', 'carProbeRes', 'carProbeOrient', 'carProbeCapture', 'specOcc', 'seam', 'pr.distanceRoughness', 'pr.roughnessLerp', 'pr.lodMapping', 'pr.boxProjection', 'upscale', 'tone', 'keyLight', 'paintRoughness', 'geometryRoughness', 'specularAA', 'specularAAVariance', 'specularAATrace', 'bgBlur', 'bgIntensity', 'envLight', 'background', 'timestamps', 'shim',
+    'probeLayout', 'probeBlend', 'carProbes', 'carProbeRes', 'carProbeOrient', 'carProbeCapture', 'specOcc', 'seam', 'pr.distanceRoughness', 'pr.roughnessLerp', 'pr.lodMapping', 'pr.boxProjection', 'upscale', 'tone', 'keyLight', 'emissiveScale', 'paintRoughness', 'geometryRoughness', 'specularAA', 'specularAAVariance', 'specularAATrace', 'bgBlur', 'bgIntensity', 'envLight', 'background', 'timestamps', 'shim',
     's.reflectionResolution', 'preset']);
 
   return {
