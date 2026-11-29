@@ -9,7 +9,7 @@
 //   rt.dispatch(cmd, { tracer: ssr, inputs });     // same encoder, after the tracer
 //
 // Bind groups: 0 the pass, 1 the radiance fallback (misses), 2 the provider, 3 the hit shading.
-import { constantRadianceFallback, DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, mirrorBiasSplit, type HitSourceReprojection, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
+import { checkOutputTarget, constantRadianceFallback, DEFAULT_HIT_SOURCE_REPROJECTION, HIT_SOURCE_HISTORY_FORMAT, mirrorBiasSplit, type HitSourceReprojection, type RadianceFallback, type ScreenSpaceReflections, type ScreenSpaceReflectionsInputs } from '../sssr/sssr';
 import { dedupeWgslChunks } from '../probes/layouts';
 import { mat4Invert, mat4Mul } from '../sssr/math';
 import { PassTimer } from '../sssr/timer';
@@ -31,6 +31,13 @@ export interface TracedReflectionsOptions {
   hitShading?: HitShading;
   /** Per-pass GPU timestamps (needs 'timestamp-query'). Default false. */
   timestamps?: boolean;
+  /**
+   * W128 (T46, D606): write the per-pixel `source` into this texture instead of allocating one (an engine's own, so the
+   * adapter samples it without a copy): `width` x `height`, r32float, one mip, with STORAGE_BINDING | TEXTURE_BINDING |
+   * RENDER_ATTACHMENT (each dispatch clears it with a render pass) | COPY_SRC (`hitLobeFilterMixed` copies last frame's)
+   * usage. It stays the caller's: `destroy()` leaves it.
+   */
+  source?: GPUTexture;
 }
 
 export interface TracedReflectionsSettings {
@@ -306,7 +313,10 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
 
   checkTraceStageLimits(device, provider, fallback, shading);
 
-  const source = device.createTexture({
+  // W128 (T46, D606): a caller-allocated source is checked and used as it is (and not destroyed with the pass)
+  if (options.source) checkOutputTarget('rt', 'source', options.source, W, H, 'r32float', GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC);
+  const ownSource = !options.source;
+  const source = options.source ?? device.createTexture({
     label: 'rt source', size: [W, H], format: 'r32float',
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
   });
@@ -651,7 +661,8 @@ export function createTracedReflections(device: GPUDevice, options: TracedReflec
       return timer.timings;
     },
     destroy() {
-      source.destroy(); state.destroy(); params.destroy(); fillScratch?.destroy(); for (const x of statsSlots) x.buffer.destroy(); noHistory.destroy(); noSource.destroy(); sourceHistory?.destroy(); prevSource?.destroy();
+      if (ownSource) source.destroy();
+      state.destroy(); params.destroy(); fillScratch?.destroy(); for (const x of statsSlots) x.buffer.destroy(); noHistory.destroy(); noSource.destroy(); sourceHistory?.destroy(); prevSource?.destroy();
       timer?.destroy();
     },
   };

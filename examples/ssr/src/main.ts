@@ -49,12 +49,14 @@ import {
 } from '../../shared';
 import { HEAT_LEGEND, ProbeVolumesOverlay, gbufferWorldPosition, heatColor, probeColor, probeWeights } from '../../shared/probeDebug';
 import { SHOWCASE } from '../../showcase/src/scenes';
+import { SHOWCASE_TONE_MAPPING, applyShowcaseMaterials, showcaseHitMaterial } from '../../showcase/src/view';
 import { brdfFromQuery, createReflectionDenoiser, denoiserAvailable, denoiserSource, hitSourceDenoiserOptions, hitSourceFromQuery, syncDenoiserBrdf, type DenoiserBrdf } from '../../shared/denoiser';
 import { AA_MODES, DisplayAA, aaFromQuery, reflectionReactive, renderSize, type AAMode } from '../../shared/antialias';
 import { ScreenSpaceAO } from '../../shared/ao';
 import { canvasReader, createMetrics } from '../../shared/metrics/run';
 import { gbufferGlossyMask, hybridReaders } from '../../shared/metrics/three';
 import { ssrSettingsFromQuery } from '../../shared/ssrQuery';
+import { adapterCopyTimes, stageTimes } from '../../shared/stageTimes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -231,7 +233,8 @@ async function main() {
   // cube arrays on stock r187 (W20 shim, self-tested; patches nothing and probes keep the 2D array if it fails). ?shim=0 opts out.
   if (q.get('shim') !== '0') await installCubeArraySupport(renderer);
   const ssr = new ScreenSpaceReflectionsPass(renderer, {
-    gbufferOptions: { width: W, height: H }, missList: true, timestamps: q.has('timing') || layoutMode,
+    // W128 (T46): `?coat=0` drops the G-buffer's clear coat target (the 8th attachment, D3541) to time it
+    gbufferOptions: { width: W, height: H, ...(q.get('coat') === '0' ? { clearcoat: false } : {}) }, missList: true, timestamps: q.has('timing') || layoutMode,
     subgroups: q.get('variant') !== 'workgroup',
     // W75 (X5, D5080): ?res=half traces, denoises at half res and upsamples
     ...(q.get('res') === 'half' || q.get('res') === 'mixed' ? { settings: { reflectionResolution: 'half' as const } } : {}),
@@ -338,7 +341,9 @@ async function main() {
   let shownView: View = 'final';
   let probeViewsBuilt = false;
   const uGrid = uniform(0);
-  const tone = (c: N) => (renderOutput(c, THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace) as N).rgb;
+  // W128 (T56, D4803): ACES, or the showcase's tone mapping on its Sponza (load() sets it)
+  let toneMapping: THREE.ToneMapping = THREE.ACESFilmicToneMapping;
+  const tone = (c: N) => (renderOutput(c, toneMapping, THREE.SRGBColorSpace) as N).rgb;
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
   let composite: ReturnType<HybridReflections['composite']> | null = null;
@@ -482,7 +487,7 @@ async function main() {
   };
   async function buildProvider(meshes: THREE.Mesh[]) {
     const t0 = performance.now();
-    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures });
+    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { builder: bvhBuilder, shadingNormals, rayMasks: bvhRayMasks || undefined, castShadow: rtCastShadow, packing: rtPacking, textures: rtTextures, ...((kit as N)?.view === 'showcase' ? { material: showcaseHitMaterial } : {}) });
     const i = built.provider.info;
     return { provider: built.provider as ExampleProvider, pmndrs: built, refit: built.refit, info: { kind: '@pmndrs/raytracer' as const, meshes: meshes.length, triangles: i.triangles, buildMs: performance.now() - t0, builder: i.builder, fallbackReason: i.fallbackReason, packing: i.packing } };
   }
@@ -602,7 +607,7 @@ async function main() {
   /** The showcase's Sponza (polished floor, seven probes) as a kit scene. */
   async function showcaseSponza(opts: { aspect?: number } = {}): Promise<KitScene> {
     const s = await SHOWCASE.find((e) => e.id === 'sponza')!.build(opts.aspect ?? 16 / 9);
-    return { id: 'showcaseSponza', title: 'Sponza (the showcase\'s: polished floor, 7 probes)', scene: s.scene, camera: s.camera, target: new THREE.Vector3(...s.views.courtyard.target), views: s.views, probes: s.probes, exposure: s.exposure } as KitScene;
+    return { id: 'showcaseSponza', title: 'Sponza (the showcase\'s: polished floor, 7 probes)', scene: s.scene, camera: s.camera, target: new THREE.Vector3(...s.views.courtyard.target), views: s.views, probes: s.probes, exposure: s.exposure, view: 'showcase' } as KitScene;
   }
 
   async function load(id: string) {
@@ -614,6 +619,12 @@ async function main() {
     if (overlay) { overlay.removeFromParent(); overlay.dispose(); overlay = null; }
     status.textContent = `loading ${id}...`;
     kit = await factory({ aspect: W / H });
+    // W128 (T56, D4803): the showcase's Sponza as the showcase shows it (../../showcase/src/view.ts): its tone mapping and
+    // roughness from normal variance (W46, D3570; `?specAA=0` off) on the lit materials, before the bake, and at traced hits
+    const showcaseView = (kit as N).view === 'showcase';
+    if (showcaseView) applyShowcaseMaterials(kit.scene, q.get('specAA') === '0' ? 0 : undefined);
+    const tm = showcaseView ? SHOWCASE_TONE_MAPPING : THREE.ACESFilmicToneMapping;
+    if (tm !== toneMapping) { toneMapping = tm; aa.setTone(tone); }
     // W105: ?specularAA=variance (&specularAAVariance=<sigma^2>): the package's variance-form geometric specular AA
     if (q.get('specularAA') === 'variance') applySpecularAA(kit.scene, { mode: 'variance', variance: Number(q.get('specularAAVariance') ?? SPECULAR_AA_VARIANCE), traceRoughness: q.get('specularAATrace') === 'material' ? 'material' : 'filtered' });
     controls.object = kit.camera;
@@ -1114,6 +1125,41 @@ async function main() {
         } finally { timingBusy = false; }
         v.sort((a, b) => a - b);
         return { frames: v.length, ms: v[v.length >> 1], p10: v[Math.floor(v.length * 0.1)], p90: v[Math.floor(v.length * 0.9)] };
+      },
+      /**
+       * W128 (T46): GPU ms per stage of a frame (`?gpuTime&timing`), loop stopped, median of `n` frames (../../shared/stageTimes.ts):
+       * 'gbuffer' (three: shadow maps + the G-buffer), 'trace: <pass>' (core's passes, the adapter's output copies),
+       * 'signal' (three: the hybrid's signal pass), 'signal: denoise <pass>', 'composite' (three: the composite + display),
+       * 'composite: aa <pass>'. The same steps as `frame()`.
+       */
+      /** W128 (T46): the adapter's former per-frame copies timed alone (../../shared/stageTimes.ts `adapterCopyTimes`), after one frame. */
+      async copyTimes(n = 30) { stopLoop(); frame(); await idle(); return adapterCopyTimes(renderer, ssr, hybrid, n); },
+      async stageTimes(n = 30) {
+        stopLoop();
+        if (!kit) return null;
+        timingBusy = true;
+        try {
+          return await stageTimes(renderer, device, [
+            { name: 'gbuffer', run: () => {
+              if (manual || !looping) nextNodeFrame();
+              kit!.camera.aspect = W / H; kit!.camera.updateProjectionMatrix(); kit!.camera.updateMatrixWorld();
+              if (provider && kit!.update) { kit!.scene.updateMatrixWorld(); refitProvider(); }
+              syncBrdf();
+              ssr.render(kit!.scene, kit!.camera, aa.begin(kit!.camera));
+              aa.end(kit!.camera);
+            }, timings: () => ssr.readTimings() },
+            { name: 'signal', run: () => { syncDenoiserGate(); hybrid.update(); updateMask(); },
+              timings: async () => new Map([...(hybrid.denoise ? [...((denoiser as N)?.gpuTimings ?? [])].map(([k, v]): [string, number] => ['denoise ' + k, v]) : [])]) },
+            { name: 'composite', run: () => {
+              const prev = renderer.getRenderTarget();
+              renderer.setRenderTarget(aa.target);
+              pipeline.render();
+              renderer.setRenderTarget(prev);
+              aa.resolve(kit!.camera);
+              if (hitMode === 'final') { renderer.setRenderTarget(historyRT); historyQuad.render(renderer); renderer.setRenderTarget(prev); }
+            }, timings: () => new Map([...aa.timings].map(([k, v]) => ['aa ' + k, v])) },
+          ], n);
+        } finally { timingBusy = false; }
       },
       async step(n = 1) { for (let i = 0; i < n; i++) frame(); await idle(); },
       async shot() { frame(); const url = canvas.toDataURL('image/png'); await idle(); return url; },

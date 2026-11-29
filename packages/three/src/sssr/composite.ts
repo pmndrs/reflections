@@ -99,6 +99,15 @@ export interface ScreenSpaceCompositeOptions {
   /** Float node or uniform: 1 = composite `denoised`, 0 = the raw signal. Default a uniform(0) (returned as `denoise`). */
   denoise?: N;
   /**
+   * W128 (T44, D1401): `probeSpecular` (rgb) as the pass that rendered the raw signal wrote it this frame, a render-size
+   * texture (`HybridReflections` passes its signal pass's second target). With `denoised`, where `denoise` is 1, `final`
+   * is `lit + weight x (denoised - this)`: no probe lookup, proxy share or raw signal in the composite, so the frame looks
+   * the probes up once (in the signal pass) instead of twice. Below 1 `final` is computed as without it. Only pass a
+   * texture written this frame wherever `denoise` is 1 (`HybridReflections`' is rgba32float: half precision moved up to
+   * 5 / 255 on carConcept).
+   */
+  denoisedProbeSpecular?: THREE.Texture | null;
+  /**
    * Depth-aware blend (W22, DIVERGES D2400), a float node or uniform in [0, 1]: 1 (default) keeps the
    * probe / environment term off a screen-space or traced hit wherever the probe's box-projected
    * surface lies behind the hit (the probe can't be what the ray sees there), so only the screen-edge
@@ -401,7 +410,15 @@ export function screenSpaceComposite(ssr: ScreenSpaceReflectionsPass, options: S
   const denoised: N = options.denoised ? texture(options.denoised, at).rgb : signal;
   const specular: N = options.denoised ? mix(signal, denoised, float(denoise).clamp(0, 1)).toVar() : signal;
   const delta: N = weight.mul(specular.sub(probeSpecular)).mul(amount);
-  const final: N = vec4(geometry.select(lit.add(delta).max(0), lit), 1);
+  let final: N = vec4(geometry.select(lit.add(delta).max(0), lit), 1);
+  if (options.denoised && options.denoisedProbeSpecular) {
+    // W128 (T44, D1401): fully denoised, the composite needs the denoised radiance and the probe term three's lit image
+    // has, which the signal pass already looked up: read it. A uniform condition, so the branch not taken costs nothing
+    // (three emits `if / else` for select() unless the flow is marked uniform).
+    const signalProbe: N = texture(options.denoisedProbeSpecular, at).rgb;
+    const denoisedFinal: N = vec4(geometry.select(lit.add(weight.mul(denoised.sub(signalProbe)).mul(amount)).max(0), lit), 1);
+    final = float(denoise).greaterThanEqual(1).select(denoisedFinal, final);
+  }
   return {
     final, lit, weight, scale, exact: float(exact ? 1 : 0), probeSpecular, missFallback, specular, signal, denoised, denoise, specularOcclusion, coverage, probePosition, roughness: float(nr.w),
     confidence, ssrWeight, hitFade, probeConsistency, depthAware, hitMaterialScale, hitScale, ssr: ssrRadiance, geometry, amount,

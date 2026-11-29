@@ -18,7 +18,7 @@
 // (SPEC: "with no denoiser, the resolve falls back to the probe term for rough pixels and to the raw
 // trace for mirrors", which is what the raw signal already is).
 import * as THREE from 'three/webgpu';
-import { float, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { float, mrt, uniform, uv, vec3, vec4 } from 'three/tsl';
 import {
   createReflectionDenoiseSeam, createReflectionUpsample, DEFAULT_DENOISE_SIGNAL_SCALE, denoiserHitSourceModeOf, denoiserHitSourceOptions, isReflectionsPresetName, mirrorBiasSplit, PassTimer, REFLECTION_PRESET_NAMES, REFLECTION_PRESETS,
   type DenoiserHitSourceMode, type FrameInputs, type ReflectionsPresetName, type ReflectionDenoiseSeam, type ReflectionUpsample, type ReflectionUpsampleSettings, type SpecularInputs, type TemporalDenoiser,
@@ -89,7 +89,11 @@ export class HybridReflections {
   readonly options: HybridReflectionsOptions;
   /** The denoiser's output (rgba16float, render size), copied each frame `update()` denoises. */
   readonly denoised: THREE.StorageTexture;
-  /** The raw signal as handed to the denoiser (rgba16float render target). */
+  /**
+   * The raw signal as handed to the denoiser (rgba16float render target, `texture`). W128 (T44, D1401): a second target,
+   * `textures[1]` (rgba32float), holds the composite's `probeSpecular` of the same pass, which denoised composites read
+   * instead of looking the probes up again.
+   */
   readonly signalTarget: THREE.RenderTarget;
   /** 1 while composites use the denoised radiance (set by `update()`; read by every composite). */
   readonly denoiseActive = uniform(0);
@@ -224,8 +228,12 @@ export class HybridReflections {
     this.denoised.type = THREE.HalfFloatType;
     this.denoised.minFilter = this.denoised.magFilter = THREE.NearestFilter;
     this.denoised.generateMipmaps = false;
-    this.signalTarget = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.signalTarget.texture.name = 'hybrid specular signal';
+    // W128 (T44): MRT, the signal and the probe term (MRT outputs bind by texture name)
+    this.signalTarget = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, count: 2 });
+    this.signalTarget.textures[0].name = 'output';
+    this.signalTarget.textures[1].name = 'probeSpecular';
+    this.signalTarget.textures[1].type = THREE.FloatType; // rgba32float: the composite reads the term as it computed it (f16 moved carConcept up to 5 / 255)
+    for (const t of this.signalTarget.textures) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; }
     this.quad = new THREE.QuadMesh(this.signalMaterial);
     this.denoiserHitSource = this.baseDenoiserHitSource = options.denoiserHitSource ?? false;
     // W77: the preset's denoiser part, unless the app set denoiserHitSource (checked again against the denoiser's own options in setDenoiser)
@@ -330,14 +338,16 @@ export class HybridReflections {
     if (this.builtHalf) {
       // W75 (X5): at half res, each texel composites its sample pixel (2x, 2y) of the full-res G-buffer
       const at = uv().mul(this.halfUVScale).sub(this.halfUVOffset);
-      this.signalMaterial.fragmentNode = vec4(this.compositeAt({ uv: at, signalOnly: true }).signal, 1);
+      const s = this.compositeAt({ uv: at, signalOnly: true });
+      this.signalMaterial.fragmentNode = mrt({ output: vec4(s.signal, 1), probeSpecular: vec4(s.probeSpecular, 1) });
       const c = this.compositeAt({ uv: at });
       // the hit part of the half-res specular and its weight (D5081): the probe part is redone per full-res pixel
       this.residualMaterial.fragmentNode = vec4(c.specular.sub(c.ssrWeight.oneMinus().mul(c.specularOcclusion).mul(c.probeSpecular)), c.ssrWeight);
       this.residualMaterial.needsUpdate = true;
     } else {
-      // the signal as rendered: full screen, no denoised input
-      this.signalMaterial.fragmentNode = vec4(this.composite({ signalOnly: true }).signal, 1);
+      // the signal as rendered: full screen, no denoised input; W128 (T44, D1401): and its probe term, for the composites
+      const s = this.composite({ signalOnly: true });
+      this.signalMaterial.fragmentNode = mrt({ output: vec4(s.signal, 1), probeSpecular: vec4(s.probeSpecular, 1) });
     }
     this.signalMaterial.needsUpdate = true;
     this.ran = false;
@@ -365,6 +375,8 @@ export class HybridReflections {
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
+      // W128 (T44, D1401): denoised (denoiseActive 1: the signal pass ran this frame), `final` reads its probe term
+      denoisedProbeSpecular: opts.signalOnly || opts.upsampled ? null : this.signalTarget.textures[1],
       specularOcclusionFade: this.specularOcclusionFade, hitMaterialScale: this.hitMaterialScale, missEnvironmentRoughness: this.missEnvironmentRoughness,
       ...(opts.upsampled ? { upsampled: opts.upsampled } : {}),
     });

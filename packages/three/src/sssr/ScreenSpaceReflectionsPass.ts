@@ -1,8 +1,8 @@
 // Screen-space reflections for a three.js WebGPURenderer: the frame-contract G-buffer
 // (../frame/FrameGBuffer.ts) followed by core's tracer (@pmndrs/reflections-core, sssr/), on the
 // renderer's own GPUDevice. The adapter does no tracing maths of its own: it maps the frame onto
-// the core inputs (`screenSpaceInputsFromFrame`), dispatches, and copies the three outputs the
-// composite needs into three-owned textures so TSL can sample them.
+// the core inputs (`screenSpaceInputsFromFrame`) and dispatches; core writes its outputs straight into
+// three-owned textures (W128, D606: created with them as its `outputs`), so TSL samples them without a copy.
 //
 //   const ssr = new ScreenSpaceReflectionsPass(renderer);
 //   ssr.render(scene, camera);             // once per frame: G-buffer + trace
@@ -13,7 +13,7 @@
 // Ray-traced fallback (SPEC section 4; off unless `trace` is given, D51): core's
 // `createTracedReflections` runs right after the tracer in the same encoder, over its miss list,
 // through a TraceProvider (../trace/RaytracerTraceProvider.ts: core's @pmndrs/raytracer provider). Traced hits
-// overwrite radiance / hit distance / confidence (1) before the copies, so the composite and the
+// overwrite radiance / hit distance / confidence (1) in the same textures, so the composite and the
 // denoise seam see one signal; `source` says which pixels the traced pass touched.
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
@@ -150,9 +150,9 @@ const make = (name: string, w: number, h: number, type: THREE.TextureDataType, f
 };
 
 /**
- * Screen-space reflections on any three scene. Each `render()` renders the G-buffer, traces on the
- * renderer's device (plus rays for the misses with `trace`), and copies the results into
- * {@link radiance}, {@link hitDistance} and {@link confidence}.
+ * Screen-space reflections on any three scene. Each `render()` renders the G-buffer and traces on the
+ * renderer's device (plus rays for the misses with `trace`) into {@link radiance}, {@link hitDistance}
+ * and {@link confidence} (core's outputs are these textures, W128).
  */
 export class ScreenSpaceReflectionsPass {
   readonly renderer: THREE.WebGPURenderer;
@@ -412,7 +412,7 @@ export class ScreenSpaceReflectionsPass {
         roughnessThreshold: this.settings.roughnessThreshold, fallbackColor: [0, 0, 0],
         tracedMissRate: halfRate ? 'half' : 'full', tracedHalfRateMinRoughness: halfRateMin });
         // W72 (D5021) / W76: the traced lobe filter follows the lobe split the tracer ran (core takes it from `outputs.settings`)
-      cmd.copyTextureToTexture({ texture: this.rt.source }, { texture: this.gpu(this.source) }, size);
+      // W128 (T46, D606): the traced pass writes `source` itself (created with it as its output)
       this.sourceDirty = true;
     } else if (this.sourceDirty) {
       cmd.beginRenderPass({ colorAttachments: [{ view: this.gpu(this.source).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
@@ -422,9 +422,9 @@ export class ScreenSpaceReflectionsPass {
     if (source && !this.historySource) cmd.copyTextureToTexture({ texture: source }, { texture: history! }, size);
     // next frame's history: the lit copy above, or the app texture drawn after this frame
     this.historyValid = !!source;
-    cmd.copyTextureToTexture({ texture: out.radiance }, { texture: this.gpu(this.radiance) }, size);
-    cmd.copyTextureToTexture({ texture: out.hitDistance }, { texture: this.gpu(this.hitDistance) }, size);
-    cmd.copyTextureToTexture({ texture: out.confidence }, { texture: this.gpu(this.confidence) }, size);
+    // W128 (T46, D606): core wrote radiance and confidence into this pass's textures (created with them as its outputs);
+    // hit distance too, except under hitRecursion, whose intersect reads last frame's from this.hitDistance: copied after
+    if (out.hitDistance !== this.gpu(this.hitDistance)) cmd.copyTextureToTexture({ texture: out.hitDistance }, { texture: this.gpu(this.hitDistance) }, size);
     device.queue.submit([cmd.finish()]);
 
     const cam = camera as THREE.PerspectiveCamera;
@@ -534,6 +534,7 @@ export class ScreenSpaceReflectionsPass {
     try {
       this.rt = createTracedReflections(this.device, {
         width: w, height: h, provider: trace.provider, hitShading: this.rtShade ?? this.hitShading!.shading, timestamps: this.options.timestamps ?? false,
+        source: this.gpu(this.source), // W128 (T46, D606): written in place, no copy per frame
       });
       this._traceError = null;
     } catch (e) {
@@ -576,25 +577,32 @@ export class ScreenSpaceReflectionsPass {
     // W82: toggling raytracerHitShading (or its sample count) recompiles the traced pass only
     if (this.rt && this.rtShadeKey !== this.rtShadeWanted()) { this.rt.destroy(); this.rt = null; }
     const c = this.core;
-    if (c && c.width === w && c.height === h && c.depthInverted === inverted) {
+    // W128 (T46, D606): core writes into this pass's three textures; should three have reallocated one (a dispose), rebuild
+    const same = c && c.outputs.radiance === this.gpu(this.radiance) && c.outputs.confidence === this.gpu(this.confidence)
+      && (wantRecursion || c.outputs.hitDistance === this.gpu(this.hitDistance)) && (!this.rt || this.rt.source === this.gpu(this.source));
+    if (c && same && c.width === w && c.height === h && c.depthInverted === inverted) {
       if (trace && !this.rt) this.createTraced(w, h);
       return;
     }
     c?.destroy();
     this.rt?.destroy(); this.rt = null;
     const device = this.device;
+    // sized before core takes them as its outputs (a resize disposes them; gpu() allocates the new size)
+    for (const t of [this.radiance, this.hitDistance, this.confidence, this.source]) (t as unknown as { setSize(w: number, h: number): void }).setSize(w, h);
     const sub = (this.options.subgroups ?? true) && device.features.has('subgroups' as GPUFeatureName);
     this.core = createScreenSpaceReflections(device, {
       width: w, height: h, depthInverted: inverted, variant: sub ? 'subgroups' : 'workgroup',
       missList: (this.options.missList ?? false) || !!this.options.trace || !!trace, timestamps: this.options.timestamps ?? false,
       hitSpecularShading: this.hitShading.shading, hitSource: wantHitSource, sampleDirection: wantSample, hitRecursion: wantRecursion, backFaceDepth: wantBackFace,
+      // W128 (T46, D606): straight into the textures composites sample (33 MB of copies a 1080p frame before); under
+      // hitRecursion core keeps its own hit distance (intersect reads last frame's from this.hitDistance)
+      outputs: { radiance: this.gpu(this.radiance), confidence: this.gpu(this.confidence), ...(wantRecursion ? {} : { hitDistance: this.gpu(this.hitDistance) }) },
     });
     this.coreRecursion = wantRecursion;
     this.coreHitSource = wantHitSource;
     this.coreSample = wantSample;
     this.coreBackFace = wantBackFace;
     if (trace) this.createTraced(w, h);
-    for (const t of [this.radiance, this.hitDistance, this.confidence, this.source]) (t as unknown as { setSize(w: number, h: number): void }).setSize(w, h);
   }
 
   dispose() {

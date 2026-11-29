@@ -54,8 +54,10 @@ import { SHOWCASE, type FloorKind, type ShowcaseEntry, type ShowcaseScene } from
 import { carInteriorProbes, carProbesFromQuery } from './carProbes';
 import { probeLayout, type ProbeLayout, type ProbeLayoutName } from '../../shared/probeLayouts';
 import { geometryRoughnessFromQuery, setGeometryRoughness } from './geometryRoughness';
-import { SPEC_AA_DEFAULT, setSpecularAA, specAAFromQuery, specAAHitMaterial, specAAStrength } from './specAA';
+import { SPEC_AA_DEFAULT, setSpecularAA, specAAFromQuery, specAAStrength } from './specAA';
+import { SHOWCASE_TONE, applyShowcaseMaterials, showcaseHitMaterial } from './view';
 import { ssrSettingsFromQuery } from '../../shared/ssrQuery';
+import { adapterCopyTimes, stageTimes } from '../../shared/stageTimes';
 import { mountShell } from '../../shell';
 
 mountShell('showcase');
@@ -103,7 +105,8 @@ async function main() {
   // an unknown ?preset= is passed on: the pass and the hybrid warn once and ignore it
   const presetName = (q.get('preset') as ReflectionsPresetName | null) ?? null;
   const ssr = new ScreenSpaceReflectionsPass(renderer, {
-    missList: true, timestamps: true, gbufferOptions: { width: RW, height: RH }, ...(presetName ? { preset: presetName } : {}),
+    // W128 (T46): `?coat=0` drops the G-buffer's clear coat target (the 8th attachment, D3541) to time it
+    missList: true, timestamps: true, gbufferOptions: { width: RW, height: RH, ...(q.get('coat') === '0' ? { clearcoat: false } : {}) }, ...(presetName ? { preset: presetName } : {}),
     ...(q.get('res') === 'half' || q.get('res') === 'mixed' ? { settings: { reflectionResolution: 'half' as const } } : {}),
     ...(q.get('res') === 'full' ? { settings: { reflectionResolution: 'full' as const } } : {}),
   });
@@ -150,7 +153,7 @@ async function main() {
     view: (q.has('off') ? 'off' : (q.get('view') as View) ?? 'final') as View,
     hit: ((q.get('hit') as HitMode) ?? 'final') as HitMode,
     reshade: ((q.get('reshade') as HitShadingMode) ?? 'reshade') as HitShadingMode,
-    tone: ((q.get('tone') as Tone) ?? 'agx') as Tone,
+    tone: ((q.get('tone') as Tone) ?? SHOWCASE_TONE) as Tone, // W128 (D4803): ./view.ts, shared with examples/ssr's showcaseSponza
     exposure: 1,
     helpers: false,
     /** W39: Lagarde's specular occlusion from GTAO on the composite's probe part (D66, D4510). */
@@ -274,9 +277,9 @@ async function main() {
     // W110 (T18): ?rtAlpha=0 / ?rtRoughMetal=0 read those textures' means at traced hits instead; ?rtEmissiveMap=1 reads emissive maps (default off: flicker)
     // W113: ?rtDataMax=1024 stores the roughness-metalness maps at up to 1024 (default 512)
     const textures = { alphaTest: q.get('rtAlpha') !== '0', roughnessMetalness: q.get('rtRoughMetal') !== '0', emissive: q.get('rtEmissiveMap') === '1', ...(q.get('rtDataMax') ? { dataMaxSize: Number(q.get('rtDataMax')) } : {}) };
-    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { material: specAAHitMaterial, textures });
+    const built = await createRaytracerTraceProviderFromObjects(device, meshes, { material: showcaseHitMaterial, textures });
     const p = built.provider, triangles = built.provider.info.triangles;
-    const update = () => { const s = bvhTraceSceneFromObjects(meshes, { material: specAAHitMaterial }); if (s.scene.materials) built.provider.setMaterials(s.scene.materials); };
+    const update = () => { const s = bvhTraceSceneFromObjects(meshes, { material: showcaseHitMaterial }); if (s.scene.materials) built.provider.setMaterials(s.scene.materials); };
     building = false;
     if (kit !== forKit) { p.destroy(); return; }
     provider = p;
@@ -388,7 +391,7 @@ async function main() {
     controls.object = kit.camera;
     setPose(Object.keys(kit.views)[0]);
     state.exposure = kit.exposure;
-    if (state.specAA > 0) { specAAStrength.value = state.specAA; setSpecularAA(kit.scene, true); }
+    if (state.specAA > 0) applyShowcaseMaterials(kit.scene, state.specAA); // W128 (D4803): ./view.ts
     setGeometryRoughness(kit.scene, geometryRoughnessFromQuery(q)); // W56: ?geometryRoughness=three|off|<scale> (URL only)
     if (q.get('specularAA') === 'variance') applySpecularAA(kit.scene, { mode: 'variance', variance: Number(q.get('specularAAVariance') ?? SPECULAR_AA_VARIANCE), traceRoughness: q.get('specularAATrace') === 'material' ? 'material' : 'filtered' }); // W105 (URL only)
     delete ssr.settings.depthBufferThickness; delete ssr.settings.thicknessRoughnessFactor;
@@ -751,6 +754,38 @@ async function main() {
         }
         v.sort((a, b) => a - b);
         return { frames: v.length, ms: v[v.length >> 1], p10: v[Math.floor(v.length * 0.1)], p90: v[Math.floor(v.length * 0.9)] };
+      },
+      /**
+       * W128 (T46): GPU ms per stage of a frame (`?gpuTime`, fixed `?w=&h=`), loop stopped, median of `n` frames
+       * (../../shared/stageTimes.ts): 'gbuffer' (three: shadow maps + the G-buffer), 'trace: <pass>' (core's passes, the
+       * adapter's output copies), 'signal' (three: the hybrid's signal pass), 'signal: denoise <pass>', 'composite' (three:
+       * the composite + display), 'composite: aa <pass>'. The same steps as `frame()`.
+       */
+      /** W128 (T46): the adapter's former per-frame copies timed alone (../../shared/stageTimes.ts `adapterCopyTimes`), after one frame. */
+      async copyTimes(n = 30) { stopLoop(); frame(); await idle(); return adapterCopyTimes(renderer, ssr, hybrid, n); },
+      async stageTimes(n = 30) {
+        stopLoop();
+        if (!kit) return null;
+        return stageTimes(renderer, device, [
+          { name: 'gbuffer', run: () => {
+            nextNodeFrame();
+            controls.update();
+            kit!.camera.aspect = W / H; kit!.camera.updateProjectionMatrix(); kit!.camera.updateMatrixWorld();
+            syncBrdf();
+            ssr.render(kit!.scene, kit!.camera, aa.begin(kit!.camera));
+            aa.end(kit!.camera);
+          }, timings: () => ssr.readTimings() },
+          { name: 'signal', run: () => hybrid.update(),
+            timings: async () => new Map([...(hybrid.denoise ? [...((denoiser as N)?.gpuTimings ?? [])].map(([k, v]): [string, number] => ['denoise ' + k, v]) : [])]) },
+          { name: 'composite', run: () => {
+            const prev = renderer.getRenderTarget();
+            renderer.setRenderTarget(aa.target);
+            pipeline.render();
+            renderer.setRenderTarget(prev);
+            aa.resolve(kit!.camera);
+            if (state.hit === 'final') { renderer.setRenderTarget(historyRT); historyQuad.render(renderer); renderer.setRenderTarget(prev); }
+          }, timings: () => new Map([...aa.timings].map(([k, v]) => ['aa ' + k, v])) },
+        ], n);
       },
       async info() {
         await idle();
