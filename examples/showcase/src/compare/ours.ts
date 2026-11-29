@@ -271,7 +271,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
   const ao = params.get('specOcc') === '1' ? new ScreenSpaceAO(ssr.gbuffer, camera) : null;
   // W122 (T25, D5961): near-mirror misses from three's PMREM of the full environment below this roughness (compiled in when > 0)
   if (params.has('h.missEnvRoughness')) hybrid.missEnvironmentRoughness.value = Number(params.get('h.missEnvRoughness'));
-  if (params.has('h.missEnvTraced')) hybrid.missEnvironmentTracedOnly.value = Number(params.get('h.missEnvTraced'));
+  if (params.has('h.missEnvTraced')) hybrid.missEnvironmentTracedOnly.value = params.get('h.missEnvTraced') === '0' ? 0 : 1; // W130 (T82)
   if (params.has('h.missEnvEdge')) hybrid.missEnvironmentEdge = Number(params.get('h.missEnvEdge'));
   Object.assign(hybrid.options, {
     probes: probesOn ? probes : null, environment: kit.scene.environment, environmentIntensity: kit.scene.environmentIntensity, ao: ao ? (u: N) => ao.sample(u) : null,
@@ -428,6 +428,7 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
     'h.depthAware': (v) => { hybrid.depthAware.value = v === null ? 1 : Number(v); },
     'h.hitMaterialScale': (v) => { hybrid.hitMaterialScale.value = v === null ? 0 : Number(v); },
     'h.denoiserScale': (v) => { hybrid.denoiserSignalScale = v === null ? DEFAULT_DENOISE_SIGNAL_SCALE : Number(v); },
+    'h.missEnvTraced': (v) => { hybrid.missEnvironmentTracedOnly.value = v === '0' ? 0 : 1; resetAll(); }, // W130 (T82)
     'h.specOccFade': (v) => { hybrid.specularOcclusionFade.value = v === null ? 0 : Number(v); resetAll(); },
     'h.amount': (v) => { if (id === 'probes') return; amount = v === null ? 1 : Number(v); c.amount.value = h.amount.value = amount; },
     aa: (v) => {

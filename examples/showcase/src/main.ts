@@ -21,7 +21,8 @@
 // on the G-buffer, ../../shared/ao.ts) for Lagarde's specular occlusion on the probe / environment part; also a
 // checkbox, and the 'ao' / 'specularOcclusion' views. ?soFade=<r> (W118, D5880; default 0 = off): the term fades toward 1
 // below this perceptual roughness on untraced pixels (bench key `h.specOccFade`). ?missEnv=<r> (W122, T25, D5961; default 0 =
-// off): misses below this roughness take three's PMREM of the full environment instead of the probes (bench `h.missEnvRoughness`).
+// off): traced misses below this roughness take three's PMREM of the full environment instead of the probes (bench
+// `h.missEnvRoughness`; W130, D6120: ?missEnvAll=1 every miss, as W122; pair with ?rt=1 and the tracer's traceBackgroundMisses).
 //
 // Roughness from normal variance (W46, D3570): on by default (SPEC_AA_DEFAULT; ?specAA=0 turns it off) raises every glTF material's
 // roughness by its normal map's variance at the sampled mip (Toksvig, vMF form; ./specAA.ts), in three's lit term, the
@@ -123,7 +124,7 @@ async function main() {
   const presetHitSource = isReflectionsPresetName(presetName) ? reflectionsPreset(presetName).denoiser.hitSource : undefined;
   if (presetHitSource && !q.has('hitSource')) syncHitSource(presetHitSource); // W77 (no preset has one today)
   const denoiser = denoiserAvailable ? createReflectionDenoiser(device, 0.447, timestampsOn, hitSourceDenoiserOptions(hs)) : null;
-  const hybrid = new HybridReflections(ssr, { denoiser, denoiserHitSource: hs.hitSource, ...(q.has('soFade') ? { specularOcclusionFade: Number(q.get('soFade')) } : {}), ...(q.has('missEnv') ? { missEnvironmentRoughness: Number(q.get('missEnv')) } : {}) });
+  const hybrid = new HybridReflections(ssr, { denoiser, denoiserHitSource: hs.hitSource, ...(q.has('soFade') ? { specularOcclusionFade: Number(q.get('soFade')) } : {}), ...(q.has('missEnv') ? { missEnvironmentRoughness: Number(q.get('missEnv')), missEnvironmentTracedOnly: q.get('missEnvAll') !== '1' } : {}) });
   hybrid.denoise = q.get('denoise') !== '0' && !!denoiser;
   // W117 (T17, D5860): ?hitMat=<0..1> scales SSR / traced hits by the material's specular occlusion (AO map) and env
   // intensity, as three scales its environment term (HybridReflections.hitMaterialScale; default 0, off)

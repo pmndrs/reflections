@@ -250,7 +250,7 @@ async function main() {
   const hitSourceQ = q.has('hitSource') ? hitSourceFromQuery(q) : null;
   const denoiserExtra = hitSourceQ ? hitSourceDenoiserOptions(hitSourceQ) : {};
   let denoiser = denoiserAvailable ? createReflectionDenoiser(device, 0.447, q.has('timing'), denoiserExtra) : null;
-  const hybrid = new HybridReflections(ssr, { denoiser, ...(hitSourceQ ? { denoiserHitSource: hitSourceQ.hitSource } : {}), ...(presetName ? { preset: presetName } : {}), ...(q.has('missEnv') ? { missEnvironmentRoughness: Number(q.get('missEnv')) } : {}) }); // W122 (T25): ?missEnv=<r>
+  const hybrid = new HybridReflections(ssr, { denoiser, ...(hitSourceQ ? { denoiserHitSource: hitSourceQ.hitSource } : {}), ...(presetName ? { preset: presetName } : {}), ...(q.has('missEnv') ? { missEnvironmentRoughness: Number(q.get('missEnv')), missEnvironmentTracedOnly: q.get('missEnvAll') !== '1' } : {}) }); // W122 (T25): ?missEnv=<r>; W130 (T82): traced misses only unless ?missEnvAll=1
   // FFX's options are constructor-only, so the denoiser follows the tracer's roughness threshold by
   // being rebuilt when it changes (D1402); checked once per frame, so a slider drag rebuilds at most per frame.
   let denoiserGate = 0.447;

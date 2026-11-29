@@ -30,11 +30,15 @@ import type { ScreenSpaceReflectionsPass } from './ScreenSpaceReflectionsPass';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale' | 'missEnvironmentRoughness'> {
+export interface HybridReflectionsOptions extends Omit<ScreenSpaceCompositeOptions, 'uv' | 'denoised' | 'denoise' | 'depthAware' | 'specularOcclusionFade' | 'hitMaterialScale' | 'missEnvironmentRoughness' | 'missEnvironmentTracedOnly' | 'missEnvironmentEdge'> {
   /** W118 (T32, D5880): initial `HybridReflections.specularOcclusionFade.value`. Default 0 (off). */
   specularOcclusionFade?: number;
   /** W122 (T25, D5961): initial `HybridReflections.missEnvironmentRoughness.value`. Default 0 (off). */
   missEnvironmentRoughness?: number;
+  /** W130 (T82, D6120): initial `HybridReflections.missEnvironmentTracedOnly.value` (true = 1). Default true. */
+  missEnvironmentTracedOnly?: boolean;
+  /** W130 (T82, D6120): initial `HybridReflections.missEnvironmentEdge`. Default 0. */
+  missEnvironmentEdge?: number;
   /**
    * A denoiser-core `TemporalDenoiser<SpecularInputs>` on the pass's device. Its roughness gate
    * should match the tracer's (FFX: `roughnessThreshold` in alpha, 0.447^2 for our default). Null:
@@ -116,9 +120,17 @@ export class HybridReflections {
    * (the PMREM lookup is compiled in only when on). Needs `probes` and an environment.
    */
   readonly missEnvironmentRoughness = uniform(0);
-  /** W130 (T82): 1 = `missEnvironmentRoughness` only on traced misses (the composite's `missEnvironmentTracedOnly`). Live. */
-  readonly missEnvironmentTracedOnly = uniform(0);
-  /** experiment (W130): the composite's `missEnvironmentEdge` at build. */
+  /**
+   * W130 (T82, D6120): 1 (default) = `missEnvironmentRoughness` only on traced misses, rays the ray-traced pass
+   * traced out of the scene (the composite's `missEnvironmentTracedOnly`); set the tracer's
+   * `traceBackgroundMisses` too, or rays that marched into the sky on screen keep the probe. Without RT, 1 leaves
+   * every miss on the probes. 0 = every miss (W122: Sponza +7 % orbit flicker, offscreen +10 %). Live.
+   */
+  readonly missEnvironmentTracedOnly = uniform(1);
+  /**
+   * W130 (T82, D6120): the composite's `missEnvironmentEdge` (px; 0 = off), read by `rebuild()`: a traced miss
+   * beside hits fades to the probe. 4 halves offscreen's added orbit flicker (+5.8 -> +2.8 %).
+   */
   missEnvironmentEdge = 0;
   /**
    * W117 (T17, D2800, D5860; the composite's `hitMaterialScale`), shared by the signal pass and every composite:
@@ -247,6 +259,8 @@ export class HybridReflections {
     this.denoiserSampleDirection = options.denoiserSampleDirection ?? false;
     this.specularOcclusionFade.value = options.specularOcclusionFade ?? 0;
     this.missEnvironmentRoughness.value = options.missEnvironmentRoughness ?? 0;
+    this.missEnvironmentTracedOnly.value = options.missEnvironmentTracedOnly === false ? 0 : 1;
+    this.missEnvironmentEdge = options.missEnvironmentEdge ?? 0;
     this.keepBlack = options.denoiserKeepHistoryOnBlack ?? true;
     this.keepBlackExplicit = options.denoiserKeepHistoryOnBlack !== undefined;
     this.setDenoiser(options.denoiser ?? null);
@@ -375,7 +389,7 @@ export class HybridReflections {
   }
 
   private compositeAt(opts: { uv?: N; signalOnly?: boolean; upsampled?: ScreenSpaceCompositeOptions['upsampled'] }): ScreenSpaceComposite {
-    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, missEnvironmentRoughness: _me, ...rest } = this.options;
+    const { denoiser: _d, denoiserMotion: _m, denoiserRoughness: _r, denoiserHitSource: _h, denoiserSampleDirection: _s, denoiserKeepHistoryOnBlack: _k, preset: _p, specularOcclusionFade: _f, missEnvironmentRoughness: _me, missEnvironmentTracedOnly: _mt, missEnvironmentEdge: _mx, ...rest } = this.options;
     return screenSpaceComposite(this.ssr, {
       ...rest, uv: opts.uv ?? uv(),
       denoised: opts.signalOnly ? null : this.denoised, denoise: this.denoiseActive, depthAware: this.depthAware,
