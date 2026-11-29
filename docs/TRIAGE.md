@@ -32,7 +32,7 @@ Status values:
 
 ## Top 10, in order
 
-**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29. W117: T14 on by default (2 rays; W107's numbers hold on main), T17 built as `hitMaterialScale` (off, for the audit: D5860); both rows removed.
+**Status 2026-11-29 (decision 22).** The maintainer asked the lead to take logical defaults and clear the backlog, then audit quality and settings at the end: the decide rows are settled (Settled list), T14 goes on (W117), and the ready / experiment rows go out in waves from W117. W113 (T79, data texture cap), W114 (T76), W115 (T13, option off) and W116 (T81, option off, now waiting on the denoiser repo) merged 2026-11-29. W117: T14 on by default (2 rays; W107's numbers hold on main), T17 built as `hitMaterialScale` (off, for the audit: D5860); both rows removed. W121: T11 built as `backFaceDepth` (the back-face depth layer, RT off; off by default: it clears the sphere fringe 102 -> 24 px, the contact crescent and most thin-post misses, but raises orbit flicker on plateFloor and carConcept's wheel; for the audit: D5940); row removed. The white gap under the car stays (thin body panels: rays pass behind them into the hidden underbody; RT answers it).
 
 **Status 2026-11-27 (0.1.0 published).** The Top 10 below is from 2026-11-13. Since then T1 and T53 are done (W85: `--only flicker`, the T53 scenes, baseline), T10 is settled: quadCopy stays off (2026-11-28, see the Settled list), and T58 is done (0.1.0 on npm as `latest`). 2026-11-28: the maintainer said to go with the lead's recommendations. Wave W102-W106: W102 (T22 done, T21 default off for flicker, T29 held), W103 (Babylon gap 50 -> 7/255, an example bug), W104 (T24 done, T55 mostly), W106 (T3 already built) merged 2026-11-29; W105 (T30) merged: option, off. W106 found T3 already built (W72) and the default (W76); row closed, the leftover is T76. W114 (T76) done 2026-11-29: the cone lost thin lights because its pyramid dropped rows at odd mip sizes; area-weighted now (D5801), row deleted. W107 (T14) merged 2026-11-29: lobe occlusion built, off by default (flicker +5 % on the wheel); T14 is a maintainer call. W108 (T23) done (oriented probe boxes; D5720-D5722). W109 (T41, T43) done: one probe walk for a lit material's radiance + irradiance (same pixels), the probe table packed and uploaded only on change (D5740, D5741); follow-ups T77 (the RT hit shading's copy) and T78 (the composite's two walks). Audit 2026-11-29: every row checked against main; T5 and T16 deleted (removed in W76), built-but-not-promoted options (T4, T12, T40, T42) are now `decide`, partly built rows trimmed (T7, T9, T11, T14, T18, T37), raytracer-era wording (T20, T45, T57).
 
@@ -56,7 +56,7 @@ Row ids per cell. Out-of-scope rows are left out.
 | impact \ effort | S | M | L |
 |---|---|---|---|
 | **high** |  |  |  |
-| **med** |  | T6, T11, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
+| **med** |  | T6, T25, T26, T37, T54, T72, T81 | T7, T35, T48, T52, T59, T74 |
 | **low** | T45, T47, T56, T60, T61, T62, T63, T64 | T28, T44, T46, T50, T51 | T31, T34, T39 |
 
 ## The full table
@@ -74,7 +74,6 @@ Grouped by area. Within an area, rows are roughly in the order to do them.
 
 | id | item | impact | effort | status | refs | next step |
 |---|---|---|---|---|---|---|
-| T11 | Back-face depth layer (RT off): sphere fringe, dark band under the sill, white gap under the car, contact crescent. W80's `maxCandidates` (opt-in) cuts thinPost misses 27 % but leaves this | med | M | experiment | D2402, D4303, W41, W44, W21, W22, W80 | One back-face depth target + thickness test; measure fringe px (W44's metric) and the sill band with RT off. |
 
 ### Hit shading & occlusion
 
@@ -171,7 +170,7 @@ Findings and calls a new worker might otherwise redo. Each has a pointer.
 - **`hitLobeFilter`** stays at 1 (decision 2, W45). Setting it to 0 brings back W50's lip.
 - **With RT, re-shaded on-screen hits skip the visibility ray** by default. `hitShadeVisibility: 'all'` is a per-scene setting for mirror-in-mirror scenes. Decision 5, D3542, D3640.
 - **Not adopted:** sending glossy SSR hits to RT (D3543), and on-screen reuse of metals (D3511).
-- **Sphere fringe:** RT already removes it (50 -> 0 px). The idea of a thinner test when RT is on was dropped. Only the RT-off back-face layer is left (T11). W44, D4303.
+- **Sphere fringe:** RT already removes it (50 -> 0 px). The idea of a thinner test when RT is on was dropped. The RT-off back-face layer is built (W121, `backFaceDepth`, off: D5940). W44, D4303.
 - **Basic, Lambert and Phong materials** get no reflections, by design. It's documented in the README. Decision 15, D2802.
 - **The denoiser is on by default**, with an opt-out. D50.
 - **carConcept's wheel-well probes stay off by default (was T21).** W102 built them at 64 px (`?carProbes=wheels`): hub 41.5 -> 25.2 (PT 27.1), but the wheel region's flicker rose 8-12 % (orbit, drift, d2, still). Flicker beats accuracy, so the lead set the default back to off on 2026-11-29. D5600.

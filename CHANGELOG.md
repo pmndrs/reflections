@@ -16,6 +16,14 @@
   weighting; new debug view `hitFactor`. The strip plugin packs both factors into velocity.z (new encoding; decode
   with `DECODE_SPECULAR_FACTORS_WGSL`'s `decodeSpecularFactors` / `decodeSpecularHitFactor`, or `decodeSpecularFactors()`
   on the CPU). Output without SSR hits on occluded pixels is unchanged up to 3 / 255 (the specular factor is now 9-bit).
+- Screen-space reflections: a back-face depth layer (opt-in). `settings.backFaceDepth` on `ScreenSpaceReflectionsPass`
+  (default `DEFAULT_BACK_FACE_DEPTH`, false; off with ray tracing when unset) renders the scene's back faces into a
+  second depth target (`FrameGBuffer.backFaceDepth`, `FrameTextures.backDepth`; core option and setting
+  `backFaceDepth`, input `backDepth`), so the march knows each visible object's depth extent: a ray inside an object
+  is a hit, a ray behind it keeps marching. Without ray tracing it removes the fringe on a sphere's reflection in a
+  mirror, the hairy crescent where a sphere meets a mirror floor, and most misses behind thin posts, and brings a
+  car's floor reflection closer to a path tracer. Off by default because it raises flicker while the camera moves
+  on some scenes; costs one depth-only draw of the scene (about 0.4-0.8 ms at 1080p) plus 0.2-0.4 ms of march.
 - `hitRecursion` (core `ScreenSpaceReflectionsSettings`, three `ssr.settings.hitRecursion`, 0..1, default 0): a
   mirror seen in a mirror can show the other mirror's reflection instead of the probe. A re-shaded screen-space hit
   looks up what the camera saw in the same mirror last frame (through the reflection's virtual image and last frame's

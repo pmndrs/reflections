@@ -56,6 +56,7 @@ const SSSR_FIELDS: Record<string, 'n' | 'b' | 's'> = {
   hitColorFilter: 's', hitColorConeScale: 'n', mirrorBiasCompensate: 'b', // W72 (D5020-D5022)
   hitColorPyramidOddSizes: 's', // W114 (D5801)
   maxCandidates: 'n', // W80 (D5180)
+  backFaceDepth: 'b', // W121 (T11, D5940)
   hitRecursion: 'n', // W124 (T15, D6000)
 };
 /** W76: the fields `resolveScreenSpaceSettings` fills (the bench shows their effective value). */
@@ -510,7 +511,8 @@ export async function createOurs(id: Extract<MethodId, 'ours-raw' | 'ours-denois
         // W76: unset fields show what the tracer resolves them to (the cone / compensation defaults, and with RT
         // on the 'relative' thickness), so the bench shows the effective value
         const eff = resolveScreenSpaceSettings({ ...ssr.settings, missesTraced: ssr.rayTracing && !!ssr.traced });
-        const v = (ssr.settings as N)[key.slice(2)] ?? (RESOLVED_KEYS.has(key.slice(2)) ? (eff as N)[key.slice(2)] : undefined);
+        const v = (ssr.settings as N)[key.slice(2)] ?? (RESOLVED_KEYS.has(key.slice(2)) ? (eff as N)[key.slice(2)] : undefined)
+          ?? (key === 's.backFaceDepth' ? ssr.backFaceDepthActive() : undefined); // W121: the adapter's RT-dependent default
         return v === undefined ? undefined : String(typeof v === 'boolean' ? +v : v);
       }
       if (key.startsWith('t.')) { const v = (ssr.traceSettings as N)[key.slice(2)]; return v === undefined ? undefined : String(typeof v === 'boolean' ? +v : v); }

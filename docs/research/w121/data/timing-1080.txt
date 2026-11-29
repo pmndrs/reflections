@@ -1,0 +1,27 @@
+== mirrorWall
+{"off":{"render":null,"depth downsample":0.279,"classify":0.241,"blue noise":0.004,"indirect args":0.004,"hit colour pyramid":0.271,"intersect":1.408,"miss args":0.004,"total":2.177},"on":{"render":null,"depth downsample":0.279,"classify":0.268,"blue noise":0.004,"indirect args":0.004,"intersect":1.712,"miss args":0.004,"total":2.689,"hit colour pyramid":0.39},"diff":{"render":null,"depth downsample":0,"classify":0.027,"blue noise":0,"indirect args":0,"intersect":0.304,"miss args":0,"total":0.512,"hit colour pyramid":0.119}}
+result {"errors":[]}
+== thinPost
+{"off":{"render":null,"depth downsample":0.184,"classify":0.128,"blue noise":0.003,"indirect args":0.003,"hit colour pyramid":0.203,"intersect":0.835,"miss args":0.003,"total":1.357},"on":{"render":null,"depth downsample":0.186,"classify":0.127,"blue noise":0.003,"indirect args":0.003,"hit colour pyramid":0.207,"intersect":1.06,"miss args":0.003,"total":1.591},"diff":{"render":null,"depth downsample":0.002,"classify":-0.001,"blue noise":0,"indirect args":0,"hit colour pyramid":0.004,"intersect":0.225,"miss args":0,"total":0.234}}
+result {"errors":[]}
+== facingMirrors
+{"off":{"render":null,"depth downsample":0.296,"classify":0.281,"blue noise":0.005,"indirect args":0.004,"hit colour pyramid":0.306,"intersect":1.308,"miss args":0.007,"total":2.747},"on":{"render":null,"depth downsample":0.342,"classify":0.369,"blue noise":0.005,"indirect args":0.004,"hit colour pyramid":0.296,"intersect":2.369,"miss args":0.005,"total":4.862},"diff":{"render":null,"depth downsample":0.046,"classify":0.088,"blue noise":0,"indirect args":0,"hit colour pyramid":-0.01,"intersect":1.061,"miss args":-0.002,"total":2.115}}
+result {"errors":[]}
+== contact
+{"off":{"render":null,"depth downsample":0.281,"classify":0.226,"blue noise":0.004,"indirect args":0.004,"hit colour pyramid":0.279,"intersect":0.701,"miss args":0.004,"total":1.579},"on":{"render":null,"depth downsample":0.294,"classify":0.236,"blue noise":0.004,"indirect args":0.004,"hit colour pyramid":0.271,"intersect":0.967,"miss args":0.004,"total":1.934},"diff":{"render":null,"depth downsample":0.013,"classify":0.01,"blue noise":0,"indirect args":0,"hit colour pyramid":-0.008,"intersect":0.266,"miss args":0,"total":0.355}}
+result {"errors":[]}
+22:38  up 9 days, 11:57, 1 user, load averages: 111.66 119.62 84.82
+
+[exited with code 0]
+== mirrorWall
+{"off":{"render":0.877,"depth downsample":0.235,"classify":0.171,"blue noise":0.004,"indirect args":0.003,"hit colour pyramid":0.254,"intersect":1.047,"miss args":0.003,"total":1.714},"on":{"render":1.285,"depth downsample":0.248,"classify":0.164,"blue noise":0.004,"indirect args":0.003,"intersect":1.408,"miss args":0.003,"total":2.062,"hit colour pyramid":0.259},"diff":{"render":0.408,"depth downsample":0.013,"classify":-0.007,"blue noise":0,"indirect args":0,"intersect":0.361,"miss args":0,"total":0.348,"hit colour pyramid":0.005}}
+result {"errors":[]}
+== carConcept
+{"off":{"render":1.372,"depth downsample":0.202,"classify":0.129,"blue noise":0.022,"indirect args":0.003,"hit colour pyramid":0.211,"intersect":0.519,"miss args":0.003,"total":1.101},"on":{"render":2.046,"depth downsample":0.22,"classify":0.137,"blue noise":0.017,"indirect args":0.003,"hit colour pyramid":0.235,"intersect":0.718,"miss args":0.003,"total":1.354},"diff":{"render":0.674,"depth downsample":0.018,"classify":0.008,"blue noise":-0.005,"indirect args":0,"hit colour pyramid":0.024,"intersect":0.199,"miss args":0,"total":0.253}}
+result {"errors":[]}
+== sponza
+{"off":{"render":1.466,"depth downsample":0.188,"classify":0.124,"blue noise":0.003,"indirect args":0.002,"hit colour pyramid":0.199,"intersect":0.21,"miss args":0.003,"total":0.727},"on":{"render":2.264,"depth downsample":0.216,"classify":0.172,"blue noise":0.003,"indirect args":0.003,"intersect":0.386,"miss args":0.003,"total":1.014,"hit colour pyramid":0.279},"diff":{"render":0.798,"depth downsample":0.028,"classify":0.048,"blue noise":0,"indirect args":0.001,"intersect":0.176,"miss args":0,"total":0.287,"hit colour pyramid":0.08}}
+result {"errors":[]}
+22:39  up 9 days, 11:59, 1 user, load averages: 88.01 109.99 84.07
+
+[exited with code 0]

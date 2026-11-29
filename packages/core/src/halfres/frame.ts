@@ -155,7 +155,7 @@ export function createHalfResolutionFrame(device: GPUDevice, options: HalfResolu
       const t = frame.textures;
       const sources: GPUTexture[] = [];
       const add = (x: GPUTexture | undefined) => { if (x && !sources.includes(x)) sources.push(x); };
-      for (const x of [t.depth, t.normal, t.roughness.texture, t.metalness.texture, t.albedo, t.motion, t.sceneColor, t.lit, t.clearcoat]) add(x);
+      for (const x of [t.depth, t.normal, t.roughness.texture, t.metalness.texture, t.albedo, t.motion, t.sceneColor, t.lit, t.clearcoat, t.backDepth]) add(x);
       const pass = cmd.beginComputePass({ label: 'half-res sample', timestampWrites: options.timestampWrites?.() });
       for (const s of sources) record(pass, s, copyOf(s));
       pass.end();
@@ -171,6 +171,7 @@ export function createHalfResolutionFrame(device: GPUDevice, options: HalfResolu
         sceneColor: h(t.sceneColor),
         lit: t.lit ? h(t.lit) : undefined,
         clearcoat: t.clearcoat ? h(t.clearcoat) : undefined,
+        ...(t.backDepth ? { backDepth: h(t.backDepth) } : {}), // W121: point-sampled like depth
       };
       const [hw, hh] = halfResolutionSize(frame.width, frame.height);
       const mvs = frame.conventions.motionVectorScale;

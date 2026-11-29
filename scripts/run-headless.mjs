@@ -633,6 +633,23 @@ async function hybridChecks(pages) {
   check('hybrid mirrorWall lowSphere: the probe does not show through the reflected sphere', b.sphere.px > 5000 && b.sphereProbe < 0.02 && b.behindSSR < 0.2,
     `${b.sphere.px} px reflect the sphere: probe weight ${b.sphereProbe.toFixed(3)} (FFX blend ${f.sphereProbe.toFixed(3)}); ${b.behind.px} px reflect the wall behind it: hit weight ${b.behindSSR.toFixed(3)} (FFX ${f.behindSSR.toFixed(3)})`);
   await p.T('window.__p.setDepthAware(true)');
+  // W121 (T11, D5940): the back-face layer (option, off by default) at the same pose: the reflected sphere's
+  // contact crescent (sphere px the thickness test rejected) becomes hits, and rays that pass behind the sphere
+  // to the hidden wall stay probe (no new streak). W121: sphere confident 0.909 -> 0.999, behind zero 0.876 -> 0.987.
+  {
+    const bf = {};
+    for (const on of [false, true]) {
+      await p.T(`window.__p.setSettings({ backFaceDepth: ${on}, frameIndex: 7 })`);
+      await p.T('window.__p.hybrid.resetHistory()');
+      await p.T('window.__p.step(8)');
+      bf[on] = await p.T('window.__p.blendStats()');
+    }
+    await p.T('window.__p.setSettings({ backFaceDepth: undefined, frameIndex: undefined })');
+    const [a, c] = [bf.false, bf.true];
+    check('hybrid mirrorWall lowSphere backFaceDepth: the contact crescent becomes hits, the hidden wall stays probe',
+      c.sphere.confident > 0.99 && c.sphere.confident > a.sphere.confident && c.behind.zero >= a.behind.zero - 0.01,
+      `sphere px confident ${a.sphere.confident.toFixed(3)} -> ${c.sphere.confident.toFixed(3)}; behind px zero ${a.behind.zero.toFixed(3)} -> ${c.behind.zero.toFixed(3)}`);
+  }
   await seamChecks(p);
   await halfResChecks(pages); // W75 (X5, D5080)
   await coneCacheChecks(pages); // W76 review 3

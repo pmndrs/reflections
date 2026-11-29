@@ -1,0 +1,8 @@
+ssr exit 0 : 33 PASS, 0 FAIL; sections (s): setup 0, ssr 97; total 97 s
+sssr-core exit 0 : 46 PASS, 0 FAIL; sections (s): setup 0, sssr-core 29; total 30 s
+hybrid exit 1 : 20 PASS, 1 FAIL; sections (s): setup 0, hybrid 94; total 94 s
+showcase exit 0 : 10 PASS, 0 FAIL; sections (s): setup 0, showcase 25; total 26 s
+bench exit 0 : 10 PASS, 0 FAIL; sections (s): setup 0, bench 36; total 36 s
+regressions exit 0 : 67 PASS, 0 FAIL; sections (s): setup 0, regressions 32; total 32 s
+ssr-rt exit 0 : 46 PASS, 0 FAIL; sections (s): setup 0, ssr-rt 76; total 76 s
+hybrid exit 0 : 21 PASS, 0 FAIL; sections (s): setup 0, hybrid 68; total 68 s

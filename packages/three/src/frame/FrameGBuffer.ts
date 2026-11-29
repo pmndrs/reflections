@@ -28,8 +28,10 @@
 //   clearcoat (opt.) rg16float     clear coat factor, clear coat perceptual roughness (with `specular`, +4 bytes and the
 //                                  8th attachment; the screen-space hits' re-shade, W44 / D3541)
 //   depth            depth32float  hardware depth (reverse-Z if the renderer uses it)
+//   backDepth (opt.) depth32float  W121 (T11, D5940): the scene's back faces' depth, the nearest at or behind `depth`
+//                                  (a second, depth-only render with an override material; `backFaceDepth`)
 import * as THREE from 'three/webgpu';
-import { diffuseColor, mrt, nodeObject, normalWorld, output, uniform, vec2, vec4 } from 'three/tsl';
+import { Discard, Fn, If, diffuseColor, float, mrt, nodeObject, normalWorld, output, screenUV, texture, uniform, vec2, vec4 } from 'three/tsl';
 import {
   FrameCameraHistory, type FrameCamera, type FrameConventions, type FrameInputs, type FrameTextures,
 } from '@pmndrs/reflections-core';
@@ -55,7 +57,13 @@ export function getGPUTexture(renderer: THREE.WebGPURenderer, texture: THREE.Tex
   return gpu;
 }
 
-export type FrameTargetName = 'output' | 'normalRoughness' | 'albedoMetalness' | 'motion' | 'lit' | 'specular' | 'shadingRoughness' | 'clearcoat';
+export type FrameTargetName = 'output' | 'normalRoughness' | 'albedoMetalness' | 'motion' | 'lit' | 'specular' | 'shadingRoughness' | 'clearcoat' | 'backDepth';
+
+/** The fragment's own device depth (WGSL `@builtin(position).z`); three's `depth` node recomputes it from view z. */
+class FragmentDepthNode extends (THREE as N).Node {
+  constructor() { super('float'); }
+  generate(builder: N) { return `${builder.getBuiltin('position', 'fragCoord', 'vec4<f32>')}.z`; }
+}
 
 export interface FrameGBufferOptions {
   /** Render size in pixels. Default: the renderer's drawing-buffer size, followed on each render(). */
@@ -153,6 +161,17 @@ export class FrameGBuffer {
   /** The `clearcoat` target is written (see the option). */
   readonly clearcoat: boolean;
   readonly motionMode: 'uv' | 'ndc';
+  /**
+   * W121 (T11, D5940): render the scene's back faces' depth after the G-buffer (`textures.backDepth`,
+   * `FrameTextures.backDepth`): one more draw of the scene, depth only, with an override material that culls
+   * front faces and drops fragments in front of the G-buffer's depth, so the target keeps the nearest back face
+   * at or behind the surface the camera sees (the far side of a closed object). Set per frame; the screen-space
+   * pass sets it from its `backFaceDepth` setting. Default false.
+   */
+  backFaceDepth = false;
+  /** W121: the back-face pass's target, made on the first frame that renders it. */
+  private backTarget: THREE.RenderTarget | null = null;
+  private backMaterial: THREE.MeshBasicNodeMaterial | null = null;
   /** three textures by target name (plus `depth`), for TSL sampling (debug views, composites). */
   readonly textures: Record<FrameTargetName, THREE.Texture | undefined> & { depth: THREE.DepthTexture };
   private readonly history = new FrameCameraHistory();
@@ -274,6 +293,7 @@ export class FrameGBuffer {
     if (width === this.renderTarget.width && height === this.renderTarget.height) return;
     this.renderTarget.setSize(width, height);
     this.litTarget?.setSize(width, height);
+    this.backTarget?.setSize(width, height);
   }
 
   /** Drop the previous frame (camera cut, scene switch): the next render has prev = current and zero motion. */
@@ -335,11 +355,53 @@ export class FrameGBuffer {
       r.render(scene, camera);
       r.setClearColor(clear, alpha);
     }
+    if (this.backFaceDepth) this.renderBackFaces(scene, camera);
     r.setRenderTarget(prevTarget);
     r.setMRT(prevMRT);
 
     this.last = { width: this.width, height: this.height, textures: this.gpuTextures(), conventions: this.conventions, camera: frameCamera, frameIndex: this.frameIndex++ };
     return this.last;
+  }
+
+  /**
+   * W121 (T11, D5940): the back-face depth pass. Back faces only (`side: BackSide` on the override; three copies
+   * each material's alpha test, alpha map and position node onto it), depth only, and a fragment in front of the
+   * G-buffer's depth there is discarded (by more than 1e-6 in device depth, so the back face of a double-sided
+   * sheet the camera sees, at the front depth itself, stays: the tracer reads that as no slab).
+   */
+  private renderBackFaces(scene: THREE.Scene, camera: THREE.Camera) {
+    const r = this.renderer;
+    if (!this.backTarget) {
+      const { width: w, height: h } = this.renderTarget;
+      const depth = new THREE.DepthTexture(w, h, THREE.FloatType);
+      depth.name = 'backDepth';
+      const bt = new THREE.RenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RedFormat, depthTexture: depth, depthBuffer: true });
+      bt.texture.name = 'backDepth colour (unused)';
+      bt.texture.generateMipmaps = false;
+      this.backTarget = bt;
+      (this.textures as Record<string, THREE.Texture | undefined>).backDepth = depth;
+    }
+    if (!this.backMaterial) {
+      const m = new THREE.MeshBasicNodeMaterial();
+      m.name = 'reflections back-face depth';
+      m.side = THREE.BackSide;
+      m.colorWrite = false;
+      m.blending = THREE.NoBlending; // three copies each material's `transparent` onto the override; r8 has no alpha to blend with
+      m.fog = false;
+      const inverted = r.reversedDepthBuffer === true;
+      const front = texture(this.textures.depth, screenUV).r;
+      const z = nodeObject(new FragmentDepthNode() as N) as N;
+      m.colorNode = Fn(() => {
+        If(inverted ? z.greaterThan(front.add(1e-6)) : z.lessThan(front.sub(1e-6)), () => { Discard(); });
+        return vec4(float(1), 0, 0, 1);
+      })();
+      this.backMaterial = m;
+    }
+    const prevOverride = scene.overrideMaterial;
+    r.setMRT(null);
+    r.setRenderTarget(this.backTarget);
+    scene.overrideMaterial = this.backMaterial;
+    try { r.render(scene, camera); } finally { scene.overrideMaterial = prevOverride; }
   }
 
   /** The last render's inputs (null before the first render). */
@@ -360,6 +422,7 @@ export class FrameGBuffer {
       sceneColor: g(this.textures.output!),
       lit: this.textures.lit ? g(this.textures.lit) : undefined,
       clearcoat: this.textures.clearcoat ? g(this.textures.clearcoat) : undefined,
+      ...(this.backFaceDepth && this.backTarget ? { backDepth: g(this.textures.backDepth!) } : {}),
     };
   }
 
@@ -367,5 +430,8 @@ export class FrameGBuffer {
     this.renderTarget.dispose();
     this.litTarget?.dispose();
     this.textures.depth.dispose();
+    this.backTarget?.dispose();
+    this.textures.backDepth?.dispose();
+    this.backMaterial?.dispose();
   }
 }
