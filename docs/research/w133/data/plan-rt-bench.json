@@ -1,0 +1,12 @@
+{
+  "rounds": 2,
+  "job": "bench-timing.js",
+  "configs": [
+    { "name": "carConcept w50 lobe occlusion", "url": "showcase/bench.html?manual&scene=carConcept&pose=w50&size=1920x1080&aa=off&timestamps=1&left=ours-rt&right=ours-rt",
+      "prelude": "const POSE = 'w50', ROUNDS = 6, N = 20; const CONFIGS = [['off (0)', { 't.hitLobeOcclusionRays': 0 }], ['default (2)', {}]];" },
+    { "name": "sponza low lobe occlusion", "url": "showcase/bench.html?manual&scene=sponza&pose=low&size=1920x1080&aa=off&timestamps=1&left=ours-rt&right=ours-rt",
+      "prelude": "const POSE = 'low', ROUNDS = 6, N = 20; const CONFIGS = [['off (0)', { 't.hitLobeOcclusionRays': 0 }], ['default (2)', {}]];" },
+    { "name": "sponza low alpha test", "url": "showcase/bench.html?manual&scene=sponza&pose=low&size=1920x1080&aa=off&timestamps=1&left=ours-rt&right=ours-rt",
+      "prelude": "const POSE = 'low', ROUNDS = 4, N = 20; const CONFIGS = [['alpha off', { rtAlpha: false }], ['default', {}]];" }
+  ]
+}

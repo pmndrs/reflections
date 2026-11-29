@@ -43,6 +43,8 @@ An interleaved A/B in one page (`--only probe-lookup-ab`, 3 rounds, `w63/run4-ab
 
 **The threshold.** Run 1 measured the unrolled walk at 0.36 ms (4 volumes) and 0.78 (8). Run 3 measured the grid at 0.54-0.62 and 0.70-0.72. The two cross between 4 and 8. `PROBE_UNROLL_MAX_VOLUMES = 4` keeps every set of up to 4 volumes byte-identical to the shader it compiled before (the shipped scenes: rooms 2, offscreen 3), and 5-8 volumes are within ~0.1 ms either way. Re-time this on a quiet GPU and on a discrete GPU before tuning it (backlog).
 
+**W133 re-time (quiet machine, 2026-11-30; `docs/research/w133/`).** Per stage with `__p.stageTimes` (G-buffer = the lit materials, composite), the walk switched in one page with a 3 s settle after each rebuild (without it, frames after a rebuild read up to 2x for a few seconds: much of the noise above). Lookup ms (all stages minus the probe-free frame), unrolled / grid, median of 3 ABBA rounds (spread <= 0.02 ms): rooms 2: 0.46 / 0.89, 4: 0.62 / 0.91, 5: 0.66 / 0.89, 6: 0.74 / 0.91, 7: 0.92 / 0.91, 8: 1.26 / 0.93, 32: 15.8 / 1.16; offscreen 5: 0.59 / 0.84, 6: 0.68 / 0.88, 7: 0.81 / 0.84, 8: 1.10 / 0.86; Sponza 6: 0.78 / 1.06, 7: 0.93 / 1.06, 8: 1.28 / 1.06, 32: 16.6 / 1.39. The crossover is at 7, so `PROBE_UNROLL_MAX_VOLUMES` is 6. Pixels: 5 and 6 volumes, unrolled vs grid, `probeSpecular` and `noSSR` 0 px differ on rooms, offscreen and Sponza (`w133/scripts/parity56.js`); `--only probe-parity` against a base shot before the change 0 px. A discrete GPU is still untried. The unrolled cost now sits mostly in the composite (32 volumes: 15 of 16 ms), not the materials as in run 1: W109's paired material walk and the composite's later lookups changed the split.
+
 ## What the other engines do
 
 | engine | how a pixel finds its probes | build | source; what is inferred |
@@ -65,7 +67,7 @@ Every engine with many probes culls them into a short list before the pixel walk
   - masked-out volumes (an empty box) are in no cell.
   The irradiance block moves back by the grid's rows. `probeIrradianceRow` and `probeTableRows` include them, so every caller follows: 64 KB more per table up to 96 volumes. `ProbeSet` and three's `packReflectionProbesTable` pass `capacity`.
 - **Lookup** (`packages/core/src/probes/lookup.ts`, the same for the proxy share):
-  - Up to `PROBE_UNROLL_MAX_VOLUMES` (4) volumes known at compile time (`count`), the unrolled walk as before.
+  - Up to `PROBE_UNROLL_MAX_VOLUMES` (4 at W63; 6 since W133) volumes known at compile time (`count`), the unrolled walk as before.
   - Otherwise, the grid walk: P's cell, its set bits in table order, `countTrailingZeros`, and a stop once `remaining` is 0.
   - P outside the grid walks nothing (the environment only). A table without a grid lists every volume.
   - Several atlases on the grid walk pick each volume's atlas by the table branch.
