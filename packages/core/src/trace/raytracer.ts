@@ -796,7 +796,7 @@ export class RaytracerTraceProvider implements TraceProvider {
       ...this.format,
       traceSlot: slot,
       rayMasks: this.rayMasks,
-      scene: { slot: { group: slot.group, firstBinding: slot.firstBinding + walk }, layout: this.copy.layout, packing: this.packing, ...(textures ? { textures } : {}) },
+      scene: { slot: { group: slot.group, firstBinding: slot.firstBinding + walk }, layout: this.copy.layout, packing: this.packing, ...(textures ? { textures } : {}), ...(this.envMap ? { envMap: true } : {}) },
       shade: this.options.shade ?? {},
       minify: this.options.minify ?? true,
       ...(alpha ? { triangleFilter: null } : {}),
@@ -804,6 +804,13 @@ export class RaytracerTraceProvider implements TraceProvider {
     const o = textureOptions(this.options);
     return module + (textures ? texturedMaterialWgsl(o.cone) : materialWgsl) + (alpha ? alphaFilterWgsl(this.alphaPlan!, o.alphaCone) : '') + shadowMaskWgsl(this.shadowMasks) + seamWgsl;
   }
+
+  /**
+   * @pmndrs/raytracer 0.2.0 (P2.8a item 5): the scene has an environment MAP, so `rtShadeMiss` and the environment light
+   * samples read the map instead of its mean (about 4 KB more WGSL, hence the minified module). Without a map nothing is added
+   * and the module is the 0.1.0 text. `shade.envSampling: 'importance'` needs it too (it throws without a map).
+   */
+  get envMap() { return !!this.scene.lights?.environment?.map; }
 
   /** W120 (D5920): some instance has `castShadow: false`. */
   get hasNonCasters() { return this.scene.instances.some((i) => i.castShadow === false); }
