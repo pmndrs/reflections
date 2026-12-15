@@ -63,10 +63,15 @@ export class ThreeHitShading {
    * `reflectionProbesTableBuffer`), or null while three hasn't made it: the hit shading then keeps its own copy.
    */
   constructor(private readonly device: GPUDevice, private readonly gpu: (t: THREE.Texture) => GPUTexture,
-    private readonly sharedTable?: (probes: ReflectionProbes) => GPUBuffer | null) {}
+    private readonly sharedTable?: (probes: ReflectionProbes) => GPUBuffer | null,
+    /** P1.5b (D5210): the combination, rtShade + the probes' bounce light (core `probeHitShading`'s `raytracer`). Needs probes: with none, `shading` is null. */
+    private readonly combined?: { samples?: number }) {}
 
   /** The compiled shading (after `prepare`). */
   get shading(): HitShading { return (this.probe ?? this.env)!; }
+
+  /** The combined probe shading (`combined` option, after `prepare` with baked probes), or null. */
+  get combinedShading(): ProbeHitShading | null { return this.combined ? this.probe : null; }
 
   /** 'probes' or 'environment' (after `prepare`). */
   get kind(): 'probes' | 'environment' { return this.probe ? 'probes' : 'environment'; }
@@ -77,11 +82,16 @@ export class ThreeHitShading {
    */
   prepare(environment: THREE.Texture, probes: ReflectionProbes | null): boolean {
     let key: string;
+    if (this.combined && !(probes?.texture && probes.bakedProbes)) { // the combination has no environment-only form
+      const changed = this.key !== '';
+      this.destroyShading(); this.key = ''; this.source = null;
+      return changed;
+    }
     if (probes?.texture && probes.bakedProbes) {
       const layout = probeLayoutFor(probes);
       // several atlases (D4700): their count and each volume's atlas are compiled in (D4702)
       // and whether a probe is oriented (T23): the oriented-box path is compiled in only then, as in the probe node
-      key = `probes:${layout.id}:${layout.mipLevelCount}:${probes.bakedProbes.length}:${atlasSignature(probes)}:${orientedSignature(probes) ? 'o' : ''}`;
+      key = `${this.combined ? 'combined:' : ''}probes:${layout.id}:${layout.mipLevelCount}:${probes.bakedProbes.length}:${atlasSignature(probes)}:${orientedSignature(probes) ? 'o' : ''}`;
       this.source = { kind: 'probes', probes };
     } else {
       key = (environment as THREE.CubeTexture).isCubeTexture ? 'cube' : 'equirect';
@@ -92,7 +102,8 @@ export class ThreeHitShading {
     this.key = key;
     if (this.source.kind === 'probes') {
       const p = this.source.probes;
-      this.probe = probeHitShading(this.device, { layout: probeLayoutFor(p), mirrorX: true, count: p.bakedProbes.length, ...atlasOptions(p), orientedVolumes: orientedSignature(p) });
+      this.probe = probeHitShading(this.device, { layout: probeLayoutFor(p), mirrorX: true, count: p.bakedProbes.length, ...atlasOptions(p), orientedVolumes: orientedSignature(p) },
+        this.combined ? { raytracer: this.combined } : {});
     } else {
       this.env = environmentHitShading(this.device, key as EnvironmentMapping);
     }
