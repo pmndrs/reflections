@@ -15,7 +15,7 @@
   },
   "peerDependencies": {
     "@pmndrs/bvh": "^0.1.0",
-    "@pmndrs/raytracer": "^0.2.0"
+    "@pmndrs/raytracer": "^0.3.0"
   },
   "peerDependenciesMeta": {
     "@pmndrs/bvh": {
@@ -27,6 +27,6 @@
   },
   "devDependencies": {
     "@pmndrs/bvh": "^0.1.0",
-    "@pmndrs/raytracer": "^0.2.0"
+    "@pmndrs/raytracer": "^0.3.0"
   }
 }
