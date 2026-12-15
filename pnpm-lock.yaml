@@ -15,11 +15,11 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0(@babylonjs/core@9.35.0)(three@0.187.0)
       '@pmndrs/pathtracer':
-        specifier: ^0.2.0
-        version: 0.2.0(@babylonjs/core@9.35.0)(three@0.187.0)
+        specifier: ^0.3.0
+        version: 0.3.0(@babylonjs/core@9.35.0)(three@0.187.0)
       '@pmndrs/raytracer':
-        specifier: ^0.2.0
-        version: 0.2.0(@babylonjs/core@9.35.0)(three@0.187.0)
+        specifier: ^0.3.0
+        version: 0.3.0(@babylonjs/core@9.35.0)(three@0.187.0)
       '@pmndrs/reflections-babylon':
         specifier: workspace:*
         version: link:packages/babylon
@@ -107,8 +107,8 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0(@babylonjs/core@9.35.0)(three@0.187.0)
       '@pmndrs/raytracer':
-        specifier: ^0.2.0
-        version: 0.2.0(@babylonjs/core@9.35.0)(three@0.187.0)
+        specifier: ^0.3.0
+        version: 0.3.0(@babylonjs/core@9.35.0)(three@0.187.0)
 
   packages/pixi:
     dependencies:
@@ -369,11 +369,11 @@ packages:
       three:
         optional: true
 
-  '@pmndrs/pathtracer@0.2.0':
-    resolution: {integrity: sha512-VOvCJlnoW2CPjbk8/pyUKnrIF/1yOGG5itzIpS23eTUSgT1iDQYpHyYYrDkk0+QZtRzpL/q8DL8UUZI31qAfPQ==}
+  '@pmndrs/pathtracer@0.3.0':
+    resolution: {integrity: sha512-sshJWvvo2YTRtYMx8vTSHKIp5WMw52bX4+oYOXQUuGPm2C9oL/pM4Xlh6z/9ZwHPDEjkTBF6ncYBrHNhG3WiaA==}
 
-  '@pmndrs/raytracer@0.2.0':
-    resolution: {integrity: sha512-WDQVScw97M2h7rXOpDU7CymUIQgMT6Y8f70sY1ELAvlnaqoVf/oUC81WfEPkkThkkM92c7Xrh6lgXBUL34a3Kg==}
+  '@pmndrs/raytracer@0.3.0':
+    resolution: {integrity: sha512-YJb87xslkvU4SKeezohCqzJ4VwOq7N387f24Tm41ZohSuJnfahl2O8V1l8dOSLu+aJlLtZo5IPrS2xm5ooLPwA==}
 
   '@pmndrs/scheduler@0.3.0':
     resolution: {integrity: sha512-zz1//QQphScVT8Hk/s9IIJBII8l0SIdN8DOKHChgE7BZfnJZiaZgXtpnhmRBVKsZeJBvMNvbGA/ALeqlIK3TbA==}
@@ -1189,14 +1189,14 @@ snapshots:
     optionalDependencies:
       three: 0.187.0
 
-  '@pmndrs/pathtracer@0.2.0(@babylonjs/core@9.35.0)(three@0.187.0)':
+  '@pmndrs/pathtracer@0.3.0(@babylonjs/core@9.35.0)(three@0.187.0)':
     dependencies:
-      '@pmndrs/raytracer': 0.2.0(@babylonjs/core@9.35.0)(three@0.187.0)
+      '@pmndrs/raytracer': 0.3.0(@babylonjs/core@9.35.0)(three@0.187.0)
     transitivePeerDependencies:
       - '@babylonjs/core'
       - three
 
-  '@pmndrs/raytracer@0.2.0(@babylonjs/core@9.35.0)(three@0.187.0)':
+  '@pmndrs/raytracer@0.3.0(@babylonjs/core@9.35.0)(three@0.187.0)':
     dependencies:
       '@pmndrs/bvh': 0.1.3(@babylonjs/core@9.35.0)(three@0.187.0)
       '@pmndrs/downsampler': 0.1.1(three@0.187.0)
