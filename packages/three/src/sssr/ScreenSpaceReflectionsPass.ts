@@ -135,8 +135,32 @@ export interface ScreenSpaceTraceOptions {
    * 7 storage buffers with the packed scene copy, D5450, so WebGPU's default 8 suffice); with another provider it warns once
    * and the probes shade. Stochastic (one light sample per hit per frame): meant for a denoised frame. `true` = 1 sample;
    * `{ samples }` = more. The on-screen re-shade (`settings.hitShading`) keeps the probes either way.
+   *
+   * P1.5b (D5210): one of three modes, as a string or `{ mode, samples }`. `'probes'` (= false, the default): the probes
+   * (or the environment) shade traced hits. `'rtShade'` (= true): the one bounce above, nothing indirect. `'combined'`:
+   * `rtShade`'s light PLUS the probes' bounce light (`albedo x probe(P, N)` and the probe along R for the specular lobe), which
+   * is right only with probes baked without emitters and sky (`ReflectionProbes.bake(..., { excludeEmitters: true })`, passed as
+   * {@link bounceProbes}); the scene's own probes there count the lamps and the sky twice (docs/DIVERGES.md D5210). Without
+   * baked probes `'combined'` is `'rtShade'`.
    */
-  raytracerHitShading?: boolean | { samples?: number };
+  raytracerHitShading?: boolean | RaytracerHitShadingMode | { mode?: RaytracerHitShadingMode; samples?: number };
+  /**
+   * P1.5b (D5210): the probes the `'combined'` hit shading adds, baked with `excludeEmitters` (see `raytracerHitShading`).
+   * Default: the scene's lighting probes (the ones the 'probes' mode lights hits with: they hold the emitters and the sky, so
+   * those are counted twice); null: none (`'combined'` is then `'rtShade'`).
+   */
+  bounceProbes?: ReflectionProbes | null;
+}
+
+/** P1.5b (D5210): what shades a traced hit, see {@link ScreenSpaceTraceOptions.raytracerHitShading}. */
+export type RaytracerHitShadingMode = 'probes' | 'rtShade' | 'combined';
+
+/** `raytracerHitShading` as a mode and a sample count (`true` = rtShade, false / undefined = probes). */
+function hitShadingMode(want: ScreenSpaceTraceOptions['raytracerHitShading']): { mode: RaytracerHitShadingMode; samples: number } {
+  if (!want) return { mode: 'probes', samples: 1 };
+  if (want === true) return { mode: 'rtShade', samples: 1 };
+  if (typeof want === 'string') return { mode: want, samples: 1 };
+  return { mode: want.mode ?? 'rtShade', samples: Math.max(1, Math.floor(want.samples ?? 1)) };
 }
 
 const make = (name: string, w: number, h: number, type: THREE.TextureDataType, format: THREE.AnyPixelFormat) => {
@@ -221,6 +245,8 @@ export class ScreenSpaceReflectionsPass {
   private hitShading: ThreeHitShading | null = null;
   /** W82: the raytracer's hit shading for the traced pass, while `trace.raytracerHitShading` is on (and the provider can). */
   private rtShade: RaytracerHitShading | null = null;
+  /** P1.5b (D5210): the combined shading (rtShade + the bounce probes), while `raytracerHitShading` is 'combined' and probes are baked. */
+  private combined: ThreeHitShading | null = null;
   private rtShadeKey = '';
   private rtShadeWarned = false;
   /** W89 (D5451): the traced pass could not be built for this provider / hit shading (device limits): no retry each frame. */
@@ -305,7 +331,7 @@ export class ScreenSpaceReflectionsPass {
   readTraceStats(): Promise<TracedReflectionsStats | null> { return this.rt ? this.rt.readStats() : Promise.resolve(null); }
 
   /** W82 (T70): turn `trace.raytracerHitShading` on / off (or change its sample count) after attaching a provider; recompiles the traced pass on the next frame. No-op without a provider. */
-  setRaytracerHitShading(on: boolean | { samples?: number }): void {
+  setRaytracerHitShading(on: NonNullable<ScreenSpaceTraceOptions['raytracerHitShading']>): void {
     if (this.traceOptions) this.traceOptions = { ...this.traceOptions, raytracerHitShading: on };
     this.traceFailed = null; this._traceError = null;
   }
@@ -405,8 +431,13 @@ export class ScreenSpaceReflectionsPass {
     if (this.rt && tracing) {
       // traced misses take black like the tracer's fallback: the composite adds probes /
       // environment for 1 - confidence, exactly the term three's lit image already has
-      if (this.rtShade) this.rtShade.setFrame(frame.frameIndex);
-      this.rt.dispatch(cmd, { tracer: core, inputs, hitShadingBindGroup: this.rtShade?.bindGroup ?? hitShadingBindGroup }, { ...this.traceSettings, hitColor: useHistory ? 'history' : 'current', hitShading, hitLobeFilter: this.traceSettings.hitLobeFilter ?? this.settings.hitLobeFilter, hitShadeOcclusion: this.traceSettings.hitShadeOcclusion ?? this.settings.hitShadeOcclusion,
+      let tracedGroup = hitShadingBindGroup;
+      if (this.rtShade) { this.rtShade.setFrame(frame.frameIndex); tracedGroup = this.rtShade.bindGroup; }
+      else if (this.combined?.combinedShading) {
+        tracedGroup = this.combined.bindGroup(this.traceOptions?.environmentIntensity ?? this.sceneEnvironmentIntensity, this.traceOptions && this.traceOptions.lights !== false ? this.sceneLights : {});
+        this.combined.combinedShading.setFrame(frame.frameIndex);
+      }
+      this.rt.dispatch(cmd, { tracer: core, inputs, hitShadingBindGroup: tracedGroup }, { ...this.traceSettings, hitColor: useHistory ? 'history' : 'current', hitShading, hitLobeFilter: this.traceSettings.hitLobeFilter ?? this.settings.hitLobeFilter, hitShadeOcclusion: this.traceSettings.hitShadeOcclusion ?? this.settings.hitShadeOcclusion,
         hitLobeFilterMixed: this.traceSettings.hitLobeFilterMixed ?? this.settings.hitLobeFilterMixed,
         hitLobeFilterMixedReproject: this.traceSettings.hitLobeFilterMixedReproject ?? this.settings.hitLobeFilterMixedReproject, // W115 (T13, D5820)
         roughnessThreshold: this.settings.roughnessThreshold, fallbackColor: [0, 0, 0],
@@ -515,8 +546,14 @@ export class ScreenSpaceReflectionsPass {
   }
 
   private rtShadeWanted(): string {
-    const w = this.traceOptions?.raytracerHitShading;
-    return w ? String(typeof w === 'object' ? w.samples ?? 1 : 1) : '';
+    const { mode, samples } = hitShadingMode(this.traceOptions?.raytracerHitShading);
+    return mode === 'probes' ? '' : `${mode}:${samples}`;
+  }
+
+  /** The probes the combined shading adds (`bounceProbes`, else the scene's lighting probes). */
+  private bounceProbes(): ReflectionProbes | null {
+    const t = this.traceOptions;
+    return t?.bounceProbes !== undefined ? t.bounceProbes : t?.probes !== undefined ? t.probes : this.sceneProbes;
   }
 
   private createTraced(w: number, h: number) {
@@ -525,15 +562,28 @@ export class ScreenSpaceReflectionsPass {
     const f = this.traceFailed;
     if (f && f.provider === trace.provider && f.shading === this.hitShading!.shading && f.rtShade === this.rtShadeWanted()) return;
     this.rtShade?.destroy(); this.rtShade = null;
-    const want = trace.raytracerHitShading;
-    if (want) {
-      if (trace.provider.capabilities.hitShade) this.rtShade = raytracerHitShading(this.device, { samples: typeof want === 'object' ? want.samples : 1 });
-      else if (!this.rtShadeWarned) { this.rtShadeWarned = true; console.warn(`raytracerHitShading needs a provider with traceHitShade (createRaytracerTraceProviderFromObjects); ${trace.provider.name} has none: the probes shade traced hits`); }
+    this.combined?.destroy(); this.combined = null;
+    const want = hitShadingMode(trace.raytracerHitShading);
+    if (want.mode !== 'probes') {
+      if (!trace.provider.capabilities.hitShade) {
+        if (!this.rtShadeWarned) { this.rtShadeWarned = true; console.warn(`raytracerHitShading needs a provider with traceHitShade (createRaytracerTraceProviderFromObjects); ${trace.provider.name} has none: the probes shade traced hits`); }
+      } else {
+        if (want.mode === 'combined') {
+          const c = new ThreeHitShading(this.device, (t) => this.gpu(t), (p) => reflectionProbesTableBuffer(p, this.renderer), { samples: want.samples });
+          c.prepare(this.environmentTexture(), this.bounceProbes());
+          if (c.combinedShading) this.combined = c;
+          else {
+            c.destroy();
+            if (!this.rtShadeWarned) { this.rtShadeWarned = true; console.warn("raytracerHitShading 'combined' needs baked probes (bounceProbes, or the scene's probes): rtShade alone shades traced hits"); }
+          }
+        }
+        if (!this.combined) this.rtShade = raytracerHitShading(this.device, { samples: want.samples });
+      }
     }
     this.rtShadeKey = this.rtShadeWanted();
     try {
       this.rt = createTracedReflections(this.device, {
-        width: w, height: h, provider: trace.provider, hitShading: this.rtShade ?? this.hitShading!.shading, timestamps: this.options.timestamps ?? false,
+        width: w, height: h, provider: trace.provider, hitShading: this.rtShade ?? this.combined?.shading ?? this.hitShading!.shading, timestamps: this.options.timestamps ?? false,
         source: this.gpu(this.source), // W128 (T46, D606): written in place, no copy per frame
       });
       this._traceError = null;
@@ -541,6 +591,7 @@ export class ScreenSpaceReflectionsPass {
       // W89 (D5451): e.g. a device with WebGPU's default 8 storage buffers per stage and a configuration that binds more.
       // The tracer's misses then keep its own fallback (no `missesTraced`), the composite adds the probes: no black frame.
       this.rtShade?.destroy(); this.rtShade = null;
+      this.combined?.destroy(); this.combined = null;
       this.rt = null;
       this.traceFailed = { provider: trace.provider, shading: this.hitShading!.shading, rtShade: this.rtShadeKey };
       this._traceError = String((e as Error)?.message ?? e);
@@ -576,6 +627,8 @@ export class ScreenSpaceReflectionsPass {
     if (this.core && wantBackFace !== this.coreBackFace) { this.rt?.destroy(); this.rt = null; this.core.destroy(); this.core = null; }
     // W82: toggling raytracerHitShading (or its sample count) recompiles the traced pass only
     if (this.rt && this.rtShadeKey !== this.rtShadeWanted()) { this.rt.destroy(); this.rt = null; }
+    // P1.5b: the combined shading's probes changed layout (or got baked): its compiled lookup follows
+    if (this.rt && this.combined && this.combined.prepare(this.environmentTexture(), this.bounceProbes())) { this.rt.destroy(); this.rt = null; }
     const c = this.core;
     // W128 (T46, D606): core writes into this pass's three textures; should three have reallocated one (a dispose), rebuild
     const same = c && c.outputs.radiance === this.gpu(this.radiance) && c.outputs.confidence === this.gpu(this.confidence)
@@ -614,6 +667,7 @@ export class ScreenSpaceReflectionsPass {
     this.rt = null;
     this.hitShading?.destroy();
     this.rtShade?.destroy();
+    this.combined?.destroy();
     this.half?.destroy();
     this.halfTimer?.destroy();
     this.blackEnvironment?.dispose();

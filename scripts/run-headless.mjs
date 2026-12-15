@@ -4,7 +4,7 @@
 //   pnpm check                       # starts the examples server if needed, runs every check
 //   pnpm check -- --compare <url>    # also diff examples/probes against another build of the same
 //                                    # page (e.g. the denoiser repo's three-temporal/reflection-probes.html)
-//   pnpm check -- --only scenes      # run one section (probes | bc6h | scenes | regressions | sssr-core | ssr | hybrid | ssr-rt | babylon | ssr-rt-builders (alias ssr-rt-bvh) | pixi3d | probe-core | probe-bench | ssr-bench | nrc | showcase | showcase-compare | quickstart | r3f | bench | probe-layouts)
+//   pnpm check -- --only scenes      # run one section (probes | bc6h | scenes | regressions | sssr-core | ssr | hybrid | ssr-rt | babylon | ssr-rt-builders (alias ssr-rt-bvh) | pixi3d | probe-core | probe-bench | ssr-bench | nrc | hit-shading | showcase | showcase-compare | quickstart | r3f | bench | probe-layouts)
 //   pnpm check -- --only catalog [--thumbs] [--pages a,b]   # W92: every page in examples/catalog.ts loads, renders, logs no error; --thumbs writes the card images
 //   pnpm check -- --only engines     # W96: engines/three, r3f, babylon and core side by side at the same views (ENGINE_VIEWS, ENGINE_PAGES, ENGINE_FRAMES)
 //   pnpm check -- --only reflection-motion       # W131 (T7): the upscaler's reflection motion, smear in an orbit per mode (RM_SCENES / RM_CONFIGS, scripts/reflection-motion.mjs)
@@ -5176,6 +5176,30 @@ async function main() {
     if (only === 'flicker') await flicker({ openPage, check, PORT, OUT, results, savePng }, pages); // W85 (T1): flicker metrics over scenes x configs (scripts/flicker.mjs)
     if (only === 'reflection-motion') await reflectionMotion({ openPage, check, PORT, OUT, results, savePng }, pages); // W131 (T7): smear in motion per reflection-motion mode (scripts/reflection-motion.mjs)
     if (only === 'ssr-exp-run') await ssrExpRun({ openPage, check, PORT, OUT, results, savePng }, pages); // X0 (W70): one metric call on one page (SSR_EXP_URL, SSR_EXP_EVAL)
+
+    if (only === 'hit-shading') {
+      // P1.5b (examples/hit-shading): probes / rtShade / combined hit shading per material vs @pmndrs/pathtracer at maxDepth 1, 2 and 8. On request only
+      // (`--only hit-shading`, `HS_SCENES=cornell,lamp-floor,sun-floor`, `HS_QUICK=1` for a smoke size); the numbers are in docs/research/p15b.
+      console.log('examples/hit-shading:');
+      const hp = await openPage(`http://127.0.0.1:${PORT}/hit-shading/`);
+      pages.push(hp);
+      await hp.T(`new Promise((res) => { const t = setInterval(() => { if (window.__p) { clearInterval(t); res(1); } }, 200); })`);
+      if (!(await hp.T('window.__p.available'))) check('hit-shading: page starts', false, await hp.T('String(window.__p.error)'));
+      else {
+        const quick = process.env.HS_QUICK === '1';
+        const scenes = process.env.HS_SCENES ? process.env.HS_SCENES.split(',') : null;
+        const r = await hp.T(`window.__p.run(${JSON.stringify(scenes)}, ${JSON.stringify({ ...(quick ? { size: 32, frames: 16, spp: 32, resolution: 64 } : {}), ...(process.env.HS_LIGHTS ? { lights: Number(process.env.HS_LIGHTS) } : {}), ...(process.env.HS_ENV ? { envSampling: process.env.HS_ENV } : {}) })})`);
+        for (const s of r.results) {
+          const all = s.rows['all surfaces'];
+          console.log(`  ${s.scene}: ${s.pixels} px, pt depth 1/2/8 mean ${all.pt1.toFixed(4)} / ${all.pt2.toFixed(4)} / ${all.pt8.toFixed(4)}`);
+          for (const [label, row] of Object.entries(s.rows)) {
+            console.log(`    ${label.padEnd(14)} px ${String(row.px).padStart(5)}  ` + ['probes', 'rtshade', 'combined', 'combined-naive'].map((a) => `${a} ${[1, 2, 8].map((d) => row[a + '/pt' + d].toFixed(3)).join('/')}`).join('  '));
+          }
+          check(`hit-shading ${s.scene}: every hit shading renders finite output`, s.nonFinite === 0, `${s.nonFinite} non-finite values`);
+        }
+        check('hit-shading: no device errors', r.deviceErrors.length === 0, r.deviceErrors.join(' | ').slice(0, 300));
+      }
+    }
 
     if (only === 'nrc') {
       // W86 (examples/nrc, experimental): NRC / probes / rtShade hit shading of mirror reflections vs a path-traced reference. Needs the sibling

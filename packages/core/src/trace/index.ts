@@ -5,7 +5,7 @@ export {
 } from './provider';
 export {
   environmentHitShading, probeHitShading, raytracerHitShading, HIT_MAX_DIRECTIONAL, HIT_MAX_HEMISPHERE, FALLBACK_SHADE_LOBE_WGSL, SCREEN_VISIBILITY_WGSL, shadeLobeWgslFor,
-  type EnvironmentHitShading, type EnvironmentMapping, type HitLights, type ProbeHitShading, type ProbeHitShadingSource, type ProbeHitShadingResources, type RaytracerHitShading,
+  type EnvironmentHitShading, type EnvironmentMapping, type HitLights, type ProbeHitShading, type ProbeHitShadingOptions, type ProbeHitShadingSource, type ProbeHitShadingResources, type RaytracerHitShading,
 } from './hitShading';
 export {
   createTracedReflections,

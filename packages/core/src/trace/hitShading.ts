@@ -297,9 +297,11 @@ function hitLightingUniform(device: GPUDevice, label: string) {
   const uniform = device.createBuffer({ label, size: UNIFORM_BYTES, usage: 0x40 | 0x8 /* UNIFORM | COPY_DST */ });
   const data = new ArrayBuffer(UNIFORM_BYTES);
   const f = new Float32Array(data), u = new Uint32Array(data);
+  let frame = 0;
   const setLighting = (k: number, lights: HitLights = {}) => {
     f.fill(0);
     f[0] = k;
+    u[6] = frame; // `counts.z`: the combined shading's per-frame seed (setFrame; unused by the others)
     const dirs = (lights.directional ?? []).slice(0, HIT_MAX_DIRECTIONAL);
     const hemis = (lights.hemisphere ?? []).slice(0, HIT_MAX_HEMISPHERE);
     u[4] = dirs.length; u[5] = hemis.length;
@@ -309,7 +311,11 @@ function hitLightingUniform(device: GPUDevice, label: string) {
     device.queue.writeBuffer(uniform, 0, data);
   };
   setLighting(1);
-  return { uniform, setLighting };
+  /** Seeds the combined shading's light samples; rewrites the uniform with the lighting last set. */
+  let last: [number, HitLights] = [1, {}];
+  const setLightingKeep = (k: number, lights: HitLights = {}) => { last = [k, lights]; setLighting(k, lights); };
+  const setFrame = (n: number) => { frame = n >>> 0; setLighting(last[0], last[1]); };
+  return { uniform, setLighting: setLightingKeep, setFrame };
 }
 
 export interface EnvironmentHitShading extends HitShading {
@@ -377,7 +383,25 @@ export interface ProbeHitShading extends HitShading {
   createBindGroup(resources: ProbeHitShadingResources): GPUBindGroup;
   /** Environment intensity (scales the probe term, as three's `environmentIntensity`) and lights. */
   setLighting(intensity: number, lights?: HitLights): void;
+  /** The combined shading (`options.raytracer`) only: seeds this frame's light samples (any integer; change it every frame). */
+  setFrame(frame: number): void;
   destroy(): void;
+}
+
+/** Options of {@link probeHitShading}. */
+export interface ProbeHitShadingOptions {
+  /**
+   * P1.5b (D5210): the COMBINATION. The hit is lit by the provider's `traceHitShade` (emission + `samples` light
+   * samples with their shadow rays: triangle lamps, the sun, the environment; @pmndrs/raytracer's `rtShade`) PLUS a probe
+   * term for what `rtShade` leaves out, the light that reaches the hit after bouncing off other surfaces:
+   * `albedo x probe(P, N, roughness 1)` on the diffuse side and the probes along R on the specular side. The probes must
+   * therefore not hold what `rtShade` already samples (emitters seen directly, the sky): bake them with the three
+   * adapter's `excludeEmitters`. With probes that do hold them the light is counted twice (the probe term is then the whole
+   * irradiance, direct light included). The scene's directional lights are not looked up here (the provider's sun is
+   * sampled by `rtShade`); hemisphere lights are, unshadowed. Needs `capabilities.hitShade`. Stochastic (the pixel and
+   * `setFrame` seed the samples): meant for the denoised frame.
+   */
+  raytracer?: { samples?: number };
 }
 
 // The probe lookup module sits at bindings 0..2 of group 3 (atlas, sampler, table: a ProbeSet's
@@ -406,6 +430,45 @@ fn shadeTracedHit(hit: Hit, P: vec3f, N: vec3f, dir: vec3f) -> vec3f {
 }
 `;
 
+// P1.5b (D5210): the combination. rtShade's light (emission, lamps, sun, sky: with shadow rays) + the probes' bounce
+// light (needs probes baked without emitters and sky, see ProbeHitShadingOptions.raytracer). `counts.z` = the frame.
+const hitHemisphereLights = /* wgsl */ `
+fn hitHemisphereLights(N: vec3f) -> vec3f {
+  var E = vec3f(0.0);
+  for (var i = 0u; i < min(hitEnv.counts.y, ${HIT_MAX_HEMISPHERE}u); i++) {
+    E += mix(hitEnv.hemiGround[i].rgb, hitEnv.hemiSky[i].rgb, dot(N, hitEnv.hemiUp[i].xyz) * 0.5 + 0.5);
+  }
+  return E * 0.31830989;
+}`;
+const combinedShade = (samples: number) => /* wgsl */ `
+const HIT_SHADOW_RAY_LENGTH: f32 = 1e30;
+${hitHemisphereLights}
+const RTP_SHADE_SAMPLES: u32 = ${samples}u;
+fn rtpShadeHash(v: u32) -> u32 {
+  let state = v * 747796405u + 2891336453u;
+  let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return (word >> 22u) ^ word;
+}
+fn rtpShadeRand(seed: u32, k: u32) -> f32 { return f32(rtpShadeHash(seed ^ rtpShadeHash(k + 0x9e3779b9u)) >> 8u) * 5.9604644775390625e-8; }
+fn hitSpecularRadiance(P: vec3f, R: vec3f, roughness: f32) -> vec3f {
+  return probeRadianceWithEnvironment${PROBE_HIT_SUFFIX}(P, R, roughness) * hitEnv.intensity.x;
+}
+${SPECULAR}
+fn shadeTracedHit(hit: Hit, P: vec3f, N: vec3f, dir: vec3f) -> vec3f {
+  let m = traceHitMaterial(hit);
+  let origin = P - dir * hit.t;
+  let seed = rtpShadeHash((hsoPixel.x * 0x8da6b343u) ^ (hsoPixel.y * 0xd8163841u) ^ rtpShadeHash(hitEnv.counts.z));
+  var direct = vec3f(0.0);
+  for (var i = 0u; i < RTP_SHADE_SAMPLES; i++) {
+    let u = vec3f(rtpShadeRand(seed, 3u * i), rtpShadeRand(seed, 3u * i + 1u), rtpShadeRand(seed, 3u * i + 2u));
+    direct += traceHitShade(hit, origin, dir, u);
+  }
+  direct /= f32(RTP_SHADE_SAMPLES);
+  let E = probeRadianceWithEnvironment${PROBE_HIT_SUFFIX}(P, N, 1.0);
+  return hitShadeSurface(hit, P, N, dir, direct, m.albedo * (E * hitEnv.intensity.x + hitHemisphereLights(N)));
+}
+`;
+
 const isProbeSet = (s: ProbeHitShadingSource): s is ProbeSet => typeof (s as ProbeSet).wgsl === 'function';
 
 /**
@@ -420,7 +483,8 @@ const isProbeSet = (s: ProbeHitShadingSource): s is ProbeSet => typeof (s as Pro
  *   const rt = createTracedReflections(device, { ..., hitShading: shading });
  *   rt.dispatch(cmd, { ..., hitShadingBindGroup: shading.createBindGroup({ atlas: set.atlasView, sampler: set.sampler, table: set.table, atlases: set.atlasViews.slice(1) }) });
  */
-export function probeHitShading(device: GPUDevice, source: ProbeHitShadingSource): ProbeHitShading {
+export function probeHitShading(device: GPUDevice, source: ProbeHitShadingSource, options: ProbeHitShadingOptions = {}): ProbeHitShading {
+  const combined = options.raytracer ? Math.max(1, Math.floor(options.raytracer.samples ?? 1)) : 0;
   const layoutDesc = source.layout;
   const C = 0x4;
   // atlases 1.. of a multi-size set (D4700) after the uniform (D4702)
@@ -436,12 +500,15 @@ export function probeHitShading(device: GPUDevice, source: ProbeHitShadingSource
       ...Array.from({ length: atlases - 1 }, (_, k) => texture(4 + k)),
     ],
   });
-  const { uniform, setLighting } = hitLightingUniform(device, 'rt hit probes');
+  const { uniform, setLighting, setFrame } = hitLightingUniform(device, 'rt hit probes');
   const lookup = isProbeSet(source)
     ? source.wgsl({ group: 3, atlasBinding: 4, suffix: PROBE_HIT_SUFFIX })
     : probeLookupWgsl({ ...source, group: 3, binding: 0, atlasBinding: 4, suffix: PROBE_HIT_SUFFIX });
   return {
-    wgsl: lookup + PROBE_SHADE,
+    // the combination keeps the uniform and the lookup of the probe shading and swaps the shading function (no `hitLights`: the
+    // provider's sun is sampled by traceHitShade; PROBE_SHADE's `hitSpecularRadiance` / `shadeTracedHit` are replaced)
+    wgsl: lookup + (combined ? `${UNIFORM_WGSL}\n@group(3) @binding(3) var<uniform> hitEnv: HitEnv;\n${combinedShade(combined)}` : PROBE_SHADE),
+    ...(combined ? { requiresHitShade: true } : {}),
     layout,
     storageBufferCount: 1,
     sampledTextureCount: atlases,
@@ -455,6 +522,7 @@ export function probeHitShading(device: GPUDevice, source: ProbeHitShadingSource
       });
     },
     setLighting,
+    setFrame,
     destroy() { uniform.destroy(); },
   };
 }

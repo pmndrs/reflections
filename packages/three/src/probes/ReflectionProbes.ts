@@ -205,6 +205,17 @@ export interface BakeOptions {
    * raises Sponza's orbit flicker 6.7 % (its glossy floor reads brighter); docs/DIVERGES.md D5960.
    */
   bounceLookup?: boolean;
+  /**
+   * P1.5b (D5210): capture the scene WITHOUT the light a traced hit's own shading samples: every material's emission is
+   * black (`emissiveIntensity` 0 for the capture), the background is black, and the environment slot is left black
+   * (`environment: false`). What is in the probes is then only light that bounced off surfaces, the term the combined hit shading
+   * (`raytracerHitShading: 'combined'`) adds to `rtShade`'s own emitter / sun / sky samples, so nothing is counted twice.
+   * Bake a SECOND set with it, after the scene's own set (the surfaces in its captures are still lit by
+   * `scene.environmentNode` = the scene's probes, so emitters' light on them is in, only the emitters' own pixels are out),
+   * with `bounces: 1`. Not masked: an `emissiveNode` (not scaled by `emissiveIntensity`), a light seen through a MeshBasic /
+   * unlit material, and the sky as the scene's own IBL on surfaces (that one is a bounce: sky -> surface -> hit). Default false.
+   */
+  excludeEmitters?: boolean;
 }
 
 /**
@@ -418,7 +429,9 @@ export class ReflectionProbes extends THREE.Object3D {
   bake(renderer: THREE.WebGPURenderer, scene: THREE.Scene, options: BakeOptions = {}) {
     const r = renderer as Renderer;
     if (r.backend.isWebGPUBackend !== true) throw new Error('ReflectionProbes: .bake() requires the WebGPU backend.');
-    const { near = 0.1, far = 100, environment: environmentOption = true } = options;
+    const excludeEmitters = options.excludeEmitters === true;
+    const { near = 0.1, far = 100 } = options;
+    const environmentOption = excludeEmitters ? false : options.environment ?? true; // D5210: no sky in a bounce-only set
     // default 256 and rounded down like #35046 (2712ba1b23), but from 64: our prefilter has no 256 floor (D23)
     const resolution = faceSize(options.resolution ?? DEFAULT_RESOLUTION);
 
@@ -511,7 +524,8 @@ export class ReflectionProbes extends THREE.Object3D {
     const { autoClear, autoClearColor, autoClearDepth, autoClearStencil } = r;
     const background = scene.background;
     r.autoClear = r.autoClearColor = r.autoClearDepth = r.autoClearStencil = true;
-    if (background === null) scene.background = r.getClearColor(_clear).clone();
+    if (excludeEmitters) scene.background = new THREE.Color(0, 0, 0);
+    else if (background === null) scene.background = r.getClearColor(_clear).clone();
 
     // The bake gets a node frame of its own. three renders a shadow map at most once per camera per
     // frame (ShadowNode's camera-frame check, which also blocks `needsUpdate`), and the map is shared:
@@ -557,6 +571,18 @@ export class ReflectionProbes extends THREE.Object3D {
     for (const o of options.exclude ?? []) hide(o);
     scene.traverse((o) => { if (o.userData.reflectionProbeExclude) hide(o); });
 
+    // D5210: emission off for the captures (restored in `finally`)
+    const emissive: [THREE.Material & { emissiveIntensity: number }, number][] = [];
+    if (excludeEmitters) {
+      scene.traverse((o) => {
+        for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? [])) {
+          const e = m as THREE.Material & { emissiveIntensity?: number };
+          if (typeof e.emissiveIntensity === 'number' && e.emissiveIntensity !== 0 && !emissive.some(([x]) => x === e)) emissive.push([e as never, e.emissiveIntensity]);
+        }
+      });
+      for (const [m] of emissive) m.emissiveIntensity = 0;
+    }
+
     // captures see only the environment, except in a bounce pass (D25)
     this.capturing = !this.bouncePass;
     try {
@@ -569,6 +595,7 @@ export class ReflectionProbes extends THREE.Object3D {
       }
     } finally {
       for (const o of hidden) o.visible = true;
+      for (const [m, k] of emissive) m.emissiveIntensity = k;
       for (const shadow of shadows) shadow.autoUpdate = true;
       this.capturing = false;
       scene.background = background;

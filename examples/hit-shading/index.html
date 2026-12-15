@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Traced hit shading: probes, rtShade, combined (P1.5b)</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 14px/1.45 system-ui, sans-serif; }
+      .page { max-width: 1100px; }
+      code { background: #0006; padding: 0 .3em; border-radius: 4px; }
+      pre { white-space: pre-wrap; font-size: .8rem; color: #9a9; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>Traced hit shading: probes, rtShade, combined (P1.5b)</h1>
+      <p>
+        What shades a point a reflection ray hits: the scene's reflection probes (the default), <code>rtShade</code> direct lighting
+        (<code>raytracerHitShading</code>), or the combination (<code>raytracerHitShading: 'combined'</code>: <code>rtShade</code> direct plus a
+        bounce-only probe set). Each is measured per material against <code>@pmndrs/pathtracer</code> at maxDepth 1, 2 and 8 on a camera
+        looking straight at the scene. <code>window.__p.run()</code>; see <code>docs/research/p15b/README.md</code>.
+      </p>
+      <canvas id="c" width="64" height="64" style="display:none"></canvas>
+      <pre id="status">starting...</pre>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
