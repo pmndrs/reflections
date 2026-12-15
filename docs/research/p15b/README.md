@@ -56,9 +56,10 @@ Ratio to the path tracer, per material, as `maxDepth 1 / 2 / 8`:
 | sun floor, flat sky: pillar | 1.49 / 1.13 / 1.06 | 0.95 / 0.72 / 0.68 | 1.35 / 1.02 / 0.96 | 2.08 / 1.57 / 1.48 |
 | sun floor, sky map: all | 1.04 / 0.99 / 0.97 | 0.82 / 0.78 / 0.77 (*) | 0.86 / 0.81 / 0.80 (*) | 1.45 / 1.37 / 1.35 |
 
-(*) `@pmndrs/raytracer` 0.1.0's `rtShade` samples an environment MAP as its mean radiance (the map sampling is in `rtLightSampleWgsl({ envMap })`,
-which the module's `shade` option does not reach): on a sky that varies, the sky term reads 0.66x the path tracer's (the sun alone: 1.02, `sun-floor-sun-only.log`;
-the sky alone: 0.66, `sun-floor-env-only.log`). A flat sky has no such error, hence the `-flat` scene. Not a property of the combination; an issue for the raytracer.
+(*) READ BEFORE W135: `@pmndrs/raytracer` 0.1.0's `rtShade` sampled an environment MAP as its mean radiance, so on a varying sky the sky term read 0.66x the path tracer's.
+With `@pmndrs/raytracer` 0.2.0 and `scene.envMap` (W135, DIVERGES D5211) the same row reads, as `maxDepth 1 / 2 / 8`: probes 1.04 / 0.99 / 0.97 (unchanged), rtShade 1.02 / 0.97 / 0.95,
+combined 1.06 / 1.00 / 0.99, combined-naive 1.64 / 1.56 / 1.53: the flat-sky numbers. Per material (floor, gold, red plastic, pillar) rtShade reads 1.02 / 0.99 / 1.04 / 1.00 at maxDepth 1 (the sun-only and sky-only splits were not rerun)
+(logs: `w135-before-0.1.0-behaviour.txt`, `w135-after-envmap.txt`, same machine, load 3-5).
 
 Reading it:
 - `rtShade` equals the path tracer at maxDepth 1 (1.00-1.05 on every material that is not in a bounce scene) and falls to 0.65-0.8 against the

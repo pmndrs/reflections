@@ -1,0 +1,29 @@
+
+> @pmndrs/reflections@0.1.0 check /Users/dex/Developer/reflections-worktrees/refl-rtshade-envmap
+> node scripts/run-headless.mjs -- --only hit-shading
+
+examples/hit-shading:
+  sun-floor: 6258 px, pt depth 1/2/8 mean 0.7456 / 0.7876 / 0.8003
+    pillar         px   250  probes 1.464/1.097/1.033  rtshade 0.786/0.589/0.555  combined 1.193/0.894/0.841  combined-naive 1.859/1.393/1.311
+    floor          px  4973  probes 1.055/1.032/1.019  rtshade 0.824/0.805/0.795  combined 0.848/0.829/0.819  combined-naive 1.435/1.403/1.385
+    gold           px   498  probes 0.569/0.405/0.392  rtshade 0.778/0.554/0.535  combined 0.805/0.573/0.554  combined-naive 1.338/0.953/0.921
+    red plastic    px   537  probes 1.133/0.856/0.838  rtshade 0.836/0.631/0.618  combined 1.052/0.794/0.778  combined-naive 1.629/1.230/1.205
+    all surfaces   px  6258  probes 1.044/0.988/0.972  rtshade 0.821/0.777/0.765  combined 0.859/0.813/0.800  combined-naive 1.445/1.368/1.347
+  [PASS] hit-shading sun-floor: every hit shading renders finite output - 0 non-finite values
+  cornell: 9031 px, pt depth 1/2/8 mean 0.0535 / 0.0714 / 0.0835
+    white          px  4955  probes 0.718/0.545/0.465  rtshade 1.019/0.774/0.661  combined 1.290/0.979/0.836  combined-naive 1.733/1.316/1.123
+    red wall       px  1807  probes 0.328/0.254/0.218  rtshade 1.002/0.775/0.665  combined 1.165/0.901/0.773  combined-naive 1.329/1.029/0.883
+    green wall     px  1823  probes 0.343/0.263/0.226  rtshade 1.016/0.780/0.671  combined 1.239/0.951/0.818  combined-naive 1.359/1.043/0.897
+    box            px   446  probes 2.773/1.410/1.200  rtshade 1.040/0.529/0.450  combined 3.622/1.841/1.567  combined-naive 3.813/1.938/1.650
+    all surfaces   px  9031  probes 0.704/0.528/0.451  rtshade 1.018/0.763/0.652  combined 1.348/1.011/0.864  combined-naive 1.719/1.289/1.102
+  [PASS] hit-shading cornell: every hit shading renders finite output - 0 non-finite values
+  lamp-floor: 8548 px, pt depth 1/2/8 mean 0.1912 / 0.1912 / 0.1912
+    floor          px  8548  probes 1.382/1.382/1.382  rtshade 1.017/1.017/1.017  combined 1.094/1.094/1.094  combined-naive 2.399/2.399/2.399
+    all surfaces   px  8548  probes 1.382/1.382/1.382  rtshade 1.017/1.017/1.017  combined 1.094/1.094/1.094  combined-naive 2.399/2.399/2.399
+  [PASS] hit-shading lamp-floor: every hit shading renders finite output - 0 non-finite values
+  [PASS] hit-shading: no device errors
+  [PASS] no WebGPU validation errors or exceptions
+
+sections (s): setup 5; total 5 s
+
+all checks passed

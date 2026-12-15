@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- RT: `@pmndrs/raytracer` ^0.2.0 (and `@pmndrs/pathtracer` ^0.2.0 for the examples). The traced hit shading (`'rtShade'`, `'combined'`) now reads
+  an environment MAP where the scene has one; 0.1.0 used its mean, so a varying sky read 0.66x the path tracer (all surfaces under a sun and a sky map,
+  maxDepth 1: rtShade 0.82 -> 1.02, combined 0.86 -> 1.06). Scenes without a map are unchanged.
 - three (opt-in): the clear coat's own reflection can be swapped too. Until now the composite replaced the base layer's
   environment reflection and left three's clear-coat reflection (the probes along the coat's normal) in the image:
   the thin bright line along a car's lower edges. `HybridReflections.clearcoatReflection.value` (also an option):
